@@ -1,0 +1,16 @@
+{
+  "raw_train": 120000,
+  "raw_test": 7600,
+  "train_removed_length": 0,
+  "train_removed_label_conflict": 105,
+  "train_removed_duplicates": 263,
+  "test_removed_length": 0,
+  "test_removed_label_conflict": 0,
+  "test_removed_duplicates": 1,
+  "train_removed_leakage": 32,
+  "clean_train": 119600,
+  "clean_test": 7599,
+  "rows_train": 107640,
+  "rows_val": 11960,
+  "rows_test": 7599
+}

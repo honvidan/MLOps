@@ -1,0 +1,106 @@
+# Pipeline DataOps + training. Chạy: `dvc repro` (chỉ chạy lại stage có deps/params thay đổi), xem DAG: `dvc dag`.
+# So sánh thí nghiệm: `dvc exp run -S distilbert.epochs=2` rồi `dvc exp show` / `dvc metrics diff`.
+stages:
+  download:
+    cmd: python -m docclass.data download
+    deps:
+      - src/docclass/data.py
+    outs:
+      - data/raw/ag_news
+
+  prepare:
+    cmd: python -m docclass.data prepare
+    deps:
+      - data/raw/ag_news
+      - src/docclass/data.py
+      - src/docclass/text.py
+    params:
+      - data
+      - validate.min_chars
+      - validate.max_chars
+    outs:
+      - data/processed
+    metrics:
+      - reports/prepare_stats.json:
+          cache: false
+
+  validate:
+    cmd: python -m docclass.validation
+    deps:
+      - data/processed
+      - src/docclass/validation.py
+    params:
+      - validate
+    outs:
+      - reports/data_quality.md:
+          cache: false
+    metrics:
+      - reports/data_quality.json:
+          cache: false
+
+  train_baseline:
+    cmd: python -m docclass.train_baseline
+    deps:
+      - data/processed
+      - reports/data_quality.json      # chỉ train khi dữ liệu đã qua kiểm tra chất lượng
+      - src/docclass/models.py
+      - src/docclass/train_baseline.py
+      - src/docclass/training.py
+      - src/docclass/evaluate.py
+    params:
+      - baseline
+      - eval
+    outs:
+      - models/baseline
+    metrics:
+      - reports/metrics_baseline.json:
+          cache: false
+
+  train_distilbert:
+    cmd: python -m docclass.train_distilbert
+    deps:
+      - data/processed
+      - reports/data_quality.json
+      - src/docclass/transformer.py
+      - src/docclass/train_distilbert.py
+      - src/docclass/training.py
+      - src/docclass/evaluate.py
+    params:
+      - distilbert
+      - eval
+    outs:
+      - models/distilbert
+    metrics:
+      - reports/metrics_distilbert.json:
+          cache: false
+
+  select:
+    cmd: python -m docclass.champion
+    deps:
+      - models/baseline
+      - models/distilbert
+      - src/docclass/champion.py
+    params:
+      - select
+    outs:
+      - models/champion.json:
+          cache: false
+      - models/reference_stats.json:
+          cache: false
+      - reports/model_comparison.md:
+          cache: false
+    metrics:
+      - reports/champion.json:
+          cache: false
+
+  fairness:
+    cmd: python -m docclass.fairness
+    deps:
+      - models/champion.json
+      - data/processed/test.csv
+      - src/docclass/fairness.py
+    outs:
+      - reports/fairness.md:
+          cache: false
+      - reports/fairness.json:
+          cache: false

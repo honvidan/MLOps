@@ -1,0 +1,215 @@
+# AG News Classification: hệ thống MLOps end-to-end với DistilBERT
+
+Đồ án môn MLOps: phân loại tin tức tiếng Anh vào 4 chủ đề (World, Sports, Business, Sci/Tech) bằng **DistilBERT fine-tune** (model chính), so sánh với baseline **TF-IDF + Logistic Regression** theo cơ chế champion / challenger. Dự án bao trọn vòng đời:
+
+| Mảng | Thành phần | Công cụ |
+|---|---|---|
+| **DataOps** | Tải dữ liệu, làm sạch, loại trùng / mâu thuẫn nhãn / rò rỉ train-test, kiểm tra chất lượng, version dữ liệu và pipeline | Python, **pandera**, **DVC** |
+| **DevOps** | Quản lý mã nguồn, đóng gói, CI/CD, giám sát hệ thống (request rate, lỗi, **độ trễ request và độ trễ model**) | Git, **Docker / Compose**, **GitHub Actions**, **Prometheus + Grafana + Alertmanager** |
+| **MLOps** | Theo dõi thí nghiệm, Model Registry (alias `champion` / `challenger`), **phát hiện drift**, **retrain tự động**, quality gate trước khi deploy | **MLflow**, FastAPI, scheduler |
+
+> Ảnh dashboard Grafana khi chạy demo: lưu vào `docs/images/grafana-dashboard.png`.
+
+## 1. Bài toán
+
+| | |
+|---|---|
+| **Dữ liệu** | [AG News](https://github.com/mhjabreel/CharCnn_Keras/tree/master/data/ag_news_csv): 120.000 bài train + 7.600 bài test, 4 lớp cân bằng. Mỗi bài = tiêu đề + mô tả ngắn. |
+| **Kiểu bài toán** | Phân loại văn bản **phẳng, đơn nhãn** (1 model, 4 lớp). |
+| **Model chính** | `distilbert-base-uncased` fine-tune (66M tham số). Train được trên CPU với tập con (mặc định 8.000 bài, 1 epoch); GPU dùng toàn bộ dữ liệu. |
+| **Baseline** | TF-IDF (1-2 gram) + Logistic Regression: train khoảng 40 giây, suy luận dưới 1 ms. |
+| **Đầu ra API** | Nhãn, độ tự tin, top-3, bộ phận nhận tin (`route_to`), cờ ngoài miền (`unknown` → `human-review`). |
+
+### Chỉ số thành công
+
+| Cấp | Chỉ số | Mục tiêu |
+|---|---|---|
+| Model | Macro-F1 trên test | ≥ 0,90 (baseline đạt 0,919) |
+| Model | F1 lớp thấp nhất | ≥ 0,85 |
+| Model | Phát hiện văn bản ngoài miền (40 mẫu không phải tin tức) | AUROC ≥ 0,8 |
+| Hệ thống | p95 độ trễ `/predict` | < 250 ms (DistilBERT, CPU), cảnh báo `HighLatencyP95` |
+| Hệ thống | Tỉ lệ lỗi 5xx | < 5% |
+| Vận hành | Tỉ lệ dự đoán bị người dùng sửa | ≤ 10% / giờ, cảnh báo `HighCorrectionRate` |
+
+## 2. Kiến trúc
+
+```
+              ┌──────────────────── DVC pipeline (dvc.yaml + params.yaml) ────────────────────┐
+ AG News ─► download ─► prepare ─► validate ─┬─► train_baseline   (TF-IDF + LogReg) ─┐
+                        làm sạch,   pandera  └─► train_distilbert (DistilBERT)      ─┴─► select ─► fairness
+                        chống leak                                                     champion/challenger
+              └───────────────────────────────────────────────────────────────────────────────┘
+                              │ params, metrics, model                     │ register + alias
+                              ▼                                            ▼
+                        MLflow tracking ─────────────────────► Model Registry "agnews-classifier"
+                                                                @champion   @challenger
+ Client ─► FastAPI /predict /explain /feedback /drift /metrics  ◄── nạp champion
+              │                              │
+              ▼                              ▼
+         Prometheus ─► Alertmanager    SQLite feedback (che PII)
+              │                              │
+              ▼                              ▼
+           Grafana              scheduler: có drift? đủ feedback? ─► retrain challenger từ champion
+                                ─► so sánh trên test cố định ─► promote ─► POST /admin/reload
+```
+
+Chi tiết thiết kế và trade-off: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## 3. Cấu trúc thư mục
+
+```
+├── dvc.yaml, params.yaml     # pipeline DVC 7 stage + toàn bộ siêu tham số (params.ci.yaml: bản nhỏ cho CI)
+├── src/docclass/
+│   ├── data.py               #   DataOps: download, làm sạch, loại trùng/leakage, chia train/val/test
+│   ├── validation.py         #   kiểm tra chất lượng dữ liệu bằng pandera
+│   ├── models.py             #   baseline TF-IDF + LogReg
+│   ├── transformer.py        #   DistilBERT: fine-tune (CPU/GPU, fp16), wrapper MLflow pyfunc
+│   ├── train_baseline.py     #   stage train baseline
+│   ├── train_distilbert.py   #   stage train DistilBERT
+│   ├── training.py           #   đánh giá chung (cùng tập val/test), log MLflow, metadata
+│   ├── champion.py           #   stage select: champion/challenger + Model Registry
+│   ├── retrain.py            #   continuous training: challenger vs champion, promote có điều kiện
+│   ├── scheduler.py          #   retrain tự động khi có drift / đủ feedback
+│   ├── drift.py              #   PSI độ dài, JS từ vựng, PSI nhãn, PSI độ tự tin
+│   ├── ood.py, explain.py    #   phát hiện ngoài miền, LIME
+│   ├── predictor.py, model_io.py   # nạp champion (local hoặc từ registry) và phục vụ
+│   └── fairness.py, feedback.py, text.py, evaluate.py, params.py, config.py
+├── api/                      # FastAPI: endpoint, Prometheus metrics, trang /demo
+├── tests/                    # 74 test: data quality, model, API, retrain, DistilBERT, scheduler
+├── monitoring/               # prometheus.yml, alert_rules.yml, alertmanager.yml, grafana/
+├── notebooks/                # train_distilbert_colab.ipynb (GPU)
+├── scripts/                  # run_pipeline.sh, simulate_traffic.py, build_dashboard.py, make_tiny_distilbert.py
+├── .github/workflows/        # ci.yml (lint → DVC pipeline + test → Docker + GHCR), retrain.yml (theo lịch)
+├── Dockerfile, docker-compose.yml, Makefile
+└── docs/                     # USER_GUIDE, RESPONSIBLE_AI
+```
+
+## 4. Cài đặt và chạy
+
+Yêu cầu: Python 3.11+ (đã thử 3.13), Git, khoảng 4 GB RAM. Lần đầu cần mạng để tải AG News (31 MB) và `distilbert-base-uncased` (khoảng 260 MB).
+
+### 4.1 Chạy local với DVC (khuyến nghị khi phát triển)
+
+```bash
+python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+make install-cpu-torch   # chỉ Linux không có GPU: torch bản CPU cho nhẹ
+make install             # requirements-dev.txt (torch, transformers, mlflow, pandera, dvc, ...)
+git init && git add . && git commit -m "init"          # DVC cần repo git
+
+dvc repro                # download → prepare → validate → train_baseline → train_distilbert → select → fairness
+dvc dag                  # xem DAG
+dvc metrics show         # bảng metric của mọi stage
+make mlflow-ui           # http://localhost:5000
+make test                # 74 test
+make serve               # http://localhost:8000/docs và /demo
+```
+
+`dvc repro` chỉ chạy lại stage có thay đổi: sửa mục `baseline` trong `params.yaml` thì DistilBERT không phải train lại. Thử nhanh không sửa file: `dvc exp run -S distilbert.train_sample=2000`, xem bằng `dvc exp show`. Đẩy dữ liệu và model lên remote: `dvc push` (mặc định thư mục `../dvc-storage` cạnh repo; đổi sang Google Drive / S3 trong `.dvc/config`).
+
+Thời gian ước tính trên laptop CPU 4 nhân: baseline khoảng 1 phút; DistilBERT 8.000 bài, 1 epoch khoảng 20-30 phút, cộng vài phút đánh giá trên 7.600 bài test. Muốn nhanh hơn: giảm `distilbert.train_sample` hoặc `max_length` trong `params.yaml`.
+
+Không có mạng tới HuggingFace? `make ci-pipeline` chạy toàn bộ pipeline với một DistilBERT tí hon khởi tạo ngẫu nhiên (chỉ để kiểm tra code, không dùng số liệu).
+
+### 4.2 Train DistilBERT trên GPU (Colab)
+
+Đặt `agnews-mlops.zip` và [notebooks/train_distilbert_colab.ipynb](notebooks/train_distilbert_colab.ipynb) vào `My Drive/agnews-mlops/`, mở notebook bằng Colab (Runtime → GPU T4) và Run all; kết quả lưu về `My Drive/agnews-mlops/results/`. Hoặc trên máy có GPU:
+
+```bash
+python -m docclass.train_distilbert --train-sample 0 --epochs 2 --batch-size 32   # 0 = toàn bộ 108k bài
+```
+
+Trên GPU code tự dùng `cuda` và fp16 (`distilbert.device: auto`, `fp16: true`). Để kết quả GPU đi vào pipeline DVC, đặt các giá trị đó trong `params.yaml` (vd. `train_sample: null`, `epochs: 2`, `batch_size: 32`) rồi chạy `dvc repro` trên máy GPU, hoặc tải `models/distilbert/` về và chạy `dvc commit train_distilbert && dvc repro select`.
+
+### 4.3 Docker Compose (chạy cả hệ thống)
+
+```bash
+docker compose up -d --build                     # lần đầu train cả 2 model (DistilBERT trên CPU khá lâu)
+SKIP_DISTILBERT=1 docker compose up -d --build   # demo nhanh: chỉ baseline
+docker compose logs -f trainer scheduler
+```
+
+| Service | URL | Ghi chú |
+|---|---|---|
+| API (Swagger) | http://localhost:8000/docs | `/demo`: trang thử dự đoán, tô màu từ, gửi feedback |
+| MLflow | http://localhost:5000 | experiment `agnews-classification`, registered model `agnews-classifier` |
+| Prometheus | http://localhost:9090 | tab *Alerts* |
+| Alertmanager | http://localhost:9093 | |
+| Grafana | http://localhost:3000 | admin / admin, folder *AG News MLOps* |
+
+Service `scheduler` tự kiểm tra drift và feedback mỗi 10 phút (`retrain.check_interval_s`).
+
+### 4.4 Demo giám sát và retrain tự động
+
+```bash
+export PYTHONPATH=src:.                  # Windows PowerShell: $env:PYTHONPATH="src;."
+make simulate            # traffic bình thường
+make simulate-ood        # văn bản ngoài miền -> alert HighOutOfDomainRate
+make simulate-drift      # email dài, toàn Sci/Tech -> /drift báo drift_detected, alert DriftDetected
+make simulate-feedback   # sửa nhãn các dự đoán sai
+python -m docclass.scheduler --api-url http://localhost:8000 --once   # hoặc chờ service scheduler
+curl localhost:8000/model/info          # version mới sau khi promote
+```
+
+Luồng này đã được chạy thử (với baseline, cấu hình CI): sau `simulate-drift`, `/drift` báo `length_psi` 1,44, `label_psi` 0,90, `confidence_psi` 0,49 (ngưỡng 0,25). Khi có 17 feedback, scheduler kích hoạt retrain với trigger `drift`; challenger đạt macro-F1 test 0,8967 so với 0,8958 của champion, accuracy trên feedback giữ lại 0,75 so với 0,25, được promote thành version 3 và API tự nạp lại (`docclass_model_reloads_total` = 1).
+
+## 5. Pipeline DataOps
+
+| Stage | Làm gì | Output |
+|---|---|---|
+| `download` | Tải `train.csv`, `test.csv` | `data/raw/ag_news/` |
+| `prepare` | Giải mã ký tự lỗi của AG News (`#39;` → `'`, `quot;` → `"`, thẻ HTML, `\`), ghép title + description, loại văn bản quá ngắn/dài, mâu thuẫn nhãn, trùng lặp, **bài train trùng test**; chia train/val 90/10 phân tầng | `data/processed/{train,val,test}.csv`, `reports/prepare_stats.json` |
+| `validate` | Schema pandera: kiểu cột, nhãn thuộc 4 lớp, độ dài 10-2.000 ký tự, không rỗng; mức bảng: đủ lớp, cân bằng (max/min ≤ 3), trùng lặp ≤ 2%, không mâu thuẫn nhãn; leakage train/val/test = 0. Có check FAIL thì pipeline dừng, không train. | `reports/data_quality.md`, `.json` |
+
+Kết quả trên dữ liệu thật: bỏ 105 bài mâu thuẫn nhãn, 263 bài trùng, 32 bài train trùng test và 1 bài test trùng; còn 107.640 train, 11.960 val, 7.599 test; mọi check PASS.
+
+## 6. Model và champion / challenger
+
+Hai model được chấm trên **cùng** tập con validation (`eval.val_sample`, mặc định 2.000 bài) và cùng tập test. Stage `select` chọn theo luật trong `params.yaml`:
+
+1. Đủ điều kiện nếu val macro-F1 ≥ 0,80 và p95 độ trễ ≤ 300 ms.
+2. Trong các model đủ điều kiện, model có val macro-F1 cao nhất là **champion**, model còn lại là **challenger**.
+3. Cả hai được đăng ký vào `agnews-classifier`, alias `@champion` và `@challenger` trỏ đến version tương ứng. API phục vụ champion qua `models/champion.json`; nạp thẳng từ registry bằng `MLFLOW_MODEL_URI=models:/agnews-classifier@champion`; ép một model bằng `MODEL_NAME=baseline`.
+
+Kết quả hiện có (`reports/model_comparison.md`):
+
+| Model | Train | Val macro-F1 | Test accuracy | Test macro-F1 | ECE | OOD AUROC | p95 (ms, CPU) |
+|---|---|---|---|---|---|---|---|
+| TF-IDF + LogReg | 107.640 bài, 42 s | 0,924 | 0,920 | 0,919 | 0,014 | 0,955 | 0,9 |
+| DistilBERT | 8.000 bài, 1 epoch | *chạy `dvc repro`* | | | | | |
+
+> Môi trường dựng repo không tải được checkpoint từ HuggingFace nên chưa có số của DistilBERT thật. Code DistilBERT đã chạy hết pipeline với checkpoint tí hon (`scripts/make_tiny_distilbert.py`) và có test riêng (`tests/test_transformer.py`). Khi so sánh cần lưu ý: DistilBERT train trên 8.000 bài có thể chưa vượt baseline train trên 107.640 bài; khi đó baseline là champion, đúng tinh thần champion/challenger. Train trên GPU với toàn bộ dữ liệu để DistilBERT có cơ hội thắng.
+
+## 7. Retrain tự động và drift
+
+- **Drift** (`src/docclass/drift.py`, tính trên cửa sổ 500 request gần nhất trong API): PSI độ dài văn bản, Jensen-Shannon divergence phân phối từ, tỉ lệ từ ngoài từ điển, PSI nhãn dự đoán, PSI độ tự tin. `GET /drift` trả `drift_detected` và các chỉ số vượt ngưỡng (`retrain.drift_thresholds`). Prometheus: `docclass_text_drift{metric}`, `docclass_drift_detected`.
+- **Trigger** (`src/docclass/scheduler.py`): đủ `min_feedback` (50) nhãn mới thì retrain; có drift và ít nhất `min_feedback_on_drift` (10) nhãn mới thì retrain; có drift nhưng chưa có nhãn thì chỉ cảnh báo, vì retrain không có nhãn mới không sửa được model. Ngoài ra `retrain.yml` chạy lại pipeline mỗi thứ Hai trên GitHub Actions.
+- **Retrain** (`src/docclass/retrain.py`): challenger cùng loại với champion. DistilBERT được fine-tune tiếp **từ champion** trên feedback + 4.000 bài gốc (replay, chống quên); baseline fit lại trên train + feedback. Promote khi macro-F1 test không giảm quá 0,005 **và** accuracy trên phần feedback giữ lại không giảm. Bản cũ vào `models/archive/`, version mới nhận alias `champion` trên MLflow, API nạp lại qua `/admin/reload`. Feedback bị gán nhãn sai có hệ thống bị từ chối (có test).
+
+## 8. Giám sát
+
+| Nhóm | Metric | Alert |
+|---|---|---|
+| Hệ thống | `docclass_api_requests_total`, `docclass_api_request_latency_seconds` (độ trễ cả request) | `AgNewsApiDown`, `HighLatencyP95` (> 250 ms), `HighErrorRate` (> 5%) |
+| Model | `docclass_model_inference_seconds{model_name}` (chỉ thời gian model), `docclass_prediction_confidence`, `docclass_predictions_total{label}`, `docclass_ood_total` | `SlowModelInference` (> 200 ms), `HighOutOfDomainRate`, `PredictedLabelShift`, `ConfidenceDrop` |
+| Dữ liệu | `docclass_text_drift{metric}`, `docclass_drift_detected` | `DriftDetected`, `TextVocabularyDrift`, `DocumentLengthDrift` |
+| Vòng phản hồi | `docclass_feedback_total{kind}`, `docclass_model_reloads_total`, `docclass_model_info` | `HighCorrectionRate` |
+
+Dashboard Grafana có p50/p95/p99 theo endpoint, độ trễ model theo tên model và phần chênh (overhead của service), model đang phục vụ, drift, OOD, feedback.
+
+## 9. Kiểm thử và CI/CD
+
+74 test, coverage 85%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler.
+
+GitHub Actions:
+- `ci.yml`: `lint` (ruff) → `test` (cài torch CPU, `dvc repro` với `params.ci.yaml`, pytest + coverage) → `docker` (build image, smoke test `/predict`, `/explain`, OOD, `/metrics`; đẩy image lên GHCR khi merge vào `main`).
+- `retrain.yml`: chạy lại pipeline theo lịch (thứ Hai 02:00 UTC) hoặc bấm tay, có tuỳ chọn dùng DistilBERT thật.
+
+## 10. AI có trách nhiệm
+
+Xem [docs/RESPONSIBLE_AI.md](docs/RESPONSIBLE_AI.md): bias theo chủ đề và nguồn tin, counterfactual giới tính / quốc gia (`reports/fairness.md` sinh lại ở stage `fairness`), giải thích bằng LIME, che email / số điện thoại / URL / số thẻ trước khi lưu feedback.
+
+## 11. Tài liệu khác
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): thiết kế, luồng dữ liệu, trade-off
+- [docs/USER_GUIDE.md](docs/USER_GUIDE.md): triển khai, vận hành, xử lý cảnh báo, kịch bản demo
+- [CONTRIBUTING.md](CONTRIBUTING.md): quy trình làm việc nhóm

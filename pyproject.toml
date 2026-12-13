@@ -1,0 +1,23 @@
+[project]
+name = "agnews-mlops"
+version = "1.0.0"
+requires-python = ">=3.11"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+docclass = ["resources/*.txt"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]
+markers = ["slow: test cần train/ fine-tune (chạy lâu)"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["mlruns", "mlartifacts", "notebooks", ".cache"]
+src = ["src", "."]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]

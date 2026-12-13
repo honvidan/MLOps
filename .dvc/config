@@ -1,0 +1,8 @@
+[core]
+    remote = localstore
+    autostage = true
+['remote "localstore"']
+    url = ../../dvc-storage
+# Remote dùng chung cho nhóm, ví dụ Google Drive (cần `pip install dvc-gdrive`):
+#   dvc remote add -d gdrive gdrive://<folder-id>
+# hoặc S3 / MinIO: dvc remote add -d s3store s3://bucket/agnews-mlops

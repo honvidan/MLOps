@@ -1,0 +1,11 @@
+# Cấu hình tối thiểu: gom nhóm cảnh báo. Thêm receiver Slack/email/Telegram tuỳ nhóm.
+route:
+  receiver: default
+  group_by: [alertname]
+  group_wait: 10s
+  repeat_interval: 1h
+receivers:
+  - name: default
+    # slack_configs:
+    #   - api_url: https://hooks.slack.com/services/XXX
+    #     channel: "#agnews-alerts"

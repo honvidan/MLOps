@@ -1,0 +1,32 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.egg-info/
+
+# MLflow local
+mlruns/
+mlartifacts/
+mlflow.db
+
+# Dữ liệu và model do DVC quản lý (dvc.lock ghi hash, nội dung nằm ở DVC cache / remote)
+/data/raw/ag_news
+/data/processed
+/data/feedback/
+/models/baseline
+/models/distilbert
+/models/archive/
+/models/.candidate/
+.cache/
+# reports/*.md, *.json và models/champion.json được commit (cache: false trong dvc.yaml) để xem trên GitHub
+reports/junit.xml
+
+.env
+.DS_Store
+.idea/
+.vscode/

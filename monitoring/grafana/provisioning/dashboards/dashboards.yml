@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: agnews
+    folder: AG News MLOps
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

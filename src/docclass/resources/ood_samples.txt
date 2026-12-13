@@ -1,0 +1,41 @@
+# Văn bản ngoài miền (không phải tin tức) dùng để đánh giá bộ phát hiện OOD. Mỗi dòng 1 văn bản.
+Preheat the oven to 180 degrees, whisk two eggs with sugar and fold in the flour gently.
+Add a pinch of salt, simmer the tomato sauce for twenty minutes and stir occasionally.
+Knead the dough for ten minutes until smooth, then let it rise in a warm place for an hour.
+Take one tablet twice daily after meals and drink plenty of water. Do not exceed the stated dose.
+Symptoms include mild fever, sore throat and fatigue lasting three to five days.
+The tenant shall pay the rent on the first day of each calendar month without deduction.
+This agreement shall be governed by and construed in accordance with the laws of the state.
+Hi team, the printer on the third floor is jammed again, could someone from facilities take a look?
+Dear support, I forgot my password and the reset link in your email does not work.
+Please find attached the minutes of yesterday's meeting and the action items for next week.
+Reminder: the office kitchen will be cleaned on Friday, please take your food out of the fridge.
+Roses are red, violets are blue, sugar is sweet and so are you.
+Once upon a time a little fox lived in a quiet forest near a silver lake.
+def add(a, b): return a + b  # simple python function that sums two numbers
+SELECT name, email FROM users WHERE created_at > '2024-01-01' ORDER BY name;
+npm install failed with error code ELIFECYCLE while building the frontend bundle.
+lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt
+asdkj qwpeoi zmxncb vbnmlk poiuyt rewq lkjhg fdsa mnbvc xzlkj
+qwerty uiop asdfgh jkl zxcvbn mnbvcx lkjhgf poiuyt
+Water the tomato plants every morning and add compost to the soil once a month.
+To reset the router, hold the small button on the back for ten seconds until the light blinks.
+My cat keeps scratching the sofa, any tips on how to train her to use the scratching post?
+The yoga class starts with breathing exercises followed by twenty minutes of stretching.
+Hôm nay trời đẹp quá, mình đi uống cà phê ở quán quen nhé.
+Xin chào, tôi muốn đổi lịch hẹn khám răng sang chiều thứ năm tuần sau.
+Bitte schicken Sie mir die Rechnung bis Ende der Woche per Post zu.
+Wash the car with mild soap, rinse thoroughly and dry with a microfiber cloth.
+Your parcel is out for delivery and will arrive between 2 pm and 6 pm today.
+Thank you for your order! Your receipt number is shown below. Keep it for your records.
+Mix one cup of rice with two cups of water, bring to a boil and cover for fifteen minutes.
+Happy birthday! Wishing you a wonderful year full of joy, laughter and cake.
+The meeting room booking system will be unavailable tonight due to scheduled maintenance.
+Apply sunscreen 15 minutes before going outside and reapply every two hours.
+I would like to return the shoes I bought last week because they are too small.
+Grandma's knitting pattern: cast on forty stitches, knit two rows, purl two rows, repeat.
+To change the bicycle tire, release the brake, remove the wheel and lever the tire off the rim.
+Our book club will discuss chapters five to eight next Tuesday evening at the library.
+Please remember to bring your own mug, the office is going plastic free starting Monday.
+The recipe calls for butter, garlic, parsley and a squeeze of fresh lemon juice.
+Fold the paper in half diagonally, then fold the corners to the center to make the crane's body.

@@ -1,0 +1,123 @@
+"""Integration test các endpoint FastAPI."""
+import pytest
+from fastapi.testclient import TestClient
+
+from docclass.ood import load_ood_samples
+
+
+@pytest.fixture(scope="module")
+def client(trained, tmp_path_factory):
+    import api.main as main
+    from docclass import config
+    old = config.FEEDBACK_DB
+    config.FEEDBACK_DB = tmp_path_factory.mktemp("fb") / "feedback.db"
+    main.state.clear()
+    with TestClient(main.app) as c:
+        yield c
+    config.FEEDBACK_DB = old
+
+
+def test_health(client):
+    assert client.get("/health").json() == {"status": "ok", "model_loaded": True}
+
+
+def test_model_info(client):
+    r = client.get("/model/info").json()
+    assert set(r["labels"]) == {"World", "Sports", "Business", "Sci/Tech"}
+    assert r["routing"]["unknown"] == "human-review"
+    assert r["champion"] in ("baseline", "distilbert")
+
+
+def test_predict_in_domain(client, clear_examples):
+    r = client.post("/predict", json={"text": clear_examples["Sports"], "doc_id": "d1"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["label"] == "Sports" and body["route_to"] == "sports-desk"
+    assert body["doc_id"] == "d1" and len(body["request_id"]) == 32
+    assert not body["is_out_of_domain"] and len(body["top_k"]) == 3
+
+
+def test_predict_out_of_domain(client):
+    r = client.post("/predict", json={"text": "asdkj qwpeoi zmxncb vbnmlk poiuyt"}).json()
+    assert r["label"] == "unknown" and r["route_to"] == "human-review" and r["is_out_of_domain"]
+
+
+def test_ood_majority_flagged(client):
+    res = client.post("/predict/batch", json={"documents": [{"text": t} for t in load_ood_samples()]}).json()
+    rate = sum(p["label"] == "unknown" for p in res["predictions"]) / len(res["predictions"])
+    assert rate >= 0.5
+
+
+def test_batch(client, clear_examples):
+    docs = [{"text": t, "doc_id": k} for k, t in clear_examples.items()]
+    r = client.post("/predict/batch", json={"documents": docs})
+    assert r.status_code == 200
+    assert [p["label"] for p in r.json()["predictions"]] == list(clear_examples)
+
+
+@pytest.mark.parametrize("payload", [{"text": ""}, {"text": "x" * 20_001}, {}, {"documents": []}])
+def test_validation_errors(client, payload):
+    path = "/predict/batch" if "documents" in payload else "/predict"
+    assert client.post(path, json=payload).status_code == 422
+
+
+@pytest.mark.parametrize("method", ["lime", "auto"])
+def test_explain(client, clear_examples, method):
+    r = client.post("/explain", json={"text": clear_examples["Business"], "method": method, "top_k": 5,
+                                      "num_samples": 200})
+    assert r.status_code == 200, r.text
+    b = r.json()
+    assert b["label"] == "Business" and len(b["top_words"]) == 5
+    assert "<mark" in b["html"] and b["prediction"]["label"] == "Business"
+    assert b["method"] in ("lime", "linear")
+
+
+def test_explain_for_other_label(client, clear_examples):
+    b = client.post("/explain", json={"text": clear_examples["Business"], "label": "Sports",
+                                      "method": "lime", "num_samples": 100}).json()
+    assert b["label"] == "Sports"
+
+
+def test_feedback_flow(client, clear_examples):
+    pred = client.post("/predict", json={"text": clear_examples["World"] + " mail me: a@b.com"}).json()
+    r = client.post("/feedback", json={"request_id": pred["request_id"], "correct_label": "Business"})
+    assert r.status_code == 200 and r.json()["feedback_id"] >= 1
+    st = client.get("/feedback/stats").json()
+    assert st["total"] >= 1 and st["correction_rate"] > 0
+    from api.main import state
+    df = state["feedback"].to_frame()
+    assert not df["text"].str.contains("a@b.com").any()
+
+
+def test_feedback_requires_text_or_request(client):
+    assert client.post("/feedback", json={"correct_label": "World"}).status_code == 422
+    assert client.post("/feedback", json={"correct_label": "Politics", "text": "x"}).status_code == 422
+    r = client.post("/feedback", json={"correct_label": "World", "text": "Talks resumed in Geneva"})
+    assert r.status_code == 200
+
+
+def test_drift_endpoint_and_metrics(client, test_df):
+    docs = [{"text": t} for t in test_df["text"].head(150)]
+    client.post("/predict/batch", json={"documents": docs})
+    d = client.get("/drift").json()
+    assert d["window_size"] >= 100
+    assert {"vocab_js", "length_psi", "label_psi", "confidence_psi", "oov_rate"} <= set(d["metrics"])
+    assert isinstance(d["drift_detected"], bool) and "vocab_js" in d["thresholds"]
+    text = client.get("/metrics").text
+    for name in ("docclass_api_requests_total", "docclass_predictions_total", "docclass_ood_total",
+                 "docclass_prediction_confidence_bucket", "docclass_text_drift", "docclass_model_info",
+                 "docclass_feedback_total", "docclass_model_inference_seconds_bucket",
+                 "docclass_api_request_latency_seconds_bucket", "docclass_drift_detected"):
+        assert name in text
+
+
+def test_admin_reload_with_token(client, monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "s3cret")
+    assert client.post("/admin/reload").status_code == 401
+    r = client.post("/admin/reload", headers={"X-Admin-Token": "s3cret"})
+    assert r.status_code == 200 and r.json()["status"] == "reloaded"
+
+
+def test_docs_and_demo(client):
+    assert client.get("/openapi.json").status_code == 200
+    assert "AG News" in client.get("/demo").text

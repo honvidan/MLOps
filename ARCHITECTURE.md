@@ -1,0 +1,111 @@
+# ARCHITECTURE
+
+## 1. Tổng quan
+
+Hệ thống nhận tin tức (tiêu đề + đoạn mô tả), gán 1 trong 4 chủ đề AG News bằng một model phẳng, hoặc trả `unknown` và đẩy sang hàng đợi người xử lý khi văn bản nằm ngoài miền. Nhãn người xử lý sửa được thu lại; scheduler theo dõi drift và feedback để retrain tự động, model mới chỉ thay model cũ khi tốt hơn.
+
+```mermaid
+flowchart LR
+  subgraph DataOps["DataOps (DVC)"]
+    A[download] --> B[prepare<br/>làm sạch, loại trùng,<br/>mâu thuẫn nhãn, leakage]
+    B --> C[validate<br/>pandera schema]
+  end
+  subgraph Train["Training (DVC)"]
+    C --> D1[train_baseline<br/>TF-IDF + LogReg]
+    C --> D2[train_distilbert<br/>fine-tune DistilBERT]
+    D1 --> S[select<br/>champion / challenger]
+    D2 --> S
+    S --> F[fairness]
+  end
+  D1 & D2 --> E[(MLflow tracking)]
+  S --> R[(Model Registry<br/>@champion @challenger)]
+  subgraph Online["Phục vụ"]
+    U[Client] --> API[FastAPI]
+    S -->|champion.json| API
+    API -->|unknown| H[human-review] -->|nhãn đúng| FB[(SQLite feedback<br/>che PII)]
+  end
+  subgraph CT["Continuous training"]
+    SCH[scheduler] -->|GET /drift, /feedback/stats| API
+    SCH --> RT[retrain<br/>challenger từ champion]
+    FB --> RT
+    RT -->|promote nếu tốt hơn| R
+    RT -->|POST /admin/reload| API
+  end
+  API -->|/metrics| P[Prometheus] --> AM[Alertmanager]
+  P --> G[Grafana]
+```
+
+## 2. Thành phần
+
+| Thành phần | Trách nhiệm | Code |
+|---|---|---|
+| Ingestion + làm sạch | Tải AG News, giải mã ký tự lỗi, ghép title + description, loại trùng / mâu thuẫn nhãn / leakage, chia train/val | `src/docclass/data.py`, `text.py` |
+| Data quality | Schema pandera (kiểu, nhãn, độ dài) + check mức bảng (đủ lớp, cân bằng, trùng lặp, mâu thuẫn) + leakage | `src/docclass/validation.py` |
+| Cấu hình | Mọi siêu tham số ở `params.yaml`, DVC theo dõi từng mục | `params.yaml`, `src/docclass/params.py` |
+| Baseline | TF-IDF 1-2 gram + Logistic Regression | `src/docclass/models.py`, `train_baseline.py` |
+| Model chính | DistilBERT fine-tune: AdamW, warmup tuyến tính, clip gradient, fp16 trên GPU; wrapper MLflow pyfunc | `src/docclass/transformer.py`, `train_distilbert.py` |
+| Đánh giá chung | Cùng tập val/test cho mọi model: accuracy, macro-F1, F1 từng lớp, ECE, coverage / selective accuracy, OOD AUROC, độ trễ p50/p95, throughput | `src/docclass/training.py`, `evaluate.py` |
+| Chọn model | Champion / challenger theo luật, đăng ký registry, alias | `src/docclass/champion.py` |
+| Serving | Nạp champion (local hoặc registry), OOD, routing, LIME | `src/docclass/predictor.py`, `model_io.py`, `api/` |
+| Drift | PSI độ dài, JS từ vựng, OOV, PSI nhãn dự đoán, PSI độ tự tin | `src/docclass/drift.py`, `api/monitoring.py` |
+| Continuous training | Trigger theo drift / feedback, retrain, promote có điều kiện, reload API | `src/docclass/scheduler.py`, `retrain.py` |
+| Fairness | Theo chủ đề, nguồn tin, counterfactual giới tính và quốc gia | `src/docclass/fairness.py` |
+
+## 3. Luồng dữ liệu
+
+### 3.1 Pipeline DVC
+
+`dvc repro` chạy 7 stage theo DAG. Mỗi stage khai báo `deps`, `params`, `outs`, `metrics`; DVC băm nội dung để chỉ chạy lại phần thay đổi và ghi `dvc.lock`. Dữ liệu và model lớn (`data/raw`, `data/processed`, `models/baseline`, `models/distilbert`) nằm trong DVC cache và remote, không vào git; báo cáo và `models/champion.json` (`cache: false`) được commit để đọc trên GitHub.
+
+Hai stage train phụ thuộc `reports/data_quality.json`, nên dữ liệu không qua kiểm tra thì không có model nào được train.
+
+### 3.2 Chọn champion
+
+1. Mỗi stage train log params, metrics, classification report, confusion matrix và model lên MLflow (baseline: flavor sklearn; DistilBERT: pyfunc chứa checkpoint HF).
+2. `select` đọc metrics, loại model không đạt ngưỡng (val macro-F1, p95 độ trễ), chọn model có val macro-F1 cao nhất.
+3. Đăng ký cả hai vào `agnews-classifier`, gán alias `champion` / `challenger`; ghi version vào `models/champion.json` (không sửa thư mục model vì đó là output của stage train).
+4. Sao chép `reference_stats.json` của champion làm mốc so drift.
+
+### 3.3 Phục vụ một request
+
+```
+POST /predict {text}
+  → Predictor.predict: predict_proba (đo docclass_model_inference_seconds) → OODDetector.decide
+       ├─ rỗng sau khi làm sạch          → unknown (empty_text)
+       ├─ > 75% từ ngoài từ điển         → unknown (high_oov_ratio, chỉ baseline)
+       ├─ max proba < ngưỡng             → unknown (low_confidence)
+       └─ còn lại                        → nhãn, route_to
+  → metrics (nhãn, OOD, độ tự tin, độ dài), thêm vào cửa sổ drift
+  → lưu (văn bản đã che PII, nhãn) theo request_id để nhận feedback
+```
+
+### 3.4 Continuous training
+
+1. Người xử lý sửa nhãn qua `POST /feedback`.
+2. Scheduler (mỗi 10 phút) hỏi `/drift` và `/feedback/stats`. Trigger `feedback` khi có ≥ 50 nhãn mới; trigger `drift` khi có chỉ số drift vượt ngưỡng và ≥ 10 nhãn mới.
+3. Feedback chia 80/20. Challenger cùng loại với champion: DistilBERT fine-tune tiếp từ checkpoint champion trên feedback + 4.000 bài gốc (replay), baseline fit lại trên train + feedback (nhân bản 3 lần).
+4. So sánh trên tập test cố định (đã bỏ văn bản có feedback) và phần feedback giữ lại. Promote khi macro-F1 không giảm quá 0,005 **và** accuracy feedback không giảm.
+5. Promote: bản cũ vào `models/archive/`, version mới đăng ký với alias `champion`, cập nhật `champion.json` và mốc drift, API nạp lại. Không đạt: version mới nhận alias `challenger`, feedback giữ nguyên chưa dùng.
+
+## 4. Lựa chọn công nghệ
+
+| Lựa chọn | Lý do | Phương án khác |
+|---|---|---|
+| DistilBERT làm model chính | Nhỏ hơn BERT-base 40%, nhanh hơn khoảng 60%, giữ phần lớn độ chính xác; train được trên CPU với tập con | BERT-base, RoBERTa: chính xác hơn chút nhưng chậm hơn; quá nặng cho CPU |
+| Baseline TF-IDF + LogReg | Mốc so sánh rẻ, giải thích được chính xác, dự phòng khi DistilBERT chậm | LinearSVM, Naive Bayes |
+| Vòng lặp train tự viết thay `Trainer` | Ngắn, dễ trình bày, ít phụ thuộc (không cần `accelerate`, `datasets`) | HuggingFace `Trainer` |
+| pandera | Schema khai báo bằng Python, gom lỗi theo từng check, nhẹ | Great Expectations: mạnh hơn nhưng cấu hình nhiều |
+| DVC | Version dữ liệu + pipeline tái lập được, `dvc exp` so sánh thí nghiệm | Chỉ dùng MLflow; Airflow cho orchestration |
+| MLflow | Tracking + registry + alias champion/challenger | Weights & Biases |
+| Scheduler đơn giản + GitHub Actions cron | Đủ cho đồ án, không thêm service nặng | Airflow / Prefect, webhook từ Alertmanager |
+| Ngưỡng max-probability cho OOD | Không cần dữ liệu OOD lúc train, chọn theo coverage | Energy score, Mahalanobis trên embedding |
+| SQLite feedback | Không thêm service | PostgreSQL khi nhiều replica |
+| FastAPI + Prometheus + Grafana | Chuẩn phổ biến, cấu hình bằng file | BentoML, ELK |
+
+## 5. Trade-off
+
+- **Độ chính xác vs độ trễ:** baseline phục vụ hàng nghìn văn bản/giây trên 1 CPU; DistilBERT chậm hơn hàng chục lần trên CPU. Luật chọn champion có ngưỡng p95 (`select.max_latency_p95_ms`) để model chính xác hơn nhưng quá chậm không được deploy.
+- **Train trên CPU:** DistilBERT trên 8.000 bài có thể chưa thắng baseline trên 107.640 bài; GPU với toàn bộ dữ liệu mới thể hiện đúng sức của model. Champion/challenger giúp quyết định dựa trên số đo thay vì giả định.
+- **Coverage vs độ chính xác:** ngưỡng OOD cao hơn thì nhiều văn bản sang human-review hơn nhưng văn bản tự động định tuyến chính xác hơn. Mặc định giữ 95% văn bản trong miền (`eval.ood_target_coverage`).
+- **Học liên tục vs ổn định:** retrain tự động có thể học theo nhãn sai; luật promote có điều kiện và tập test cố định đổi lại tốc độ cập nhật chậm hơn. Fine-tune tiếp DistilBERT có replay dữ liệu gốc để hạn chế quên.
+- **Mở rộng:** API gần như không trạng thái (trừ cache request_id và cửa sổ drift trong bộ nhớ); khi chạy nhiều replica cần PostgreSQL cho feedback, Redis cho cache và tính drift tập trung.

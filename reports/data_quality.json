@@ -1,0 +1,38 @@
+{
+  "train": {
+    "rows": 107640,
+    "passed": true,
+    "failures": [],
+    "label_dist": {
+      "World": 0.2505,
+      "Sports": 0.2503,
+      "Business": 0.2498,
+      "Sci/Tech": 0.2494
+    }
+  },
+  "val": {
+    "rows": 11960,
+    "passed": true,
+    "failures": [],
+    "label_dist": {
+      "World": 0.2505,
+      "Sports": 0.2503,
+      "Business": 0.2497,
+      "Sci/Tech": 0.2494
+    }
+  },
+  "test": {
+    "rows": 7599,
+    "passed": true,
+    "failures": [],
+    "label_dist": {
+      "Sci/Tech": 0.25,
+      "Sports": 0.25,
+      "World": 0.25,
+      "Business": 0.2499
+    }
+  },
+  "leakage_train_val": 0.0,
+  "leakage_train_test": 0.0,
+  "passed": true
+}

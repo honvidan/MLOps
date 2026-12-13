@@ -1,0 +1,3 @@
+# Bỏ qua khi DVC quét thư mục
+.cache/
+mlruns/

@@ -1,0 +1,131 @@
+name: agnews-mlops
+
+x-app: &app
+  image: agnews-mlops/app:latest   # build bởi service trainer
+  environment: &app-env
+    MLFLOW_TRACKING_URI: http://mlflow:5000
+    ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+
+services:
+  mlflow:
+    build: {context: ., dockerfile: docker/mlflow.Dockerfile}
+    image: agnews-mlops/mlflow:3.18.0
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts
+      --serve-artifacts
+      --allowed-hosts "*"
+    ports: ["5000:5000"]
+    volumes: [mlflow-data:/mlflow]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Chạy pipeline (download -> prepare -> validate -> train baseline + DistilBERT -> select -> fairness) 1 lần.
+  # Bỏ qua nếu đã có models/champion.json; FORCE_TRAIN=1 để train lại; SKIP_DISTILBERT=1 để demo nhanh.
+  trainer:
+    <<: *app
+    build: .
+    command: ["sh", "scripts/run_pipeline.sh"]
+    user: "0:0"   # ghi vào thư mục bind-mount của máy host
+    environment:
+      <<: *app-env
+      FORCE_TRAIN: ${FORCE_TRAIN:-0}
+      SKIP_DISTILBERT: ${SKIP_DISTILBERT:-0}
+      DISTILBERT_ARGS: ${DISTILBERT_ARGS:-}
+    volumes:
+      - ./models:/app/models
+      - ./data:/app/data
+      - ./reports:/app/reports
+      - hf-cache:/app/.cache/huggingface
+    depends_on:
+      mlflow: {condition: service_healthy}
+
+  api:
+    <<: *app
+    ports: ["8000:8000"]
+    environment:
+      <<: *app-env
+      LOG_LEVEL: INFO
+      DRIFT_WINDOW: 500
+      DRIFT_EVERY: 50
+      MODEL_NAME: ${MODEL_NAME:-}          # để trống = champion; "baseline" để ép dùng baseline
+    volumes:
+      - ./models:/app/models:ro
+      - feedback-data:/app/data/feedback   # SQLite feedback (đã che PII)
+    depends_on:
+      trainer: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  # Retrain tự động: mỗi retrain.check_interval_s giây hỏi API /drift và /feedback/stats,
+  # retrain khi đủ feedback hoặc có drift + đủ nhãn, promote nếu tốt hơn rồi gọi /admin/reload.
+  scheduler:
+    <<: *app
+    command: ["python", "-m", "docclass.scheduler", "--api-url", "http://api:8000"]
+    user: "0:0"
+    environment:
+      <<: *app-env
+    volumes:
+      - ./models:/app/models
+      - ./data:/app/data
+      - ./reports:/app/reports
+      - feedback-data:/app/data/feedback
+      - hf-cache:/app/.cache/huggingface
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+
+  # Retrain tay: docker compose --profile retrain run --rm retrainer
+  retrainer:
+    <<: *app
+    profiles: ["retrain"]
+    command: >
+      python -m docclass.retrain --force --trigger manual
+      --reload-url http://api:8000/admin/reload
+    user: "0:0"
+    volumes:
+      - ./models:/app/models
+      - ./data:/app/data
+      - ./reports:/app/reports
+      - feedback-data:/app/data/feedback
+      - hf-cache:/app/.cache/huggingface
+    depends_on:
+      mlflow: {condition: service_healthy}
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    ports: ["9090:9090"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+    depends_on: [api]
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    ports: ["9093:9093"]
+    volumes:
+      - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    ports: ["3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus]
+
+volumes:
+  mlflow-data:
+  feedback-data:
+  hf-cache:

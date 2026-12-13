@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>AG News Classification Demo</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1f2328; }
+  textarea { width: 100%; height: 120px; font-size: 15px; padding: .6rem; box-sizing: border-box; }
+  button, select { font-size: 14px; padding: .45rem .9rem; margin: .4rem .3rem .4rem 0; cursor: pointer; }
+  .card { border: 1px solid #d0d7de; border-radius: 8px; padding: 1rem; margin-top: 1rem; }
+  .label { font-size: 1.4rem; font-weight: 600; }
+  .unknown { color: #b35900; }
+  .bar { height: 14px; background: #2f81f7; border-radius: 3px; }
+  .row { display: grid; grid-template-columns: 110px 1fr 60px; gap: .5rem; align-items: center; margin: .2rem 0; }
+  .hl { line-height: 1.9; font-size: 15px; }
+  .muted { color: #59636e; font-size: 13px; }
+  .samples button { font-size: 12px; }
+</style>
+</head>
+<body>
+<h2>AG News Classification (DistilBERT)</h2>
+<p class="muted">Nhập tin tức / email. Model gán chủ đề, chuyển đến bộ phận phù hợp, hoặc trả <b>unknown</b> nếu văn bản ngoài miền.</p>
+<div class="samples">
+  <button onclick="setText(0)">Ví dụ Sports</button>
+  <button onclick="setText(1)">Ví dụ Business</button>
+  <button onclick="setText(2)">Ví dụ Sci/Tech</button>
+  <button onclick="setText(3)">Ví dụ ngoài miền</button>
+</div>
+<textarea id="text">Apple shares jumped 6% after the company reported record iPhone sales in the holiday quarter.</textarea>
+<div>
+  <button onclick="run('predict')">Predict</button>
+  <button onclick="run('explain')">Explain (LIME)</button>
+</div>
+<div id="out"></div>
+<script>
+const SAMPLES = [
+  "Manchester United came from behind to beat Chelsea 2-1 in the Premier League on Sunday.",
+  "Oil prices rose to a record high as investors worried about supply cuts, sending airline stocks lower.",
+  "NASA said its new space telescope captured images of a distant galaxy using an infrared camera.",
+  "Preheat the oven to 180 degrees, whisk two eggs with sugar and fold in the flour gently."
+];
+let last = null;
+function setText(i) { document.getElementById('text').value = SAMPLES[i]; }
+function esc(s) { return s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+async function run(kind) {
+  const text = document.getElementById('text').value;
+  const body = kind === 'explain' ? {text, method: 'lime', top_k: 10} : {text};
+  const r = await fetch('/' + kind, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const data = await r.json();
+  if (!r.ok) { document.getElementById('out').innerHTML = '<div class="card">' + esc(JSON.stringify(data)) + '</div>'; return; }
+  const p = kind === 'explain' ? data.prediction : data;
+  last = p;
+  let html = '<div class="card"><div class="label ' + (p.is_out_of_domain ? 'unknown' : '') + '">' + esc(p.label) + '</div>';
+  html += '<div class="muted">Chuyển đến: <b>' + esc(p.route_to) + '</b> · Độ tự tin ' + (p.confidence * 100).toFixed(1) + '%' + (p.ood_reason ? ' · Lý do OOD: ' + esc(p.ood_reason) : '') + ' · Model v' + esc(p.model_version) + '</div><br>';
+  for (const t of p.top_k) {
+    html += '<div class="row"><span>' + esc(t.label) + '</span><div class="bar" style="width:' + (t.probability * 100) + '%"></div><span>' + (t.probability * 100).toFixed(1) + '%</span></div>';
+  }
+  html += '</div>';
+  if (kind === 'explain') {
+    html += '<div class="card"><b>Từ quyết định nhãn "' + esc(data.label) + '"</b> <span class="muted">(' + esc(data.method) + '; xanh = ủng hộ, đỏ = chống lại)</span><p class="hl">' + data.html + '</p></div>';
+  }
+  html += '<div class="card">Nhãn sai? Sửa thành <select id="fix"><option>World</option><option>Sports</option><option>Business</option><option>Sci/Tech</option></select><button onclick="sendFeedback()">Gửi feedback</button> <span id="fbres" class="muted"></span></div>';
+  document.getElementById('out').innerHTML = html;
+}
+async function sendFeedback() {
+  const r = await fetch('/feedback', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({request_id: last.request_id, correct_label: document.getElementById('fix').value, text: document.getElementById('text').value})});
+  const d = await r.json();
+  document.getElementById('fbres').textContent = r.ok ? 'Đã lưu (#' + d.feedback_id + ', ' + d.total_unused + ' feedback chờ retrain)' : JSON.stringify(d);
+}
+</script>
+</body>
+</html>

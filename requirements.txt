@@ -1,0 +1,17 @@
+pandas==3.1.1
+numpy==2.5.5
+scikit-learn==1.9.1
+mlflow==3.18.0
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+pydantic==2.14.4
+prometheus-client==0.26.0
+joblib==1.6.0
+tabulate==0.10.0
+httpx==0.29.0
+pandera==0.36.0
+PyYAML==6.0.4
+# DistilBERT. Trên Linux không có GPU nên cài torch bản CPU trước (nhẹ hơn khoảng 1,5 GB):
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch>=2.5
+transformers>=4.45,<6

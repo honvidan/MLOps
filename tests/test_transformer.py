@@ -1,0 +1,78 @@
+"""Đường DistilBERT với checkpoint tí hon tạo cục bộ (không tải từ HuggingFace): fine-tune, MLflow pyfunc,
+registry, phục vụ, giải thích, retrain từ champion. Bỏ qua nếu chưa cài torch/transformers."""
+import json
+
+import pytest
+
+from docclass import config
+
+torch = pytest.importorskip("torch")
+transformers = pytest.importorskip("transformers")
+pytestmark = pytest.mark.slow
+
+
+@pytest.fixture(scope="module")
+def tiny_checkpoint(tmp_path_factory):
+    from docclass.data import load_dataset
+    from scripts.make_tiny_distilbert import build
+    texts = load_dataset()[0]["text"].head(5000)
+    return build(tmp_path_factory.mktemp("tiny") / "ckpt", texts, vocab_size=3000, dim=32, layers=1)
+
+
+@pytest.fixture
+def distil_ws(workspace, tiny_checkpoint, monkeypatch):
+    from docclass import champion, train_baseline, train_distilbert
+    from docclass import params as params_mod
+    real = params_mod.load_params
+
+    def fake(section=None, path=None):
+        p = real(section, path)
+        if section == "distilbert":
+            p.update(checkpoint=str(tiny_checkpoint), train_sample=1200, epochs=1, lr=5e-4, batch_size=32,
+                     max_length=64)
+        if section == "eval":
+            p.update(val_sample=400, test_sample=600)
+        if section == "select":
+            p.update(min_val_macro_f1=0.0)
+        return p
+    for mod in ("docclass.training", "docclass.train_distilbert", "docclass.champion", "docclass.retrain"):
+        monkeypatch.setattr(f"{mod}.load_params", fake)
+    train_baseline.run(sample=2000)
+    meta = train_distilbert.run()
+    info = champion.run()
+    return workspace, meta, info
+
+
+def test_train_register_and_serve(distil_ws, monkeypatch):
+    from docclass.model_io import load_from_registry
+    from docclass.predictor import Predictor
+    _, meta, info = distil_ws
+    assert meta["model_uri"] and set(info["versions"]) == {"baseline", "distilbert"}
+    assert (config.REPORTS_DIR / "metrics_distilbert.json").exists()
+    clf = load_from_registry(f"models:/{config.REGISTERED_MODEL_NAME}/{info['versions']['distilbert']}")
+    assert clf.predict_proba(["stocks fell"]).shape == (1, 4)
+
+    monkeypatch.setenv("MODEL_NAME", "distilbert")
+    pred = Predictor.load()
+    assert pred.name == "distilbert"
+    r = pred.predict(["the team won the game"])[0]
+    assert r["oov_ratio"] == 0.0 and r["label"] in pred.classes + ["unknown"]
+    assert pred.explain("the team won the game", method="auto", num_samples=60)["method"] == "lime"
+
+
+def test_retrain_distilbert_from_champion(distil_ws, monkeypatch):
+    from docclass.feedback import FeedbackStore
+    from docclass.model_io import write_champion
+    from docclass.retrain import run
+    from docclass.training import eval_sets
+    tmp, _, info = distil_ws
+    write_champion({**info, "champion": "distilbert", "challenger": "baseline"})
+    store = FeedbackStore(tmp / "fb.db")
+    for _, row in eval_sets()[2].sample(30, random_state=0).iterrows():
+        store.add(row["text"], row["label"], predicted_label="World")
+    res = run(min_feedback=10, store=store, replay_sample=300, tolerance=1.0, trigger="drift",
+              drift={"vocab_js": 0.3})
+    assert res["model_name"] == "distilbert" and res["status"] == "promoted", res
+    meta = json.loads((config.MODELS_DIR / "distilbert" / "metadata.json").read_text())
+    assert meta["trigger"] == "drift" and meta["retrained_from"]
+    assert list((config.MODELS_DIR / "archive").glob("distilbert_v*"))

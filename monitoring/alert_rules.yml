@@ -1,0 +1,94 @@
+groups:
+  - name: docclass-api-system
+    rules:
+      - alert: AgNewsApiDown
+        expr: up{job="agnews-api"} == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "AG News API không phản hồi"
+          description: "Prometheus không scrape được API trong 30s."
+
+      - alert: HighLatencyP95
+        expr: histogram_quantile(0.95, sum by (le) (rate(docclass_api_request_latency_seconds_bucket{endpoint="/predict"}[1m]))) > 0.25
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "p95 latency /predict > 250ms"
+          description: "p95 hiện tại {{ $value | humanizeDuration }} (SLO: 250ms với DistilBERT trên CPU)."
+
+      - alert: SlowModelInference
+        expr: histogram_quantile(0.95, sum by (le, model_name) (rate(docclass_model_inference_seconds_bucket{batch="1"}[5m]))) > 0.2
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "Model {{ $labels.model_name }} suy luận chậm (p95 = {{ $value | humanizeDuration }})"
+          description: "Chỉ tính thời gian model. CPU quá tải hoặc văn bản dài bất thường; cân nhắc giảm max_length, thêm worker hoặc chuyển sang baseline."
+
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(docclass_api_requests_total{status=~"5.."}[1m]))
+            / clamp_min(sum(rate(docclass_api_requests_total[1m])), 1e-9) > 0.05
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Tỉ lệ lỗi 5xx > 5%"
+
+  - name: docclass-model-quality
+    rules:
+      - alert: HighOutOfDomainRate
+        expr: |
+          sum(rate(docclass_predictions_total{label="unknown"}[5m]))
+            / clamp_min(sum(rate(docclass_predictions_total[5m])), 1e-9) > 0.2
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "Tỉ lệ văn bản 'unknown' > 20% (bình thường khoảng 5%)"
+          description: "Nhiều văn bản ngoài miền: nguồn dữ liệu mới, spam, hoặc model đã lỗi thời. Hàng đợi human-review sẽ tăng."
+
+      - alert: TextVocabularyDrift
+        expr: docclass_text_drift{metric="vocab_js"} > 0.15
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: "Drift từ vựng (JS divergence = {{ $value | printf \"%.3f\" }})"
+          description: "Phân phối từ khác nhiều so với dữ liệu train. Kiểm tra nguồn văn bản và cân nhắc retrain."
+
+      - alert: DocumentLengthDrift
+        expr: docclass_text_drift{metric="length_psi"} > 0.25
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: "Drift độ dài văn bản (PSI = {{ $value | printf \"%.2f\" }})"
+
+      - alert: PredictedLabelShift
+        expr: docclass_text_drift{metric="label_psi"} > 0.25
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "Phân phối nhãn dự đoán lệch mạnh so với lúc train (PSI = {{ $value | printf \"%.2f\" }})"
+
+      - alert: ConfidenceDrop
+        expr: docclass_text_drift{metric="confidence_psi"} > 0.25
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "Phân phối độ tự tin của model thay đổi (PSI = {{ $value | printf \"%.2f\" }})"
+
+      - alert: DriftDetected
+        expr: docclass_drift_detected == 1
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "Có drift so với dữ liệu train"
+          description: "Scheduler sẽ retrain khi đủ retrain.min_feedback_on_drift nhãn mới (xem GET /drift)."
+
+      - alert: HighCorrectionRate
+        expr: |
+          sum(increase(docclass_feedback_total{kind="corrected"}[1h]))
+            / clamp_min(sum(increase(docclass_predictions_total[1h])), 1) > 0.1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Hơn 10% dự đoán bị người dùng sửa nhãn trong 1 giờ"
+          description: "Scheduler tự retrain khi đủ feedback; chạy tay: docker compose --profile retrain run --rm retrainer"

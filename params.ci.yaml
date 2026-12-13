@@ -1,0 +1,61 @@
+# Cấu hình CI (GitHub Actions): dữ liệu nhỏ + DistilBERT tí hon để pipeline chạy vài phút.
+# CI chép file này đè lên params.yaml trước khi `dvc repro`. KHÔNG dùng cho kết quả báo cáo.
+# Siêu tham số của pipeline. DVC (dvc.yaml) theo dõi từng mục: đổi giá trị nào thì chỉ chạy lại stage liên quan.
+# Thử nhanh không sửa file:  dvc exp run -S distilbert.train_sample=2000 -S distilbert.epochs=1
+
+data:
+  val_size: 0.1          # tách 10% train gốc làm validation (phân tầng)
+  sample_train: 20000
+  sample_test: null      # null = toàn bộ 7.6k bài test
+  seed: 42
+
+validate:
+  min_rows: 100
+  max_dup_ratio: 0.02    # tỉ lệ văn bản trùng tối đa (sau khi làm sạch)
+  max_imbalance: 3.0     # lớp nhiều nhất / lớp ít nhất
+  max_leakage: 0.0       # tỉ lệ văn bản test trùng train (đã loại ở bước prepare nên phải = 0)
+  min_chars: 10
+  max_chars: 2000
+
+eval:
+  val_sample: 1000
+  test_sample: null      # null = toàn bộ test
+  ood_target_coverage: 0.95
+
+baseline:                # TF-IDF + Logistic Regression
+  max_features: 100000
+  ngram_max: 2
+  min_df: 2
+  C: 8.0
+  max_iter: 1000
+
+distilbert:              # model chính
+  checkpoint: .cache/tiny-distilbert   # scripts/make_tiny_distilbert.py
+  train_sample: 4000
+  epochs: 2
+  batch_size: 32
+  lr: 5.0e-4
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  max_length: 128
+  device: auto           # auto | cpu | cuda | mps
+  fp16: true             # chỉ có tác dụng trên cuda
+
+select:                  # champion / challenger
+  metric: val_macro_f1
+  max_latency_p95_ms: 300   # model chậm hơn mức này không được làm champion
+  min_val_macro_f1: 0.80
+
+retrain:
+  min_feedback: 50          # đủ chừng này feedback mới thì retrain
+  min_feedback_on_drift: 10 # khi có drift chỉ cần chừng này feedback
+  feedback_weight: 3        # nhân bản feedback khi train (baseline)
+  replay_sample: 4000       # DistilBERT: số bài gốc trộn cùng feedback để không quên kiến thức cũ
+  epochs: 1
+  tolerance: 0.005          # challenger được phép kém champion tối đa chừng này macro-F1 trên test
+  check_interval_s: 600     # scheduler kiểm tra drift/feedback mỗi 10 phút
+  drift_thresholds:         # vượt 1 ngưỡng = có drift
+    vocab_js: 0.15
+    length_psi: 0.25
+    label_psi: 0.25
+    confidence_psi: 0.25

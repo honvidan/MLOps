@@ -1,0 +1,97 @@
+"""Pydantic schema cho request/response (hiển thị trên Swagger /docs)."""
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from docclass import config
+
+LabelName = Literal["World", "Sports", "Business", "Sci/Tech"]
+
+
+class Document(BaseModel):
+    text: str = Field(..., min_length=1, max_length=config.MAX_TEXT_CHARS,
+                      description="Nội dung văn bản / email (tiêu đề + thân)")
+    doc_id: str | None = Field(None, description="ID tuỳ chọn của văn bản phía client")
+
+    model_config = {"json_schema_extra": {"examples": [{
+        "doc_id": "email-001",
+        "text": "Apple shares jumped 6% after the company reported record iPhone sales in the holiday quarter.",
+    }]}}
+
+
+class LabelProb(BaseModel):
+    label: str
+    probability: float
+
+
+class Prediction(BaseModel):
+    request_id: str = Field(..., description="Dùng request_id này khi gửi /feedback")
+    doc_id: str | None = None
+    label: str = Field(..., description="Nhãn cuối cùng; 'unknown' nếu văn bản ngoài miền")
+    predicted_class: str = Field(..., description="Lớp có xác suất cao nhất (kể cả khi OOD)")
+    confidence: float
+    route_to: str = Field(..., description="Bộ phận/hàng đợi nhận văn bản")
+    is_out_of_domain: bool
+    ood_reason: str | None = None
+    oov_ratio: float
+    top_k: list[LabelProb]
+    model_version: str
+
+
+class BatchRequest(BaseModel):
+    documents: list[Document] = Field(..., min_length=1, max_length=256)
+
+
+class BatchResponse(BaseModel):
+    predictions: list[Prediction]
+    model_version: str
+
+
+class ExplainRequest(Document):
+    label: LabelName | None = Field(None, description="Giải thích cho nhãn này (mặc định: nhãn dự đoán)")
+    method: Literal["auto", "lime", "linear"] = "auto"
+    top_k: int = Field(10, ge=1, le=30)
+    num_samples: int = Field(500, ge=50, le=3000, description="Số mẫu nhiễu cho LIME")
+
+
+class WordWeight(BaseModel):
+    word: str
+    weight: float
+
+
+class Explanation(BaseModel):
+    label: str
+    probability: float
+    method: str
+    top_words: list[WordWeight]
+    html: str = Field(..., description="Văn bản đã tô màu: xanh ủng hộ nhãn, đỏ chống lại")
+    prediction: Prediction
+
+
+class FeedbackRequest(BaseModel):
+    correct_label: LabelName
+    request_id: str | None = Field(None, description="request_id từ /predict (khuyến nghị)")
+    text: str | None = Field(None, max_length=config.MAX_TEXT_CHARS,
+                             description="Bắt buộc nếu không có request_id hoặc request_id đã hết hạn")
+    predicted_label: str | None = None
+
+
+class FeedbackResponse(BaseModel):
+    feedback_id: int
+    stored_text_masked: bool = True
+    total_unused: int
+
+
+class ModelInfo(BaseModel):
+    model_name: str | None
+    version: str | None
+    ood_threshold: float
+    labels: list[str]
+    routing: dict[str, str]
+    metrics: dict
+    trained_at: str | None = None
+    champion: str | None = Field(None, description="Model đang được chọn làm champion")
+    challenger: str | None = None
+    registered_model: str | None = None
