@@ -1,41 +1,78 @@
-# Văn bản ngoài miền (không phải tin tức) dùng để đánh giá bộ phát hiện OOD. Mỗi dòng 1 văn bản.
+# Tập kiểm định ngoài miền độc lập (Held-out Zero-shot OOD Evaluation Benchmark).
+# LƯU Ý GIAO THỨC: Tập này TUYỆT ĐỐI KHÔNG được dùng để train hay chọn ngưỡng `ood_threshold`
+# (ngưỡng được chọn không giám sát tại phân vị 1 - coverage trên tập validation In-Distribution).
+# Gồm 8 danh mục ngoài miền tin tức AG News để đo OOD AUROC, FPR@95TPR và OOD Detection Rate.
+
+# 1. Ẩm thực & Công thức nấu ăn
 Preheat the oven to 180 degrees, whisk two eggs with sugar and fold in the flour gently.
 Add a pinch of salt, simmer the tomato sauce for twenty minutes and stir occasionally.
 Knead the dough for ten minutes until smooth, then let it rise in a warm place for an hour.
+Mix one cup of rice with two cups of water, bring to a boil and cover for fifteen minutes.
+The recipe calls for butter, garlic, parsley and a squeeze of fresh lemon juice.
+Marinate the chicken breast in olive oil, rosemary and black pepper for two hours before grilling.
+Slice the avocados thinly, drizzle lime juice on top and serve with toasted sourdough bread.
+
+# 2. Y tế cá nhân & Hướng dẫn dùng thuốc
 Take one tablet twice daily after meals and drink plenty of water. Do not exceed the stated dose.
 Symptoms include mild fever, sore throat and fatigue lasting three to five days.
+Apply sunscreen 15 minutes before going outside and reapply every two hours.
+Store the eye drops at room temperature away from direct sunlight and discard thirty days after opening.
+If dizziness or nausea persists for more than forty-eight hours, consult your family physician immediately.
+Rinse the wound gently with saline solution and cover it with a sterile bandage twice a day.
+
+# 3. Hợp đồng & Điều khoản pháp lý mẫu
 The tenant shall pay the rent on the first day of each calendar month without deduction.
 This agreement shall be governed by and construed in accordance with the laws of the state.
+Neither party may assign its rights or obligations hereunder without prior written consent.
+The warranty does not cover accidental damage, unauthorized repair or normal wear and tear.
+All confidential materials must be returned or destroyed within fourteen days of contract termination.
+
+# 4. Giao tiếp nội bộ văn phòng & Hỗ trợ IT
 Hi team, the printer on the third floor is jammed again, could someone from facilities take a look?
 Dear support, I forgot my password and the reset link in your email does not work.
 Please find attached the minutes of yesterday's meeting and the action items for next week.
 Reminder: the office kitchen will be cleaned on Friday, please take your food out of the fridge.
-Roses are red, violets are blue, sugar is sweet and so are you.
-Once upon a time a little fox lived in a quiet forest near a silver lake.
+The meeting room booking system will be unavailable tonight due to scheduled maintenance.
+Please remember to bring your own mug, the office is going plastic free starting Monday.
+Could you approve my annual leave request for Thursday afternoon on the HR portal?
+To reset the router, hold the small button on the back for ten seconds until the light blinks.
+
+# 5. Mã nguồn, Truy vấn cơ sở dữ liệu & Log hệ thống
 def add(a, b): return a + b  # simple python function that sums two numbers
 SELECT name, email FROM users WHERE created_at > '2024-01-01' ORDER BY name;
 npm install failed with error code ELIFECYCLE while building the frontend bundle.
-lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt
-asdkj qwpeoi zmxncb vbnmlk poiuyt rewq lkjhg fdsa mnbvc xzlkj
-qwerty uiop asdfgh jkl zxcvbn mnbvcx lkjhgf poiuyt
+Traceback most recent call last: KeyError 'user_id' in line 42 of handler.py
+docker compose up -d --build && kubectl rollout status deployment/ingress-nginx
+git rebase -i HEAD~3 && git push --force-with-lease origin feature/login-form
+
+# 6. Văn học, Thơ ca & Đời sống thường nhật
+Roses are red, violets are blue, sugar is sweet and so are you.
+Once upon a time a little fox lived in a quiet forest near a silver lake.
 Water the tomato plants every morning and add compost to the soil once a month.
-To reset the router, hold the small button on the back for ten seconds until the light blinks.
 My cat keeps scratching the sofa, any tips on how to train her to use the scratching post?
 The yoga class starts with breathing exercises followed by twenty minutes of stretching.
-Hôm nay trời đẹp quá, mình đi uống cà phê ở quán quen nhé.
-Xin chào, tôi muốn đổi lịch hẹn khám răng sang chiều thứ năm tuần sau.
-Bitte schicken Sie mir die Rechnung bis Ende der Woche per Post zu.
 Wash the car with mild soap, rinse thoroughly and dry with a microfiber cloth.
-Your parcel is out for delivery and will arrive between 2 pm and 6 pm today.
-Thank you for your order! Your receipt number is shown below. Keep it for your records.
-Mix one cup of rice with two cups of water, bring to a boil and cover for fifteen minutes.
 Happy birthday! Wishing you a wonderful year full of joy, laughter and cake.
-The meeting room booking system will be unavailable tonight due to scheduled maintenance.
-Apply sunscreen 15 minutes before going outside and reapply every two hours.
-I would like to return the shoes I bought last week because they are too small.
 Grandma's knitting pattern: cast on forty stitches, knit two rows, purl two rows, repeat.
 To change the bicycle tire, release the brake, remove the wheel and lever the tire off the rim.
 Our book club will discuss chapters five to eight next Tuesday evening at the library.
-Please remember to bring your own mug, the office is going plastic free starting Monday.
-The recipe calls for butter, garlic, parsley and a squeeze of fresh lemon juice.
 Fold the paper in half diagonally, then fold the corners to the center to make the crane's body.
+
+# 7. Chăm sóc khách hàng thương mại điện tử
+Your parcel is out for delivery and will arrive between 2 pm and 6 pm today.
+Thank you for your order! Your receipt number is shown below. Keep it for your records.
+I would like to return the shoes I bought last week because they are too small.
+Where can I enter my promo voucher code before completing the checkout payment?
+My loyalty points from last Saturday's purchase have not appeared in my account balance yet.
+
+# 8. Đa ngôn ngữ (ngoài miền tiếng Anh) & Chuỗi nhiễu / Gibberish
+Hôm nay trời đẹp quá, mình đi uống cà phê ở quán quen nhé.
+Xin chào, tôi muốn đổi lịch hẹn khám răng sang chiều thứ năm tuần sau.
+Bạn nhớ mang theo áo mưa vì dự báo chiều nay sẽ có mưa rào lớn ở khu vực trung tâm.
+Bitte schicken Sie mir die Rechnung bis Ende der Woche per Post zu.
+Bonjour, je voudrais réserver une table pour quatre personnes samedi soir à vingt heures.
+Hola, necesito cambiar la dirección de entrega de mi pedido antes del viernes por favor.
+lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt
+asdkj qwpeoi zmxncb vbnmlk poiuyt rewq lkjhg fdsa mnbvc xzlkj
+qwerty uiop asdfgh jkl zxcvbn mnbvcx lkjhgf poiuyt
+12345 67890 --- === *** /// +++ ??? @@@ ###

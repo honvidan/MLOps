@@ -1,7 +1,7 @@
 """Unit test: phát hiện ngoài miền."""
 import numpy as np
 
-from docclass.ood import OODDetector, choose_threshold, load_ood_samples, oov_ratio
+from docclass.ood import OODDetector, choose_threshold, in_domain_score, load_ood_samples, oov_ratio
 
 
 def test_choose_threshold_keeps_coverage():
@@ -28,4 +28,12 @@ def test_oov_ratio():
 
 def test_ood_samples_loaded():
     s = load_ood_samples()
-    assert len(s) >= 30 and not any(x.startswith("#") for x in s)
+    assert len(s) >= 50 and not any(x.startswith("#") for x in s)
+
+
+def test_in_domain_score_penalizes_oov_and_empty():
+    proba = np.array([[0.9, 0.1], [0.9, 0.1], [0.9, 0.1]])
+    scores = in_domain_score(["oil price", "zzz qqq rrr", " "], proba, vocabulary={"oil", "price"}, max_oov_ratio=0.5)
+    assert scores[0] == 0.9
+    assert scores[1] == 0.0
+    assert scores[2] == 0.0

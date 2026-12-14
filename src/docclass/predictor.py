@@ -9,8 +9,9 @@ from pathlib import Path
 import numpy as np
 
 from docclass import config
+from docclass.drift import load_reference
 from docclass.explain import TextExplainer
-from docclass.model_io import champion_name, load_from_registry, load_model, read_metadata
+from docclass.model_io import champion_name, load_model, load_registry_artifacts, read_metadata
 from docclass.models import unigram_vocab
 from docclass.ood import OODDetector
 
@@ -18,9 +19,10 @@ log = logging.getLogger(__name__)
 
 
 class Predictor:
-    def __init__(self, model, metadata: dict | None = None):
+    def __init__(self, model, metadata: dict | None = None, reference_stats: dict | None = None):
         self.model = model
         self.metadata = metadata or {}
+        self.reference_stats = reference_stats
         self.name = str(self.metadata.get("model_name", "unknown"))
         self.classes = [str(c) for c in model.classes_]
         self.ood = OODDetector(
@@ -32,16 +34,26 @@ class Predictor:
 
     @classmethod
     def load(cls, models_dir: Path | None = None, name: str | None = None) -> Predictor:
-        """MLFLOW_MODEL_URI (vd. models:/agnews-classifier@champion) > `name` / MODEL_NAME > champion.json."""
-        uri = os.getenv("MLFLOW_MODEL_URI")
+        """Thứ tự ưu tiên: `name` / MODEL_NAME > MLFLOW_MODEL_URI (Single Source of Truth) > champion.json."""
+        forced_name = name or os.getenv("MODEL_NAME")
+        uri = None if forced_name else os.getenv("MLFLOW_MODEL_URI")
+        ref_stats = None
         if uri:
-            model = load_from_registry(uri)
-            meta = {"model_name": "distilbert" if hasattr(model, "tokenizer") else "baseline", "source": uri}
-            meta = {**read_metadata(meta["model_name"], models_dir), **meta}
+            try:
+                model, reg_meta, ref_stats = load_registry_artifacts(uri)
+                local_meta = read_metadata(reg_meta["model_name"], models_dir)
+                meta = {**local_meta, **reg_meta}
+            except Exception as exc:
+                log.warning("Không nạp được từ MLFLOW_MODEL_URI=%s (%s); chuyển sang đĩa cục bộ.", uri, exc)
+                model, meta = load_model(champion_name(models_dir), models_dir)
         else:
-            model, meta = load_model(name or champion_name(models_dir), models_dir)
+            model, meta = load_model(forced_name or champion_name(models_dir), models_dir)
+        if ref_stats is None:
+            root = Path(models_dir or config.MODELS_DIR)
+            cand_ref = root / str(meta.get("model_name", "")) / "reference_stats.json"
+            ref_stats = load_reference(cand_ref if cand_ref.exists() else root / "reference_stats.json")
         log.info("Loaded model %s v%s", meta.get("model_name"), meta.get("version"))
-        return cls(model, meta)
+        return cls(model, meta, reference_stats=ref_stats)
 
     def predict(self, texts: list[str], top_k: int = 3) -> list[dict]:
         t0 = time.perf_counter()

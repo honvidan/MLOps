@@ -65,14 +65,25 @@ def test_retrain_distilbert_from_champion(distil_ws, monkeypatch):
     from docclass.model_io import write_champion
     from docclass.retrain import run
     from docclass.training import eval_sets
+    from docclass.transformer import TransformerClassifier, _encode_batch
     tmp, _, info = distil_ws
     write_champion({**info, "champion": "distilbert", "challenger": "baseline"})
     store = FeedbackStore(tmp / "fb.db")
-    for _, row in eval_sets()[2].sample(30, random_state=0).iterrows():
+    # Lấy feedback từ tập val (ngoài tập test chuẩn) để kiểm thử đúng luồng chống leakage test
+    for _, row in eval_sets()[1].sample(30, random_state=0).iterrows():
         store.add(row["text"], row["label"], predicted_label="World")
     res = run(min_feedback=10, store=store, replay_sample=300, tolerance=1.0, trigger="drift",
               drift={"vocab_js": 0.3})
     assert res["model_name"] == "distilbert" and res["status"] == "promoted", res
     meta = json.loads((config.MODELS_DIR / "distilbert" / "metadata.json").read_text())
     assert meta["trigger"] == "drift" and meta["retrained_from"]
+    assert "temperature" in meta
     assert list((config.MODELS_DIR / "archive").glob("distilbert_v*"))
+
+    # Kiểm tra Head+Tail truncation giữ cả phần mở đầu và phần kết bài dài
+    clf = TransformerClassifier.load(config.MODELS_DIR / "distilbert")
+    long_text = " ".join(["stocks"] * 40 + ["middle"] * 80 + ["market"] * 20)
+    enc = _encode_batch(clf.tokenizer, [long_text], max_length=24, strategy="head_tail")
+    assert enc["input_ids"].shape == (1, 24)
+    decoded = clf.tokenizer.decode(enc["input_ids"][0])
+    assert "stocks" in decoded and "market" in decoded

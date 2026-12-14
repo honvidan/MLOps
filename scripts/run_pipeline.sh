@@ -1,12 +1,30 @@
 #!/bin/sh
 # Chạy đúng các stage của dvc.yaml theo thứ tự (dùng trong container, nơi không có git để chạy `dvc repro`).
-#   FORCE_TRAIN=1        train lại dù đã có models/champion.json
+#   FORCE_TRAIN=1        train lại dù đã có @champion trong MLflow Registry hoặc models/champion.json
 #   SKIP_DISTILBERT=1    chỉ train baseline (demo nhanh)
-#   DISTILBERT_ARGS="--train-sample 2000"   ghi đè params.yaml cho DistilBERT
+#   DISTILBERT_ARGS="--train-sample 8000"   ghi đè params.yaml cho DistilBERT
 set -e
-if [ -f "${MODELS_DIR:-/app/models}/champion.json" ] && [ "${FORCE_TRAIN:-0}" != "1" ]; then
-  echo "Đã có champion, bỏ qua train (đặt FORCE_TRAIN=1 để train lại)."
-  exit 0
+if [ "${FORCE_TRAIN:-0}" != "1" ]; then
+  HAS_REGISTRY_CHAMPION=$(python - <<'PY'
+import os
+try:
+    import mlflow
+    uri = os.getenv("MLFLOW_TRACKING_URI")
+    reg = os.getenv("REGISTERED_MODEL_NAME", "agnews-classifier")
+    if uri:
+        mlflow.set_tracking_uri(uri)
+        mv = mlflow.MlflowClient().get_model_version_by_alias(reg, "champion")
+        print("1" if mv else "0")
+    else:
+        print("0")
+except Exception:
+    print("0")
+PY
+)
+  if [ "${HAS_REGISTRY_CHAMPION}" = "1" ] || [ -f "${MODELS_DIR:-/app/models}/champion.json" ]; then
+    echo "Đã có champion (MLflow Registry hoặc local), bỏ qua train để bảo toàn kết quả Continuous Training (đặt FORCE_TRAIN=1 để train lại)."
+    exit 0
+  fi
 fi
 python -m docclass.data download
 python -m docclass.data prepare

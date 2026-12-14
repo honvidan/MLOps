@@ -1,5 +1,5 @@
 """Unit test: tiền xử lý văn bản, che PII, nhận diện nguồn tin."""
-from docclass.text import clean_text, detect_source, mask_pii, tokenize
+from docclass.text import clean_text, detect_source, mask_pii, normalize_text, tokenize
 
 
 def test_mask_pii_email_phone_url_card():
@@ -30,3 +30,13 @@ def test_detect_source():
     assert detect_source("WASHINGTON (AP) -- The president said") == "AP"
     assert detect_source("AFP - Talks resumed") == "AFP"
     assert detect_source("A quiet day in the markets") == "Unattributed"
+
+
+def test_pii_masked_symmetrically_and_idempotently():
+    raw = "<b>Breaking:</b> Contact bob@news.org or +1 555-234-5678 at https://news.org/story"
+    norm = normalize_text(raw)
+    assert "bob@news.org" not in norm and "<EMAIL>" in norm and "<PHONE>" in norm and "<URL>" in norm
+    assert "<b>" not in norm
+    # Lũy đẳng: gọi clean_text trên văn bản đã che PII giữ nguyên token <email>, <phone>, <url>
+    assert clean_text(norm) == clean_text(raw)
+    assert "<email>" in clean_text(norm)

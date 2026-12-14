@@ -8,7 +8,7 @@ _EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
 _URL = re.compile(r"\b(?:https?://|www\.)\S+", re.I)
 _PHONE = re.compile(r"(?<!\w)(?:\+?\d[\d\s().-]{7,}\d)(?!\w)")
 _CARD = re.compile(r"\b(?:\d[ -]?){13,19}\b")
-_HTML_TAG = re.compile(r"<[^>]+>")
+_HTML_TAG = re.compile(r"<(?!(?:EMAIL|URL|PHONE|NUMBER)>)[^>]+>", re.I)
 _AG_ENTITY = re.compile(r"#\d+;")  # AG News mã hoá ký tự kiểu " #36;" ($)
 _AG_ENTITY_SP = re.compile(r"( ?)#(\d+);")
 _BARE_ENTITY = re.compile(r"(?<![&\w])(quot|amp|lt|gt);")  # "&" bị mất: "quot;" thay vì "&quot;"
@@ -37,21 +37,24 @@ def _decode_entity(m: re.Match) -> str:
 
 
 def normalize_text(text: str) -> str:
-    """Làm sạch nhẹ, giữ chữ hoa (dùng ở bước prepare của DataOps).
+    """Làm sạch nhẹ, giữ chữ hoa và che PII ngay từ bước prepare của DataOps.
 
     AG News mã hoá ký tự kiểu "#39;" (') và "#36;" ($), có thẻ HTML và dấu "\\" thay xuống dòng.
+    Đồng bộ `mask_pii` tại đây để cả Baseline lẫn DistilBERT đều nhận dữ liệu đã che PII.
     """
     text = _BARE_ENTITY.sub(lambda m: _BARE_MAP[m.group(1)], str(text))
     text = html.unescape(text)
     text = _AG_ENTITY_SP.sub(_decode_entity, text)
     text = text.replace("\\", " ")
     text = _HTML_TAG.sub(" ", text)
+    text = mask_pii(text)
     return _WS.sub(" ", text).strip()
 
 
 def clean_text(text: str) -> str:
-    """Chuẩn hoá: bỏ HTML, mã ký tự AG News, che PII, lowercase, gộp khoảng trắng."""
-    text = html.unescape(str(text))
+    """Chuẩn hoá: bỏ HTML, mã ký tự AG News, che PII (lũy đẳng), lowercase, gộp khoảng trắng."""
+    text = _BARE_ENTITY.sub(lambda m: _BARE_MAP[m.group(1)], str(text))
+    text = html.unescape(text)
     text = text.replace("\\", " ")
     text = _AG_ENTITY.sub(" ", text)
     text = _HTML_TAG.sub(" ", text)

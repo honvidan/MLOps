@@ -53,6 +53,7 @@ services:
       DRIFT_WINDOW: 500
       DRIFT_EVERY: 50
       MODEL_NAME: ${MODEL_NAME:-}          # để trống = champion; "baseline" để ép dùng baseline
+      MLFLOW_MODEL_URI: ${MLFLOW_MODEL_URI:-models:/agnews-classifier@champion}
     volumes:
       - ./models:/app/models:ro
       - feedback-data:/app/data/feedback   # SQLite feedback (đã che PII)

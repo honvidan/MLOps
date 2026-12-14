@@ -5,6 +5,7 @@ import numpy as np
 
 from docclass import config
 from docclass.champion import decide
+from docclass.evaluate import expected_calibration_error, fit_temperature, softmax_with_temperature
 from docclass.models import build_baseline, get_vectorizer, unigram_vocab
 
 TOY = {
@@ -41,6 +42,32 @@ def test_decide_rejects_slow_model():
          "distilbert": {"val_macro_f1": 0.94, "latency_p95_ms": 900}}
     champ, chal, reasons = decide(c, max_latency_p95_ms=300)
     assert champ == "baseline" and chal == "distilbert" and "p95" in reasons["distilbert"]
+
+
+def test_decide_hardware_aware_budget_and_symmetry():
+    c = {"baseline": {"val_macro_f1": 0.91, "latency_p95_ms": 2.0},
+         "distilbert": {"val_macro_f1": 0.94, "latency_p95_ms": 80.0}}
+    # 80ms vượt ngân sách GPU (50ms) dù thấp hơn ngân sách CPU (300ms)
+    champ, _, reasons = decide(c, max_latency_p95_ms=300, max_latency_p95_ms_cuda=50,
+                               devices={"baseline": "cpu", "distilbert": "cuda"},
+                               train_rows={"baseline": 107640, "distilbert": 107640})
+    assert champ == "baseline"
+    assert "đối xứng" in reasons["data_symmetry"]
+
+
+def test_temperature_scaling_reduces_ece_and_preserves_argmax():
+    rng = np.random.default_rng(42)
+    classes = config.LABELS
+    raw_logits = rng.normal(0, 1.0, size=(200, 4))
+    probs_true = softmax_with_temperature(raw_logits, 1.0)
+    y_true = [classes[rng.choice(4, p=p)] for p in probs_true]
+    overconfident_logits = raw_logits * 4.0  # phóng đại logits gây overconfidence
+    p_before = softmax_with_temperature(overconfident_logits, 1.0)
+    t_opt = fit_temperature(overconfident_logits, y_true, classes)
+    p_after = softmax_with_temperature(overconfident_logits, t_opt)
+    assert t_opt > 1.5
+    assert np.array_equal(p_before.argmax(1), p_after.argmax(1))
+    assert expected_calibration_error(y_true, p_after, classes) < expected_calibration_error(y_true, p_before, classes)
 
 
 def test_select_stage_writes_champion(workspace):

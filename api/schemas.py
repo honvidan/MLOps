@@ -76,11 +76,19 @@ class FeedbackRequest(BaseModel):
     text: str | None = Field(None, max_length=config.MAX_TEXT_CHARS,
                              description="Bắt buộc nếu không có request_id hoặc request_id đã hết hạn")
     predicted_label: str | None = None
+    reviewer_id: str | None = Field(None, description="Định danh người duyệt nhãn (human-in-the-loop)")
+    verified: bool | None = Field(None, description="Trạng thái xác thực nhãn; mặc định theo cấu hình hệ thống")
+
+
+class VerifyFeedbackRequest(BaseModel):
+    feedback_ids: list[int] = Field(..., min_length=1, description="Danh sách ID feedback cần duyệt cho phép retrain")
+    reviewer_id: str = Field("admin", min_length=1)
 
 
 class FeedbackResponse(BaseModel):
     feedback_id: int
     stored_text_masked: bool = True
+    verified: bool = True
     total_unused: int
 
 

@@ -72,26 +72,25 @@ Hệ thống được thiết kế để nhận cả email, nên dữ liệu cá
 
 | Biện pháp | Ở đâu |
 |---|---|
-| Che email, số điện thoại, URL, số thẻ thành `<EMAIL>`, `<PHONE>`, `<URL>`, `<NUMBER>` trước khi đưa vào model | `text.mask_pii`, gọi trong `clean_text` và trong DistilBERT |
-| Feedback chỉ lưu văn bản đã che PII | `FeedbackStore.add` |
-| Cache `request_id` trong bộ nhớ chỉ giữ văn bản đã che PII, tối đa 10.000 mục, mất khi restart | `api/main.py` |
+| Che email, số điện thoại, URL, số thẻ thành `<EMAIL>`, `<PHONE>`, `<URL>`, `<NUMBER>` ngay từ DataOps (`normalize_text`) và trong `clean_text` / DistilBERT (lũy đẳng 100%) | `text.mask_pii`, `text.normalize_text`, `text.clean_text` |
+| Feedback chỉ lưu văn bản đã che PII, hỗ trợ trạng thái kiểm duyệt `verified` & cách ly `quarantined` | `FeedbackStore.add`, `POST /admin/feedback/verify` |
+| Cache `request_id` và cửa sổ `DriftMonitor` trong RAM đều chỉ giữ văn bản đã che PII | `api/main.py`, `api/monitoring.py` |
 | Không log nội dung văn bản; log và metrics chỉ có nhãn, độ dài, độ tự tin | `api/main.py`, `api/monitoring.py` |
 | Thống kê drift tham chiếu chỉ gồm top 2.000 từ phổ biến và phân phối, không chứa văn bản | `drift.build_reference` |
 | `/admin/reload` có thể bảo vệ bằng `ADMIN_TOKEN` | `api/main.py` |
 | Test tự động kiểm tra PII không lọt vào kho feedback | `tests/test_api.py::test_feedback_flow`, `tests/test_feedback.py` |
 
-Còn thiếu nếu đưa vào sản xuất:
+Còn thiếu nếu đưa vào sản xuất quy mô lớn:
 
-- Regex không bắt được tên người, địa chỉ nhà, số CMND/CCCD. Cần NER (spaCy, Presidio) cho tiếng Việt và tiếng Anh.
-- Cửa sổ drift giữ 500 văn bản gốc trong RAM để tính thống kê; nên chỉ giữ token đã che.
+- Regex chưa bắt được tên riêng hay địa chỉ nhà tự do. Cần bổ sung NER (spaCy, Presidio) cho tiếng Việt và tiếng Anh.
 - Chính sách lưu trữ: xoá feedback sau N tháng, quyền yêu cầu xoá dữ liệu (GDPR, Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân).
-- Mã hoá ổ đĩa chứa `feedback.db`, HTTPS và xác thực cho mọi endpoint.
+- Mã hoá ổ đĩa chứa `feedback.db`, HTTPS và xác thực OAuth2/RBAC cho mọi endpoint.
 
 ## 4. Đạo đức và tác động
 
 - **Con người trong vòng lặp:** văn bản không chắc chắn chuyển sang người xử lý thay vì bị định tuyến bừa. Với khoảng 5% văn bản trong miền bị chuyển, tổ chức cần bố trí đủ người; nếu không, hàng đợi `human-review` sẽ thành nơi văn bản bị bỏ quên.
 - **Hậu quả của định tuyến sai:** khiếu nại của khách đến nhầm bộ phận bị chậm xử lý. Văn bản khẩn cấp (sự cố an toàn, pháp lý) không nên phụ thuộc hoàn toàn vào model; nên có luật từ khoá ưu tiên chạy trước.
-- **Feedback bị đầu độc:** người dùng có thể cố tình gán nhãn sai. Quy tắc promote (không được giảm macro-F1 trên tập test cố định) đã chặn trường hợp gán nhãn sai có hệ thống trong test. Nên giới hạn số feedback mỗi người và kiểm tra ngẫu nhiên.
+- **Chống đầu độc Feedback (Data Poisoning Defense):** hệ thống kết hợp 4 lớp phòng vệ: (1) cổng duyệt `verified` (`POST /admin/feedback/verify`), (2) khử trùng lặp chống spam 1 câu nhiều lần và bỏ phiếu đa số (`min_consensus_ratio = 0,67`) cách ly mẫu mâu thuẫn nhãn, (3) cách ly mẫu trùng tập `test` chuẩn để giữ tập `test` bất biến, và (4) cổng kiểm định non-inferiority theo phương sai mẫu holdout + kiểm tra F1 từng lớp trước khi promote.
 - **Giám sát nhân viên:** dữ liệu định tuyến và sửa nhãn có thể bị dùng để đánh giá năng suất người xử lý; mục đích sử dụng cần được thông báo rõ.
 - **Minh bạch:** mỗi kết quả trả về `confidence`, `model_version`, và có thể giải thích qua `/explain`; người nhận biết văn bản được định tuyến tự động.
 - **Trách nhiệm giải trình:** mọi model phục vụ đều có trong MLflow registry (run, tham số, metric, dữ liệu train), có thể truy ngược và rollback.

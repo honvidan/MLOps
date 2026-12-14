@@ -1,6 +1,6 @@
-"""Stage `train_baseline`: TF-IDF + Logistic Regression trên toàn bộ train, log MLflow.
+"""Stage `train_baseline`: TF-IDF + Logistic Regression, đối xứng tập train với DistilBERT, log MLflow.
 
-    python -m docclass.train_baseline            # tham số ở mục `baseline` của params.yaml
+    python -m docclass.train_baseline                  # tham số ở mục `baseline` của params.yaml
     python -m docclass.train_baseline --sample 20000   # chạy nhanh (CI)
 Kết quả: models/baseline/{model.joblib, metadata.json, reference_stats.json}, reports/metrics_baseline.json
 """
@@ -41,16 +41,20 @@ def log_sklearn_model(model):
 
 def run(sample: int | None = None, models_dir: Path | None = None, log_model: bool = True) -> dict:
     params = load_params("baseline")
+    eff_sample = sample if sample is not None else params.get("train_sample")
+    if eff_sample == 0:
+        eff_sample = None
     out = Path(models_dir or config.MODELS_DIR) / NAME
-    train, val, test = eval_sets(sample)
+    train, val, test = eval_sets(eff_sample)
     model = build_baseline(**params)
     setup_mlflow()
-    with mlflow.start_run(run_name=NAME) as run:
+    with mlflow.start_run(run_name=NAME) as run_:
         mlflow.set_tags({"model_family": "tfidf_logreg", "role": "baseline", "stage": "train"})
         t0 = time.time()
         model.fit(train["text"].tolist(), train["label"].tolist())
+        train_time = time.time() - t0
         metrics, threshold, p_val, p_test = evaluate_model(model, val, test)
-        metrics["train_time_s"] = time.time() - t0
+        metrics["train_time_s"] = train_time
         with tempfile.NamedTemporaryFile(suffix=".joblib") as f:
             joblib.dump(model, f.name)
             metrics["model_size_mb"] = Path(f.name).stat().st_size / 1e6
@@ -63,14 +67,14 @@ def run(sample: int | None = None, models_dir: Path | None = None, log_model: bo
         uri = log_sklearn_model(model).model_uri if log_model else None
         out.mkdir(parents=True, exist_ok=True)
         joblib.dump(model, out / "model.joblib")
-        meta = save_model_metadata(out, model, NAME, run.info.run_id, uri, threshold, metrics, params, train, p_val)
+        meta = save_model_metadata(out, model, NAME, run_.info.run_id, uri, threshold, metrics, params, train, p_val)
     print_summary(NAME, metrics)
     return meta
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--sample", type=int, default=None, help="số bài train (mặc định toàn bộ)")
+    ap.add_argument("--sample", type=int, default=None, help="số bài train (0 = toàn bộ)")
     a = ap.parse_args()
     np.seterr(all="ignore")
     meta = run(sample=a.sample)

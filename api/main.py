@@ -1,13 +1,17 @@
 """FastAPI service phân loại & định tuyến văn bản. Swagger: /docs, ReDoc: /redoc, demo: /demo."""
 from __future__ import annotations
 
+import asyncio
+import gc
 import logging
 import os
+import sys
 import threading
 import time
 import uuid
 from collections import OrderedDict
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
@@ -38,9 +42,9 @@ from api.schemas import (
     FeedbackResponse,
     ModelInfo,
     Prediction,
+    VerifyFeedbackRequest,
 )
 from docclass import config
-from docclass.drift import load_reference
 from docclass.feedback import FeedbackStore
 from docclass.model_io import read_champion
 from docclass.predictor import Predictor
@@ -50,24 +54,65 @@ logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("docclass-api")
 
+
+@dataclass(frozen=True)
+class RuntimeBundle:
+    """Gói trạng thái bất biến theo phiên bản model: đảm bảo hoán đổi nguyên tử (atomic pointer swap)
+    khi gọi `/admin/reload`, tránh Race Condition giữa `predictor` và `DriftMonitor`."""
+    predictor: Predictor
+    drift: DriftMonitor
+
+
 state: dict = {}
 _reload_lock = threading.Lock()
+_async_reload_lock = asyncio.Lock()
 CACHE_SIZE = int(os.getenv("PREDICTION_CACHE_SIZE", 10_000))
 
 
-def load_artifacts() -> None:
+def _release_unused_memory() -> None:
+    gc.collect()
+    torch_mod = sys.modules.get("torch")
+    if torch_mod is not None and getattr(torch_mod, "cuda", None) is not None and torch_mod.cuda.is_available():
+        torch_mod.cuda.empty_cache()
+
+
+def build_runtime_bundle() -> RuntimeBundle:
+    """Nạp toàn bộ model mới & mốc drift ở biến cục bộ trước khi chạm vào `state` đang phục vụ."""
     predictor = Predictor.load()
-    meta = predictor.metadata
-    MODEL_INFO.clear()
-    MODEL_INFO.labels(str(meta.get("model_name")), str(meta.get("version"))).set(1)
-    OOD_THRESHOLD.set(predictor.ood.threshold)
-    state["predictor"] = predictor
-    ref = config.MODELS_DIR / predictor.name / "reference_stats.json"
-    state["drift"] = DriftMonitor(load_reference(ref if ref.exists() else config.MODELS_DIR / "reference_stats.json"),
-                                  window=int(os.getenv("DRIFT_WINDOW", 500)),
-                                  every=int(os.getenv("DRIFT_EVERY", 50)))
+    drift_mon = DriftMonitor(
+        predictor.reference_stats,
+        window=int(os.getenv("DRIFT_WINDOW", 500)),
+        every=int(os.getenv("DRIFT_EVERY", 50)),
+    )
+    return RuntimeBundle(predictor=predictor, drift=drift_mon)
+
+
+def load_artifacts() -> RuntimeBundle:
+    new_bundle = build_runtime_bundle()
+    old_bundle = state.get("bundle")
+    # Atomic swap: mọi request đọc `state["bundle"]` luôn thấy cặp (predictor, drift) đồng nhất
+    state["bundle"] = new_bundle
+    state["predictor"] = new_bundle.predictor
+    state["drift"] = new_bundle.drift
     state.setdefault("cache", OrderedDict())
     state.setdefault("feedback", FeedbackStore(config.FEEDBACK_DB))
+    meta = new_bundle.predictor.metadata
+    MODEL_INFO.clear()
+    MODEL_INFO.labels(str(meta.get("model_name")), str(meta.get("version"))).set(1)
+    OOD_THRESHOLD.set(new_bundle.predictor.ood.threshold)
+    if old_bundle is not None:
+        del old_bundle
+        _release_unused_memory()
+    return new_bundle
+
+
+def _get_bundle() -> RuntimeBundle:
+    bundle: RuntimeBundle | None = state.get("bundle")
+    if bundle is not None:
+        return bundle
+    if "predictor" in state and "drift" in state:
+        return RuntimeBundle(predictor=state["predictor"], drift=state["drift"])
+    raise HTTPException(status_code=503, detail="Model chưa sẵn sàng")
 
 
 @asynccontextmanager
@@ -75,14 +120,15 @@ async def lifespan(app: FastAPI):
     load_artifacts()
     yield
     state.clear()
+    _release_unused_memory()
 
 
 app = FastAPI(
     title="AG News Classification API",
     description=("Phân loại tin tức theo 4 chủ đề AG News (World, Sports, Business, Sci/Tech) bằng DistilBERT "
                  "(champion) hoặc TF-IDF + LogReg (baseline). Phát hiện văn bản ngoài miền (trả `unknown`, "
-                 "chuyển human-review), giải thích bằng LIME, thu nhãn sửa để retrain tự động."),
-    version="1.0.0",
+                 "chuyển human-review), giải thích bằng LIME, thu nhãn sửa có kiểm duyệt để retrain tự động."),
+    version="1.1.0",
     lifespan=lifespan,
 )
 
@@ -116,8 +162,9 @@ def _remember(request_id: str, text: str, pred: dict) -> None:
         cache.popitem(last=False)
 
 
-def _predict(docs: list[Document]) -> list[Prediction]:
-    predictor: Predictor = state["predictor"]
+def _predict(docs: list[Document], bundle: RuntimeBundle | None = None) -> list[Prediction]:
+    snap = bundle or _get_bundle()
+    predictor = snap.predictor
     texts = [d.text for d in docs]
     results = predictor.predict(texts)
     INFERENCE.labels(model_name=predictor.name, batch="1" if len(texts) == 1 else "n").observe(
@@ -133,19 +180,19 @@ def _predict(docs: list[Document]) -> list[Prediction]:
             OOD.labels(reason=r["ood_reason"]).inc()
         _remember(rid, d.text, r)
         out.append(Prediction(request_id=rid, doc_id=d.doc_id, model_version=version, **r))
-    state["drift"].add(texts, [r["predicted_class"] for r in results], [r["confidence"] for r in results],
-                       [r["oov_ratio"] for r in results])
+    snap.drift.add(texts, [r["predicted_class"] for r in results], [r["confidence"] for r in results],
+                   [r["oov_ratio"] for r in results])
     return out
 
 
 @app.get("/health", tags=["ops"])
 def health():
-    return {"status": "ok", "model_loaded": "predictor" in state}
+    return {"status": "ok", "model_loaded": "bundle" in state or "predictor" in state}
 
 
 @app.get("/model/info", response_model=ModelInfo, tags=["ops"])
 def model_info():
-    p: Predictor = state["predictor"]
+    p = _get_bundle().predictor
     m = p.metadata
     champ = read_champion() or {}
     return ModelInfo(model_name=m.get("model_name"), version=str(m.get("version")), ood_threshold=p.ood.threshold,
@@ -162,17 +209,19 @@ def predict(doc: Document):
 
 @app.post("/predict/batch", response_model=BatchResponse, tags=["prediction"])
 def predict_batch(req: BatchRequest):
-    return BatchResponse(predictions=_predict(req.documents),
-                         model_version=str(state["predictor"].metadata.get("version")))
+    snap = _get_bundle()
+    return BatchResponse(predictions=_predict(req.documents, bundle=snap),
+                         model_version=str(snap.predictor.metadata.get("version")))
 
 
 @app.post("/explain", response_model=Explanation, tags=["explainability"])
 def explain(req: ExplainRequest):
     """Các từ quyết định nhãn (LIME, hoặc đóng góp chính xác nếu model tuyến tính) + HTML tô màu."""
-    pred = _predict([req])[0]
+    snap = _get_bundle()
+    pred = _predict([req], bundle=snap)[0]
     try:
-        exp = state["predictor"].explain(req.text, label=req.label, method=req.method, top_k=req.top_k,
-                                         num_samples=req.num_samples)
+        exp = snap.predictor.explain(req.text, label=req.label, method=req.method, top_k=req.top_k,
+                                     num_samples=req.num_samples)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return Explanation(prediction=pred, **exp)
@@ -181,17 +230,29 @@ def explain(req: ExplainRequest):
 @app.post("/feedback", response_model=FeedbackResponse, tags=["continuous learning"])
 def feedback(req: FeedbackRequest):
     """Ghi nhận nhãn đúng do người xử lý sửa. Văn bản được che PII trước khi lưu."""
+    snap = _get_bundle()
     cached = state["cache"].get(req.request_id) if req.request_id else None
     text = req.text or (cached or {}).get("text")
     if not text:
         raise HTTPException(status_code=422, detail="Cần `text` hoặc `request_id` còn hiệu lực")
     predicted = req.predicted_label or (cached or {}).get("predicted_label")
+    default_verified = os.getenv("FEEDBACK_DEFAULT_VERIFIED", "1") == "1"
+    is_verified = default_verified if req.verified is None else bool(req.verified)
     store: FeedbackStore = state["feedback"]
     fid = store.add(text, req.correct_label, predicted_label=predicted,
                     confidence=(cached or {}).get("confidence"), request_id=req.request_id,
-                    model_version=str(state["predictor"].metadata.get("version")))
+                    model_version=str(snap.predictor.metadata.get("version")),
+                    verified=is_verified, reviewer_id=req.reviewer_id)
     FEEDBACK.labels(kind="corrected" if predicted and predicted != req.correct_label else "confirmed").inc()
-    return FeedbackResponse(feedback_id=fid, total_unused=store.stats()["unused"])
+    return FeedbackResponse(feedback_id=fid, verified=is_verified, total_unused=store.stats()["unused"])
+
+
+@app.post("/admin/feedback/verify", tags=["continuous learning"], dependencies=[Depends(require_admin)])
+def verify_feedback(req: VerifyFeedbackRequest):
+    """Duyệt danh sách feedback (human-in-the-loop gate) để đưa vào hàng đợi retrain."""
+    store: FeedbackStore = state["feedback"]
+    updated = store.verify(req.feedback_ids, reviewer_id=req.reviewer_id)
+    return {"status": "verified", "updated": updated, "total_unused": store.stats()["unused"]}
 
 
 @app.get("/feedback/stats", tags=["continuous learning"])
@@ -202,19 +263,23 @@ def feedback_stats():
 @app.get("/drift", tags=["ops"])
 def drift():
     """Chỉ số drift văn bản hiện tại trên cửa sổ request gần nhất."""
-    d: DriftMonitor = state["drift"]
+    d = _get_bundle().drift
     over = d.drifted()
     return {"window_size": len(d.buffer), "metrics": d.latest, "thresholds": d.thresholds,
             "drift_detected": bool(over), "drifted_metrics": over}
 
 
 @app.post("/admin/reload", tags=["ops"], dependencies=[Depends(require_admin)])
-def reload_model():
-    """Nạp lại model sau khi retrain (không cần restart container)."""
-    with _reload_lock:
-        load_artifacts()
+async def reload_model():
+    """Nạp lại model ở thread nền và hoán đổi con trỏ nguyên tử (không chặn event loop, không race condition)."""
+    def _sync_reload() -> RuntimeBundle:
+        with _reload_lock:
+            return load_artifacts()
+
+    async with _async_reload_lock:
+        bundle = await asyncio.to_thread(_sync_reload)
     RELOADS.inc()
-    m = state["predictor"].metadata
+    m = bundle.predictor.metadata
     return {"status": "reloaded", "model_name": m.get("model_name"), "version": m.get("version")}
 
 

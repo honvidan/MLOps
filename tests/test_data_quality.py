@@ -85,3 +85,14 @@ def test_clean_split_removes_duplicates_conflicts_and_leakage():
     assert stats["train_removed_label_conflict"] == 2
     assert stats["train_removed_leakage"] == 1
     assert len(tr) == 2 and len(te) == 1
+
+
+def test_clean_split_preserves_benchmark_test_set():
+    raw = pd.DataFrame({"class_index": [1, 2], "title": ["T1", "DupTest"],
+                        "description": ["valid train story here", "identical benchmark test row"]})
+    test = pd.DataFrame({"class_index": [2, 2], "title": ["DupTest", "DupTest"],
+                         "description": ["identical benchmark test row", "identical benchmark test row"]})
+    tr, te, stats = clean_split(prepare(raw), prepare(test), min_chars=5, preserve_test=True)
+    assert len(te) == 2 and stats["test_removed_duplicates"] == 0
+    assert stats["test_internal_duplicates"] == 1
+    assert stats["train_removed_leakage"] == 1 and len(tr) == 1

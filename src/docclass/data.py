@@ -65,9 +65,14 @@ def _dedup_key(s: pd.Series) -> pd.Series:
 
 
 def clean_split(train: pd.DataFrame, test: pd.DataFrame, min_chars: int = 10,
-                max_chars: int = 2000) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
-    """Loại văn bản quá ngắn/dài, trùng lặp, mâu thuẫn nhãn và bài train trùng test (leakage)."""
-    stats = {"raw_train": len(train), "raw_test": len(test)}
+                max_chars: int = 1000, preserve_test: bool = True) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+    """Làm sạch tập train (độ dài, trùng lặp, mâu thuẫn nhãn, rò rỉ từ test).
+
+    Mặc định `preserve_test=True`: giữ nguyên 100% tập `test` chuẩn (7.600 bài của AG News)
+    để đảm bảo tính toàn vẹn khi so sánh benchmark; mọi mẫu trùng giữa train và test chỉ bị
+    loại khỏi `train`.
+    """
+    stats: dict = {"raw_train": len(train), "raw_test": len(test), "preserve_test": bool(preserve_test)}
 
     def basic(df: pd.DataFrame, name: str) -> pd.DataFrame:
         n0 = len(df)
@@ -83,12 +88,24 @@ def clean_split(train: pd.DataFrame, test: pd.DataFrame, min_chars: int = 10,
         stats[f"{name}_removed_duplicates"] = n1 - len(df)
         return df
 
-    train, test = basic(train, "train"), basic(test, "test")
-    leak = train["_key"].isin(set(test["_key"]))
+    train = basic(train, "train")
+    if preserve_test:
+        test_keys = _dedup_key(test["text"])
+        stats["test_removed_length"] = 0
+        stats["test_removed_label_conflict"] = 0
+        stats["test_removed_duplicates"] = 0
+        stats["test_internal_duplicates"] = int(test_keys.duplicated().sum())
+        test_key_set = set(test_keys)
+    else:
+        test = basic(test, "test")
+        test_key_set = set(test["_key"])
+        test = test.drop(columns="_key")
+
+    leak = train["_key"].isin(test_key_set)
     stats["train_removed_leakage"] = int(leak.sum())
     train = train[~leak]
     stats["clean_train"], stats["clean_test"] = len(train), len(test)
-    return train.drop(columns="_key"), test.drop(columns="_key"), stats
+    return train.drop(columns="_key"), test.reset_index(drop=True), stats
 
 
 def split_dataset(train: pd.DataFrame, test: pd.DataFrame, val_size: float = 0.1, sample_train: int | None = None,
@@ -101,18 +118,45 @@ def split_dataset(train: pd.DataFrame, test: pd.DataFrame, val_size: float = 0.1
     return train.reset_index(drop=True), val.reset_index(drop=True), test.reset_index(drop=True)
 
 
+def _length_profile(texts: pd.Series) -> dict:
+    """Thống kê phân phối độ dài ký tự và ước lượng WordPiece token (~1.3 * số từ) để đối chiếu max_length."""
+    chars = texts.astype(str).str.len()
+    words = texts.astype(str).str.split().str.len()
+    est_tokens = (words * 1.3).round()
+    if chars.empty:
+        return {}
+    return {
+        "chars_p50": int(chars.quantile(0.50)),
+        "chars_p95": int(chars.quantile(0.95)),
+        "chars_p99": int(chars.quantile(0.99)),
+        "chars_max": int(chars.max()),
+        "est_tokens_p50": int(est_tokens.quantile(0.50)),
+        "est_tokens_p95": int(est_tokens.quantile(0.95)),
+        "est_tokens_p99": int(est_tokens.quantile(0.99)),
+        "est_tokens_max": int(est_tokens.max()),
+        "pct_over_128_est_tokens": round(float((est_tokens > 128).mean()), 6),
+        "pct_over_256_est_tokens": round(float((est_tokens > 256).mean()), 6),
+    }
+
+
 def run_prepare(out_dir: Path | None = None) -> dict:
     p = load_params("data")
     v = load_params("validate")
     out_dir = Path(out_dir or config.PROCESSED_DIR)
     train_raw, test_raw = prepare(load_raw("train")), prepare(load_raw("test"))
-    train, test, stats = clean_split(train_raw, test_raw, v.get("min_chars", 10), v.get("max_chars", 2000))
+    train, test, stats = clean_split(
+        train_raw, test_raw,
+        min_chars=v.get("min_chars", 10),
+        max_chars=v.get("max_chars", 1000),
+        preserve_test=bool(p.get("preserve_test", True)),
+    )
     train, val, test = split_dataset(train, test, p.get("val_size", 0.1), p.get("sample_train"),
                                      p.get("sample_test"), p.get("seed", config.RANDOM_STATE))
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, df in zip(SPLITS, (train, val, test)):
         df.to_csv(out_dir / f"{name}.csv", index=False)
         stats[f"rows_{name}"] = len(df)
+    stats.update(_length_profile(train["text"]))
     config.REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     (config.REPORTS_DIR / "prepare_stats.json").write_text(json.dumps(stats, indent=2))
     return stats

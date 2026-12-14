@@ -1,9 +1,10 @@
-"""Nạp/lưu model theo tên (baseline | distilbert) và đọc lựa chọn champion (models/champion.json)."""
+"""Nạp/lưu model theo tên (baseline | distilbert), đọc champion.json và đồng bộ trực tiếp từ MLflow Registry."""
 from __future__ import annotations
 
 import json
 import logging
 import os
+import tempfile
 from pathlib import Path
 
 import joblib
@@ -80,3 +81,42 @@ def load_from_registry(uri: str):
         import mlflow.sklearn
         return mlflow.sklearn.load_model(uri)
     return pf.unwrap_python_model().clf
+
+
+def load_registry_artifacts(uri: str) -> tuple[object, dict, dict | None]:
+    """Nạp trọn bộ (model, metadata, reference_stats) trực tiếp từ MLflow Model Registry làm Single Source of Truth."""
+    import mlflow
+
+    mlflow.set_tracking_uri(config.MLFLOW_TRACKING_URI)
+    model = load_from_registry(uri)
+    inferred_name = "distilbert" if hasattr(model, "tokenizer") else "baseline"
+    meta: dict = {"model_name": inferred_name, "source": uri}
+    ref_stats: dict | None = None
+    try:
+        client = mlflow.MlflowClient()
+        run_id = None
+        if uri.startswith("models:/"):
+            spec = uri[len("models:/"):]
+            if "@" in spec:
+                reg_name, alias = spec.split("@", 1)
+                mv = client.get_model_version_by_alias(reg_name, alias)
+            else:
+                reg_name, ver = spec.split("/", 1)
+                mv = client.get_model_version(reg_name, ver)
+            meta["version"] = str(mv.version)
+            run_id = mv.run_id
+            if mv.tags and "ood_threshold" in mv.tags:
+                meta["ood_threshold"] = float(mv.tags["ood_threshold"])
+        elif uri.startswith("runs:/"):
+            run_id = uri[len("runs:/"):].split("/", 1)[0]
+        if run_id:
+            with tempfile.TemporaryDirectory() as tmp:
+                local_dir = Path(client.download_artifacts(run_id, "model_meta", tmp))
+                if (local_dir / "metadata.json").exists():
+                    run_meta = json.loads((local_dir / "metadata.json").read_text())
+                    meta = {**run_meta, **meta}
+                if (local_dir / "reference_stats.json").exists():
+                    ref_stats = json.loads((local_dir / "reference_stats.json").read_text())
+    except Exception as exc:
+        log.debug("Registry metadata fallback to local files: %s", exc)
+    return model, meta, ref_stats

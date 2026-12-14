@@ -39,16 +39,16 @@ flowchart LR
 
 | Thành phần | Trách nhiệm | Code |
 |---|---|---|
-| Ingestion + làm sạch | Tải AG News, giải mã ký tự lỗi, ghép title + description, loại trùng / mâu thuẫn nhãn / leakage, chia train/val | `src/docclass/data.py`, `text.py` |
-| Data quality | Schema pandera (kiểu, nhãn, độ dài) + check mức bảng (đủ lớp, cân bằng, trùng lặp, mâu thuẫn) + leakage | `src/docclass/validation.py` |
-| Cấu hình | Mọi siêu tham số ở `params.yaml`, DVC theo dõi từng mục | `params.yaml`, `src/docclass/params.py` |
-| Baseline | TF-IDF 1-2 gram + Logistic Regression | `src/docclass/models.py`, `train_baseline.py` |
-| Model chính | DistilBERT fine-tune: AdamW, warmup tuyến tính, clip gradient, fp16 trên GPU; wrapper MLflow pyfunc | `src/docclass/transformer.py`, `train_distilbert.py` |
-| Đánh giá chung | Cùng tập val/test cho mọi model: accuracy, macro-F1, F1 từng lớp, ECE, coverage / selective accuracy, OOD AUROC, độ trễ p50/p95, throughput | `src/docclass/training.py`, `evaluate.py` |
-| Chọn model | Champion / challenger theo luật, đăng ký registry, alias | `src/docclass/champion.py` |
-| Serving | Nạp champion (local hoặc registry), OOD, routing, LIME | `src/docclass/predictor.py`, `model_io.py`, `api/` |
-| Drift | PSI độ dài, JS từ vựng, OOV, PSI nhãn dự đoán, PSI độ tự tin | `src/docclass/drift.py`, `api/monitoring.py` |
-| Continuous training | Trigger theo drift / feedback, retrain, promote có điều kiện, reload API | `src/docclass/scheduler.py`, `retrain.py` |
+| Ingestion + làm sạch | Tải AG News, giải mã ký tự lỗi, **che PII lũy đẳng (`mask_pii`) ngay từ bước prepare**, bảo toàn nguyên vẹn 7.600 mẫu `test` chuẩn (`preserve_test: true`), chỉ loại trùng / mâu thuẫn nhãn / leakage ở tập `train`, chia train/val 90/10 | `src/docclass/data.py`, `text.py` |
+| Data quality | Schema pandera (`10..1000` ký tự khớp max thực tế 976 ký tự ~ 200 tokens của AG News) + thống kê phân vị ký tự/token (`p50, p95, p99, max`) + leakage = 0 | `src/docclass/validation.py` |
+| Cấu hình đối xứng | Mọi siêu tham số ở `params.yaml` (cả 2 model học đối xứng 100% tập train & chấm trên 100% tập val); `params.cpu.yaml` (đối xứng 8.000 mẫu cho CPU); `params.ci.yaml` (đối xứng 4.000 mẫu cho CI) | `params.yaml`, `params.cpu.yaml`, `params.ci.yaml` |
+| Baseline | TF-IDF 1-2 gram + Logistic Regression (đồng bộ `train_sample` và `mask_pii` với DistilBERT) | `src/docclass/models.py`, `train_baseline.py` |
+| Model chính | DistilBERT fine-tune (`max_length=256`, **Head+Tail truncation 75%/25%** cho văn bản dài, lưu best epoch theo `val_loss`, hậu hiệu chỉnh **Temperature Scaling** trên tập `val`); wrapper MLflow pyfunc | `src/docclass/transformer.py`, `train_distilbert.py` |
+| Đánh giá chung | Toàn bộ tập `val` (~11.960 mẫu) và `test` chuẩn (7.600 mẫu): accuracy, macro-F1, F1 từng lớp, ECE trước/sau calibration, OOD threshold không giám sát trên ID `val` + kiểm định zero-shot độc lập (`ood_auroc`, `ood_fpr95`), độ trễ `batch_size=1` có warm-up kèm ngữ cảnh phần cứng | `src/docclass/training.py`, `evaluate.py`, `ood.py` |
+| Chọn model | Kiểm tra đối xứng `train_rows`, xét ngân sách độ trễ theo thiết bị (`p95_cpu <= 300ms`, `p95_cuda <= 50ms`, hỗ trợ `rebenchmark_on_select`), đăng ký MLflow Registry kèm `model_meta/` | `src/docclass/champion.py` |
+| Serving | Nạp `@champion` trực tiếp từ MLflow Registry (Single Source of Truth) hoặc local fallback; hoán đổi con trỏ nguyên tử `RuntimeBundle` khi `/admin/reload` | `src/docclass/predictor.py`, `model_io.py`, `api/main.py` |
+| Drift | PSI độ dài, JS từ vựng, OOV, PSI nhãn dự đoán, PSI độ tự tin (bộ đệm RAM đã che PII) | `src/docclass/drift.py`, `api/monitoring.py` |
+| Continuous training | Cổng duyệt `verified` + lọc spam/bỏ phiếu đa số (`min_consensus_ratio=0.67`), cách ly mẫu trùng `test` (giữ `test` bất biến), Replay phân tầng đa chiều + bộ nhớ feedback lịch sử, siết dung sai theo phương sai `fb_hold`, tính lại `reference_stats.json` & đồng bộ `dvc commit` | `src/docclass/feedback.py`, `scheduler.py`, `retrain.py` |
 | Fairness | Theo chủ đề, nguồn tin, counterfactual giới tính và quốc gia | `src/docclass/fairness.py` |
 
 ## 3. Luồng dữ liệu
@@ -81,11 +81,14 @@ POST /predict {text}
 
 ### 3.4 Continuous training
 
-1. Người xử lý sửa nhãn qua `POST /feedback`.
-2. Scheduler (mỗi 10 phút) hỏi `/drift` và `/feedback/stats`. Trigger `feedback` khi có ≥ 50 nhãn mới; trigger `drift` khi có chỉ số drift vượt ngưỡng và ≥ 10 nhãn mới.
-3. Feedback chia 80/20. Challenger cùng loại với champion: DistilBERT fine-tune tiếp từ checkpoint champion trên feedback + 4.000 bài gốc (replay), baseline fit lại trên train + feedback (nhân bản 3 lần).
-4. So sánh trên tập test cố định (đã bỏ văn bản có feedback) và phần feedback giữ lại. Promote khi macro-F1 không giảm quá 0,005 **và** accuracy feedback không giảm.
-5. Promote: bản cũ vào `models/archive/`, version mới đăng ký với alias `champion`, cập nhật `champion.json` và mốc drift, API nạp lại. Không đạt: version mới nhận alias `challenger`, feedback giữ nguyên chưa dùng.
+1. Người xử lý sửa nhãn qua `POST /feedback` (hỗ trợ hàng đợi duyệt `verified` qua `POST /admin/feedback/verify`).
+2. Scheduler (mỗi 10 phút) hỏi `/drift` và `/feedback/stats`. Trigger `feedback` khi có ≥ 50 nhãn sạch đã xác thực; trigger `drift` khi có chỉ số drift vượt ngưỡng và ≥ 10 nhãn sạch mới.
+3. **Bảo vệ tập test bất biến & lọc độc (`curate_feedback`):** Mọi feedback trùng với tập `test` chuẩn (7.600 mẫu) bị cách ly (`quarantine`) thay vì xóa dòng khỏi tập `test`; các mẫu spam trùng lặp bị gộp về 1 mẫu duy nhất; mẫu mâu thuẫn nhãn dưới ngưỡng đồng thuận (`min_consensus_ratio = 0,67`) bị cách ly.
+4. Feedback sạch chia phân tầng 80/20. Challenger cùng loại với champion:
+   - **Baseline:** fit lại trên `train gốc + feedback lịch sử đã promote (1x) + feedback mới (trọng số giới hạn bởi max_feedback_ratio)`.
+   - **DistilBERT:** chế độ `incremental` (fine-tune tiếp từ champion với `lr = 2e-5` trên `feedback mới + feedback lịch sử (1x) + 4.000 mẫu gốc lấy phân tầng đa chiều (label × source × độ dài)`, sau đó hiệu chỉnh lại **Temperature Scaling** trên tập `val`) hoặc chế độ `from_scratch` (đồng bộ 100% dữ liệu tích lũy như Baseline).
+5. **Luật Promote có kiểm soát phương sai:** Chấm trên **toàn bộ tập `test` chuẩn bất biến (7.600 mẫu)** và tập `fb_hold`. Nếu `len(fb_hold) < 30` (phương sai cao), hệ thống tự động siết `effective_tolerance <= 0,0005` (không cho phép đánh đổi F1 tập test chuẩn lấy nhiễu của vài mẫu holdout), đồng thời không lớp nào được giảm quá `0,02` F1.
+6. **Đồng bộ trạng thái sau Promote:** Bản cũ vào `models/archive/`, tính lại `reference_stats.json` trên dữ liệu đã kết hợp feedback mới (để cảnh báo drift không kêu oan sau khi model đã thích nghi), log `model_meta/` lên MLflow Registry với alias `@champion`, tự động `dvc commit` nếu chạy trên repo DVC, và gọi `POST /admin/reload` (hoán đổi nguyên tử `RuntimeBundle` + thu hồi VRAM).
 
 ## 4. Lựa chọn công nghệ
 

@@ -16,7 +16,7 @@
 |---|---|
 | **Dữ liệu** | [AG News](https://github.com/mhjabreel/CharCnn_Keras/tree/master/data/ag_news_csv): 120.000 bài train + 7.600 bài test, 4 lớp cân bằng. Mỗi bài = tiêu đề + mô tả ngắn. |
 | **Kiểu bài toán** | Phân loại văn bản **phẳng, đơn nhãn** (1 model, 4 lớp). |
-| **Model chính** | `distilbert-base-uncased` fine-tune (66M tham số). Train được trên CPU với tập con (mặc định 8.000 bài, 1 epoch); GPU dùng toàn bộ dữ liệu. |
+| **Model chính** | `distilbert-base-uncased` fine-tune (66M tham số, `max_length=256` kèm Head+Tail truncation & Temperature Scaling). Cấu hình chuẩn `params.yaml` học đối xứng 100% tập train (~107.640 bài); máy không GPU dùng `PARAMS_FILE=params.cpu.yaml` (đối xứng 8.000 bài cho cả 2 model). |
 | **Baseline** | TF-IDF (1-2 gram) + Logistic Regression: train khoảng 40 giây, suy luận dưới 1 ms. |
 | **Đầu ra API** | Nhãn, độ tự tin, top-3, bộ phận nhận tin (`route_to`), cờ ngoài miền (`unknown` → `human-review`). |
 
@@ -157,17 +157,17 @@ Luồng này đã được chạy thử (với baseline, cấu hình CI): sau `s
 | Stage | Làm gì | Output |
 |---|---|---|
 | `download` | Tải `train.csv`, `test.csv` | `data/raw/ag_news/` |
-| `prepare` | Giải mã ký tự lỗi của AG News (`#39;` → `'`, `quot;` → `"`, thẻ HTML, `\`), ghép title + description, loại văn bản quá ngắn/dài, mâu thuẫn nhãn, trùng lặp, **bài train trùng test**; chia train/val 90/10 phân tầng | `data/processed/{train,val,test}.csv`, `reports/prepare_stats.json` |
-| `validate` | Schema pandera: kiểu cột, nhãn thuộc 4 lớp, độ dài 10-2.000 ký tự, không rỗng; mức bảng: đủ lớp, cân bằng (max/min ≤ 3), trùng lặp ≤ 2%, không mâu thuẫn nhãn; leakage train/val/test = 0. Có check FAIL thì pipeline dừng, không train. | `reports/data_quality.md`, `.json` |
+| `prepare` | Giải mã ký tự lỗi của AG News (`#39;` → `'`, `quot;` → `"`, thẻ HTML, `\`), **che PII (`mask_pii`) ngay tại nguồn**, ghép title + description, bảo toàn nguyên vẹn 7.600 bài `test` chuẩn (`preserve_test: true`), chỉ loại văn bản lỗi/mâu thuẫn nhãn/trùng lặp/leakage ở tập `train`; chia train/val 90/10 phân tầng | `data/processed/{train,val,test}.csv`, `reports/prepare_stats.json` |
+| `validate` | Schema pandera: kiểu cột, nhãn thuộc 4 lớp, độ dài 10-1.000 ký tự (khớp max thực tế 976 ký tự ~ 200 tokens của AG News), không rỗng; mức bảng: đủ lớp, cân bằng (max/min ≤ 3), trùng lặp ≤ 2%, không mâu thuẫn nhãn; leakage train/val/test = 0. Có check FAIL thì pipeline dừng, không train. | `reports/data_quality.md`, `.json` |
 
-Kết quả trên dữ liệu thật: bỏ 105 bài mâu thuẫn nhãn, 263 bài trùng, 32 bài train trùng test và 1 bài test trùng; còn 107.640 train, 11.960 val, 7.599 test; mọi check PASS.
+Kết quả trên dữ liệu thật: tập `train` bỏ 105 bài mâu thuẫn nhãn, 263 bài trùng và 32 bài trùng test; còn **107.640 train**, **11.960 val**, và giữ nguyên **7.600 test chuẩn**; mọi check PASS.
 
 ## 6. Model và champion / challenger
 
-Hai model được chấm trên **cùng** tập con validation (`eval.val_sample`, mặc định 2.000 bài) và cùng tập test. Stage `select` chọn theo luật trong `params.yaml`:
+Hai model học đối xứng trên cùng tập train (`params.yaml`: 107.640 bài; `params.cpu.yaml`: 8.000 bài cho máy không GPU) và được chấm trên **toàn bộ 100% tập validation** (`eval.val_sample: null`, 11.960 bài) cùng tập test chuẩn (7.600 bài). DistilBERT được hậu hiệu chỉnh xác suất bằng **Temperature Scaling** trên tập validation. Stage `select` chọn theo luật trong `params.yaml`:
 
-1. Đủ điều kiện nếu val macro-F1 ≥ 0,80 và p95 độ trễ ≤ 300 ms.
-2. Trong các model đủ điều kiện, model có val macro-F1 cao nhất là **champion**, model còn lại là **challenger**.
+1. Đủ điều kiện nếu val macro-F1 ≥ 0,80 và p95 độ trễ `batch_size=1` đạt ngân sách phần cứng (`max_latency_p95_ms: 300` trên CPU, `max_latency_p95_ms_cuda: 50` trên GPU; hỗ trợ `rebenchmark_on_select: true`).
+2. Trong các model đủ điều kiện, model có val macro-F1 cao nhất là **champion**, model còn lại là **challenger** (báo cáo ghi rõ kiểm tra đối xứng `train_rows` và ngữ cảnh thiết bị đo).
 3. Cả hai được đăng ký vào `agnews-classifier`, alias `@champion` và `@challenger` trỏ đến version tương ứng. API phục vụ champion qua `models/champion.json`; nạp thẳng từ registry bằng `MLFLOW_MODEL_URI=models:/agnews-classifier@champion`; ép một model bằng `MODEL_NAME=baseline`.
 
 Kết quả hiện có (`reports/model_comparison.md`):
@@ -183,7 +183,7 @@ Kết quả hiện có (`reports/model_comparison.md`):
 
 - **Drift** (`src/docclass/drift.py`, tính trên cửa sổ 500 request gần nhất trong API): PSI độ dài văn bản, Jensen-Shannon divergence phân phối từ, tỉ lệ từ ngoài từ điển, PSI nhãn dự đoán, PSI độ tự tin. `GET /drift` trả `drift_detected` và các chỉ số vượt ngưỡng (`retrain.drift_thresholds`). Prometheus: `docclass_text_drift{metric}`, `docclass_drift_detected`.
 - **Trigger** (`src/docclass/scheduler.py`): đủ `min_feedback` (50) nhãn mới thì retrain; có drift và ít nhất `min_feedback_on_drift` (10) nhãn mới thì retrain; có drift nhưng chưa có nhãn thì chỉ cảnh báo, vì retrain không có nhãn mới không sửa được model. Ngoài ra `retrain.yml` chạy lại pipeline mỗi thứ Hai trên GitHub Actions.
-- **Retrain** (`src/docclass/retrain.py`): challenger cùng loại với champion. DistilBERT được fine-tune tiếp **từ champion** trên feedback + 4.000 bài gốc (replay, chống quên); baseline fit lại trên train + feedback. Promote khi macro-F1 test không giảm quá 0,005 **và** accuracy trên phần feedback giữ lại không giảm. Bản cũ vào `models/archive/`, version mới nhận alias `champion` trên MLflow, API nạp lại qua `/admin/reload`. Feedback bị gán nhãn sai có hệ thống bị từ chối (có test).
+- **Retrain** (`src/docclass/retrain.py`): lọc spam trùng lặp, bỏ phiếu đa số (`min_consensus_ratio = 0,67`), chỉ nhận nhãn đã duyệt (`verified=1`), và cách ly mọi feedback trùng tập `test` để giữ tập `test` chuẩn (7.600 mẫu) bất biến tuyệt đối. DistilBERT hỗ trợ cả `incremental` (Replay đa chiều `label × source × độ dài` + bộ nhớ feedback lịch sử `1x` + `lr = 2e-5` + hiệu chỉnh lại Temperature Scaling) và `from_scratch` (đồng bộ 100% như Baseline). Promote có kiểm soát phương sai theo kích thước `fb_hold` và kiểm tra F1 từng lớp; sau khi promote hệ thống tự tính lại `reference_stats.json` theo dữ liệu mới, đồng bộ `dvc commit`, cập nhật alias `@champion` trên MLflow và hoán đổi nguyên tử `RuntimeBundle` qua `/admin/reload`.
 
 ## 8. Giám sát
 

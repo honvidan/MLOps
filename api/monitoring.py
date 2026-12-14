@@ -8,6 +8,7 @@ from prometheus_client import Counter, Gauge, Histogram
 
 from docclass.drift import compute_drift
 from docclass.params import load_params
+from docclass.text import mask_pii
 
 REQUESTS = Counter("docclass_api_requests_total", "Số request", ["endpoint", "status"])
 LATENCY = Histogram("docclass_api_request_latency_seconds", "Độ trễ request", ["endpoint"],
@@ -47,8 +48,9 @@ class DriftMonitor:
     def add(self, texts: list[str], labels: list[str], confidences: list[float], oov: list[float]) -> None:
         if self.reference is None:
             return
+        masked_texts = [mask_pii(str(t)) for t in texts]
         with self._lock:
-            self.buffer.extend(zip(texts, labels, confidences, oov))
+            self.buffer.extend(zip(masked_texts, labels, confidences, oov))
             self._since += len(texts)
             WINDOW_SIZE.set(len(self.buffer))
             if self._since >= self.every and len(self.buffer) >= self.min_rows:

@@ -1,8 +1,9 @@
-"""Stage `train_distilbert`: fine-tune DistilBERT (model chính), log MLflow.
+"""Stage `train_distilbert`: fine-tune DistilBERT (Head+Tail truncation + Temperature Scaling), log MLflow.
 
     python -m docclass.train_distilbert                      # tham số ở mục `distilbert` của params.yaml
     python -m docclass.train_distilbert --train-sample 0 --epochs 2 --batch-size 32   # GPU, toàn bộ dữ liệu
-Kết quả: models/distilbert/ (checkpoint HF + metadata.json + reference_stats.json), reports/metrics_distilbert.json
+Kết quả: models/distilbert/ (checkpoint HF + labels.json + metadata.json + reference_stats.json),
+         reports/metrics_distilbert.json
 """
 from __future__ import annotations
 
@@ -41,15 +42,23 @@ def run(overrides: dict | None = None, models_dir: Path | None = None, log_model
     train, val, test = eval_sets(params.get("train_sample"))
     classes = list(config.LABELS)
     setup_mlflow()
-    with mlflow.start_run(run_name=NAME) as run:
+    with mlflow.start_run(run_name=NAME) as run_:
         mlflow.set_tags({"model_family": "distilbert", "role": "main", "stage": "train"})
         mlflow.log_params({"model_type": NAME, "dataset": "ag_news", "train_rows": len(train),
                            "val_eval_rows": len(val), "test_eval_rows": len(test), **params})
         t0 = time.time()
-        clf = fine_tune(train["text"].tolist(), train["label"].tolist(), classes, **params)
+        clf = fine_tune(
+            train["text"].tolist(), train["label"].tolist(), classes,
+            val_texts=val["text"].tolist(), val_labels=val["label"].tolist(),
+            **params,
+        )
         train_time = time.time() - t0
+        cal_metrics = {}
+        if params.get("calibrate_temperature", True) and len(val) > 0:
+            cal_metrics = clf.calibrate(val["text"].tolist(), val["label"].tolist())
         mlflow.log_param("resolved_device", clf.device)
         metrics, threshold, p_val, p_test = evaluate_model(clf, val, test, latency_repeats=30)
+        metrics.update(cal_metrics)
         metrics["train_time_s"] = train_time
         if out.exists():
             shutil.rmtree(out)
@@ -58,8 +67,8 @@ def run(overrides: dict | None = None, models_dir: Path | None = None, log_model
         mlflow.log_metrics(metrics)
         log_evaluation_artifacts(clf.classes_, test, p_test)
         uri = log_pyfunc_model(out).model_uri if log_model else None
-        meta = save_model_metadata(out, clf, NAME, run.info.run_id, uri, threshold, metrics, params, train, p_val,
-                                   extra={"device": clf.device})
+        meta = save_model_metadata(out, clf, NAME, run_.info.run_id, uri, threshold, metrics, params, train, p_val,
+                                   extra={"device": clf.device, "temperature": clf.temperature})
     print_summary(NAME, metrics)
     return meta
 
@@ -75,7 +84,8 @@ def main() -> None:
     ap.add_argument("--device")
     a = vars(ap.parse_args())
     meta = run(overrides=a)
-    print(json.dumps({k: meta[k] for k in ("model_name", "run_id", "ood_threshold", "device")}, indent=2))
+    print(json.dumps({k: meta[k] for k in ("model_name", "run_id", "ood_threshold", "device", "temperature")},
+                     indent=2))
 
 
 if __name__ == "__main__":

@@ -116,6 +116,26 @@ def test_admin_reload_with_token(client, monkeypatch):
     assert client.post("/admin/reload").status_code == 401
     r = client.post("/admin/reload", headers={"X-Admin-Token": "s3cret"})
     assert r.status_code == 200 and r.json()["status"] == "reloaded"
+    from api.main import RuntimeBundle, state
+    assert isinstance(state.get("bundle"), RuntimeBundle)
+
+
+def test_feedback_human_in_the_loop_verify_and_drift_pii_masking(client, monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "s3cret")
+    r = client.post("/feedback", json={"correct_label": "Sports", "text": "Match result, mail coach@club.org",
+                                       "verified": False})
+    assert r.status_code == 200 and r.json()["verified"] is False
+    fid = r.json()["feedback_id"]
+    assert client.get("/feedback/stats").json()["unverified"] >= 1
+    vr = client.post("/admin/feedback/verify", json={"feedback_ids": [fid], "reviewer_id": "editor-1"},
+                     headers={"X-Admin-Token": "s3cret"})
+    assert vr.status_code == 200 and vr.json()["updated"] >= 1
+
+    # PII không được tồn tại thô trong bộ đệm RAM của DriftMonitor
+    client.post("/predict", json={"text": "Stocks rallied today, contact cfo@bank.com for details"})
+    from api.main import state
+    buf_texts = [item[0] for item in state["bundle"].drift.buffer]
+    assert not any("cfo@bank.com" in t for t in buf_texts)
 
 
 def test_docs_and_demo(client):

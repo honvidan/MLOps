@@ -28,18 +28,18 @@
 | duplicate_ratio | PASS | 0.0000 |
 | no_label_conflict | PASS |  |
 
-## test (7599 dòng)
+## test (7600 dòng)
 
 | Check | Kết quả | Chi tiết |
 |---|---|---|
 | schema | PASS |  |
 | labels_in_set | PASS |  |
-| text_length_bounds | PASS | median=228, max=878 |
+| text_length_bounds | PASS | chars(p50=228, p99=426, max=878); words(p50=38, p99=71, max=147) |
 | no_blank_text | PASS |  |
-| min_rows | PASS | 7599 |
+| min_rows | PASS | 7600 |
 | all_classes_present | PASS | ['Business', 'Sci/Tech', 'Sports', 'World'] |
 | class_balance | PASS | max/min = 1.00 |
-| duplicate_ratio | PASS | 0.0000 |
+| duplicate_ratio | PASS | 0.0001 |
 | no_label_conflict | PASS |  |
 
 Trùng lặp train/val: 0.0000% (PASS)
@@ -52,18 +52,20 @@ Trùng lặp train/test: 0.0000% (PASS)
 |---|---|
 | raw_train | 120000 |
 | raw_test | 7600 |
+| preserve_test | True |
 | train_removed_length | 0 |
 | train_removed_label_conflict | 105 |
 | train_removed_duplicates | 263 |
 | test_removed_length | 0 |
 | test_removed_label_conflict | 0 |
-| test_removed_duplicates | 1 |
+| test_removed_duplicates | 0 |
+| test_internal_duplicates | 1 |
 | train_removed_leakage | 32 |
 | clean_train | 119600 |
-| clean_test | 7599 |
+| clean_test | 7600 |
 | rows_train | 107640 |
 | rows_val | 11960 |
-| rows_test | 7599 |
+| rows_test | 7600 |
 
 ## Phân bố nguồn tin (train)
 

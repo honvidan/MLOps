@@ -1,26 +1,29 @@
-# Siêu tham số của pipeline. DVC (dvc.yaml) theo dõi từng mục: đổi giá trị nào thì chỉ chạy lại stage liên quan.
-# Thử nhanh không sửa file:  dvc exp run -S distilbert.train_sample=2000 -S distilbert.epochs=1
+# Siêu tham số chuẩn (Full Benchmark): cả Baseline và DistilBERT học trên CÙNG 100% tập train đã làm sạch
+# (~107.640 bài) và chấm trên CÙNG 100% tập validation (~11.960 bài) + tập test chuẩn 7.600 bài.
+# Chạy trên máy chỉ có CPU (vẫn đối xứng 8.000 bài cho cả 2 model): PARAMS_FILE=params.cpu.yaml dvc repro
 
 data:
-  val_size: 0.1          # tách 10% train gốc làm validation (phân tầng)
-  sample_train: null     # null = toàn bộ 120k bài; đặt số nhỏ (vd. 20000) để chạy thử
-  sample_test: null      # null = toàn bộ 7.6k bài test
+  val_size: 0.1          # tách 10% từ train gốc (120k) làm validation phân tầng; không gộp với test
+  sample_train: null     # null = toàn bộ train gốc
+  sample_test: null      # null = toàn bộ 7.6k bài test chuẩn
+  preserve_test: true    # giữ nguyên 100% tập test chuẩn AG News (7.600 bài), chỉ loại leakage ở phía train
   seed: 42
 
 validate:
   min_rows: 100
-  max_dup_ratio: 0.02    # tỉ lệ văn bản trùng tối đa (sau khi làm sạch)
+  max_dup_ratio: 0.02    # tỉ lệ văn bản trùng tối đa
   max_imbalance: 3.0     # lớp nhiều nhất / lớp ít nhất
-  max_leakage: 0.0       # tỉ lệ văn bản test trùng train (đã loại ở bước prepare nên phải = 0)
+  max_leakage: 0.0       # tỉ lệ văn bản test/val trùng train (bắt buộc = 0)
   min_chars: 10
-  max_chars: 2000
+  max_chars: 1000        # khớp phân phối thực tế AG News (max = 976 ký tự ~ 200 WordPiece tokens)
 
 eval:
-  val_sample: 2000       # cả 2 model được chấm trên cùng tập con validation này để chọn champion
-  test_sample: null      # null = toàn bộ test
+  val_sample: null       # null = chấm trên toàn bộ 100% tập validation (~11.960 bài), tránh phương sai lấy mẫu con
+  test_sample: null      # null = toàn bộ 7.600 bài test chuẩn
   ood_target_coverage: 0.95
 
 baseline:                # TF-IDF + Logistic Regression
+  train_sample: null     # đối xứng 100% dữ liệu train với distilbert.train_sample
   max_features: 300000
   ngram_max: 2
   min_df: 2
@@ -29,30 +32,43 @@ baseline:                # TF-IDF + Logistic Regression
 
 distilbert:              # model chính
   checkpoint: distilbert-base-uncased
-  train_sample: 8000     # CPU: 8k bài, 1 epoch (khoảng 20-30 phút). GPU: null (toàn bộ 108k), epochs 2
-  epochs: 1
+  train_sample: null     # đối xứng 100% dữ liệu train với baseline (dùng params.cpu.yaml nếu chạy thử trên CPU)
+  epochs: 2
   batch_size: 16
   lr: 5.0e-5
   weight_decay: 0.01
   warmup_ratio: 0.1
-  max_length: 128
+  max_length: 256        # bao phủ 100% độ dài AG News (max ~200 tokens); dynamic padding không gây chậm câu ngắn
+  truncation_strategy: head_tail  # với văn bản/email dài > 256 token: giữ 75% đầu + 25% cuối, tránh mất kết luận
+  calibrate_temperature: true     # hậu hiệu chỉnh Temperature Scaling trên tập val để khử overconfidence
   device: auto           # auto | cpu | cuda | mps
-  fp16: true             # chỉ có tác dụng trên cuda
+  fp16: true             # bật AMP GradScaler trên cuda
 
 select:                  # champion / challenger
   metric: val_macro_f1
-  max_latency_p95_ms: 300   # model chậm hơn mức này không được làm champion
+  max_latency_p95_ms: 300       # ngưỡng p95 single-doc (batch_size=1) trên CPU
+  max_latency_p95_ms_cuda: 50   # ngưỡng p95 single-doc (batch_size=1) khi đo trên GPU CUDA
   min_val_macro_f1: 0.80
+  rebenchmark_on_select: false  # đặt true khi model train trên GPU nhưng chạy select trên máy CPU đích
 
 retrain:
-  min_feedback: 50          # đủ chừng này feedback mới thì retrain
-  min_feedback_on_drift: 10 # khi có drift chỉ cần chừng này feedback
-  feedback_weight: 3        # nhân bản feedback khi train (baseline)
-  replay_sample: 4000       # DistilBERT: số bài gốc trộn cùng feedback để không quên kiến thức cũ
+  min_feedback: 50               # đủ chừng này feedback mới đã xác thực thì retrain
+  min_feedback_on_drift: 10      # khi có drift chỉ cần chừng này feedback mới
+  require_verified: true         # chỉ học từ feedback đã qua kiểm duyệt / xác thực (chống đầu độc)
+  min_consensus_ratio: 0.67      # ngưỡng đồng thuận tối thiểu khi nhiều người gán nhãn cùng 1 văn bản
+  block_test_leakage: true       # chặn feedback trùng tập test chuẩn (không bao giờ xoá dòng của tập test)
+  feedback_weight: 3             # trọng số cho đợt feedback mới vòng hiện tại (feedback lịch sử giữ trọng số 1)
+  max_feedback_ratio: 0.35       # giới hạn tỉ lệ mẫu feedback mới tối đa so với replay buffer
+  replay_sample: 4000            # DistilBERT incremental: số bài gốc lấy phân tầng đa chiều (label x source)
+  distilbert_mode: incremental   # incremental (nhanh, có replay + lr nhỏ) | from_scratch (đồng bộ 100% như baseline)
+  lr: 2.0e-5                     # learning rate nhỏ khi continual fine-tune để chống catastrophic forgetting
   epochs: 1
-  tolerance: 0.005          # challenger được phép kém champion tối đa chừng này macro-F1 trên test
-  check_interval_s: 600     # scheduler kiểm tra drift/feedback mỗi 10 phút
-  drift_thresholds:         # vượt 1 ngưỡng = có drift
+  tolerance: 0.002               # dung sai F1 tối đa khi tập feedback holdout đủ lớn (>= min_holdout_for_tolerance)
+  min_holdout_for_tolerance: 30  # nếu fb_hold < 30 mẫu (phương sai cao), ép dung sai nghiêm ngặt <= 0.0005
+  max_class_f1_drop: 0.02        # không cho phép bất kỳ lớp đơn lẻ nào tụt quá 2% F1
+  sync_dvc: true                 # tự động `dvc commit` sau khi promote ở môi trường có Git/DVC
+  check_interval_s: 600          # scheduler kiểm tra drift/feedback mỗi 10 phút
+  drift_thresholds:              # vượt 1 ngưỡng = có drift
     vocab_js: 0.15
     length_psi: 0.25
     label_psi: 0.25

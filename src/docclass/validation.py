@@ -22,7 +22,7 @@ from docclass.params import load_params
 
 
 def build_schema(min_rows: int = 100, max_dup_ratio: float = 0.02, max_imbalance: float = 3.0,
-                 min_chars: int = 10, max_chars: int = 2000) -> pa.DataFrameSchema:
+                 min_chars: int = 10, max_chars: int = 1000) -> pa.DataFrameSchema:
     def _balance(df: pd.DataFrame) -> bool:
         counts = df["label"].value_counts()
         return bool(counts.max() / max(counts.min(), 1) <= max_imbalance)
@@ -103,10 +103,15 @@ def validate(df: pd.DataFrame, **kw) -> ValidationReport:
                 r.details[key].append(str(row.get("failure_case"))[:60])
     counts = df["label"].value_counts()
     lengths = df["text"].astype(str).str.len()
+    words = df["text"].astype(str).str.split().str.len()
     r.details.setdefault("min_rows", len(df))
     r.details.setdefault("class_balance", f"max/min = {counts.max() / max(counts.min(), 1):.2f}")
     r.details.setdefault("duplicate_ratio", f"{df['text'].duplicated().mean():.4f}")
-    r.details.setdefault("text_length_bounds", f"median={int(lengths.median())}, max={int(lengths.max())}")
+    r.details.setdefault(
+        "text_length_bounds",
+        f"chars(p50={int(lengths.median())}, p99={int(lengths.quantile(0.99))}, max={int(lengths.max())}); "
+        f"words(p50={int(words.median())}, p99={int(words.quantile(0.99))}, max={int(words.max())})",
+    )
     r.details.setdefault("all_classes_present", sorted(df["label"].astype(str).unique()))
     return r
 
