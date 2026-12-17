@@ -55,9 +55,10 @@ def run(sample: int | None = None, models_dir: Path | None = None, log_model: bo
         train_time = time.time() - t0
         metrics, threshold, p_val, p_test = evaluate_model(model, val, test)
         metrics["train_time_s"] = train_time
-        with tempfile.NamedTemporaryFile(suffix=".joblib") as f:
-            joblib.dump(model, f.name)
-            metrics["model_size_mb"] = Path(f.name).stat().st_size / 1e6
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_model = Path(tmpdir) / "model.joblib"
+            joblib.dump(model, tmp_model)
+            metrics["model_size_mb"] = tmp_model.stat().st_size / 1e6
         vec = get_vectorizer(model)
         mlflow.log_params({"model_type": NAME, "dataset": "ag_news", "train_rows": len(train),
                            "val_eval_rows": len(val), "test_eval_rows": len(test),

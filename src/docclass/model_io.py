@@ -27,7 +27,7 @@ def is_trained(name: str, models_dir: Path | None = None) -> bool:
 def read_metadata(name: str, models_dir: Path | None = None) -> dict:
     """metadata.json của model + version trong Model Registry (lấy từ champion.json, do stage select ghi)."""
     p = model_dir(name, models_dir) / "metadata.json"
-    meta = json.loads(p.read_text()) if p.exists() else {"model_name": name}
+    meta = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {"model_name": name}
     champ = read_champion(models_dir) or {}
     if champ.get("versions", {}).get(name) and champ.get("model_uris", {}).get(name) == meta.get("model_uri"):
         meta["version"] = champ["versions"][name]
@@ -36,13 +36,13 @@ def read_metadata(name: str, models_dir: Path | None = None) -> dict:
 
 def read_champion(models_dir: Path | None = None) -> dict | None:
     p = Path(models_dir or config.MODELS_DIR) / CHAMPION_FILE
-    return json.loads(p.read_text()) if p.exists() else None
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
 
 
 def write_champion(info: dict, models_dir: Path | None = None) -> None:
     d = Path(models_dir or config.MODELS_DIR)
     d.mkdir(parents=True, exist_ok=True)
-    (d / CHAMPION_FILE).write_text(json.dumps(info, indent=2, default=float, ensure_ascii=False))
+    (d / CHAMPION_FILE).write_text(json.dumps(info, indent=2, default=float, ensure_ascii=False), encoding="utf-8")
 
 
 def champion_name(models_dir: Path | None = None) -> str:
