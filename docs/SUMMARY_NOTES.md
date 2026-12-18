@@ -97,3 +97,21 @@ Dự án thực hiện trích xuất đặc trưng ở **2 mô hình** và **1 b
 Không sửa logic fine-tune DistilBERT; chỉ sửa 2 điểm để tương thích Windows:
 1. `src/docclass/train_baseline.py`: Đổi `NamedTemporaryFile` sang `TemporaryDirectory` để tránh lỗi `PermissionError` khi `joblib.dump` trên Windows.
 2. `src/docclass/model_io.py`: Thêm `encoding="utf-8"` khi đọc/ghi `metadata.json` và `champion.json`.
+
+---
+
+## 6. Nâng cấp lên Model RoBERTa từ Colab A100 (So sánh sự khác biệt)
+
+Đã tải checkpoint `results_roberta/checkpoint-600` (`roberta-base` fine-tuned) từ Google Colab A100 về `models/distilbert/`, cài đặt `torch` (CPU) + `transformers`, hiệu chỉnh ngưỡng OOD và chuyển `@champion` sang **`colab-roberta-v1`**.
+
+### Bảng so sánh trước và sau khi áp dụng model từ Colab
+
+| Tiêu chí | Trước (`baseline v1`) | Sau (`colab-roberta-v1`) |
+|---|---|---|
+| **Kiến trúc model** | TF-IDF (1–2 gram) + Logistic Regression | **RoBERTa-base** (`RobertaForSequenceClassification`) |
+| **Biểu diễn đặc trưng** | Vector thưa TF-IDF (tối đa 300.000 features), **không** dùng embedding | **WordPiece/BPE + Contextual Embeddings** (Transformer) |
+| **Nơi huấn luyện** | CPU local (21 giây) | Google Colab **GPU A100** |
+| **Test Accuracy** | `92.08%` | **`93.33%`** *(đo trên 300 mẫu test)* |
+| **Test Macro-F1** | `0.9206` | **`0.9334`** *(đo trên 300 mẫu test)* |
+| **Ngưỡng OOD (`unknown`)** | `0.5714` (`57.14%`) + kiểm tra `oov_ratio > 0.75` | **`0.7964` (`79.64%`)** *(dựa trên confidence & độ dài)* |
+| **Thư viện phục vụ** | `scikit-learn` | `torch` (CPU) + `transformers` |
