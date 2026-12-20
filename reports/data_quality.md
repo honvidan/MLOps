@@ -6,7 +6,7 @@
 |---|---|---|
 | schema | PASS |  |
 | labels_in_set | PASS |  |
-| text_length_bounds | PASS | median=228, max=973 |
+| text_length_bounds | PASS | chars(p50=228, p99=429, max=973); words(p50=37, p99=70, max=177) |
 | no_blank_text | PASS |  |
 | min_rows | PASS | 107640 |
 | all_classes_present | PASS | ['Business', 'Sci/Tech', 'Sports', 'World'] |
@@ -20,7 +20,7 @@
 |---|---|---|
 | schema | PASS |  |
 | labels_in_set | PASS |  |
-| text_length_bounds | PASS | median=228, max=976 |
+| text_length_bounds | PASS | chars(p50=228, p99=433, max=976); words(p50=37, p99=69, max=171) |
 | no_blank_text | PASS |  |
 | min_rows | PASS | 11960 |
 | all_classes_present | PASS | ['Business', 'Sci/Tech', 'Sports', 'World'] |
@@ -34,12 +34,12 @@
 |---|---|---|
 | schema | PASS |  |
 | labels_in_set | PASS |  |
-| text_length_bounds | PASS | chars(p50=228, p99=426, max=878); words(p50=38, p99=71, max=147) |
+| text_length_bounds | PASS | chars(p50=228, p99=428, max=878); words(p50=37, p99=69, max=137) |
 | no_blank_text | PASS |  |
 | min_rows | PASS | 7600 |
 | all_classes_present | PASS | ['Business', 'Sci/Tech', 'Sports', 'World'] |
 | class_balance | PASS | max/min = 1.00 |
-| duplicate_ratio | PASS | 0.0001 |
+| duplicate_ratio | PASS | 0.0000 |
 | no_label_conflict | PASS |  |
 
 Trùng lặp train/val: 0.0000% (PASS)
@@ -66,6 +66,16 @@ Trùng lặp train/test: 0.0000% (PASS)
 | rows_train | 107640 |
 | rows_val | 11960 |
 | rows_test | 7600 |
+| chars_p50 | 228 |
+| chars_p95 | 316 |
+| chars_p99 | 429 |
+| chars_max | 973 |
+| est_tokens_p50 | 48 |
+| est_tokens_p95 | 68 |
+| est_tokens_p99 | 91 |
+| est_tokens_max | 230 |
+| pct_over_128_est_tokens | 0.001812 |
+| pct_over_256_est_tokens | 0.0 |
 
 ## Phân bố nguồn tin (train)
 

@@ -170,14 +170,14 @@ Hai model học đối xứng trên cùng tập train (`params.yaml`: 107.640 b�
 2. Trong các model đủ điều kiện, model có val macro-F1 cao nhất là **champion**, model còn lại là **challenger** (báo cáo ghi rõ kiểm tra đối xứng `train_rows` và ngữ cảnh thiết bị đo).
 3. Cả hai được đăng ký vào `agnews-classifier`, alias `@champion` và `@challenger` trỏ đến version tương ứng. API phục vụ champion qua `models/champion.json`; nạp thẳng từ registry bằng `MLFLOW_MODEL_URI=models:/agnews-classifier@champion`; ép một model bằng `MODEL_NAME=baseline`.
 
-Kết quả hiện có (`reports/model_comparison.md`):
+Kết quả lần chạy Colab T4 ngày 20/12/2026, latency đo lại trên CPU bằng `select` với `rebenchmark_on_select: true` (`reports/model_comparison.md`, chi tiết và so sánh các phiên bản trong [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md)):
 
-| Model | Train | Val macro-F1 | Test accuracy | Test macro-F1 | ECE | OOD AUROC | p95 (ms, CPU) |
-|---|---|---|---|---|---|---|---|
-| TF-IDF + LogReg | 107.640 bài, 42 s | 0,924 | 0,920 | 0,919 | 0,014 | 0,955 | 0,9 |
-| DistilBERT | 8.000 bài, 1 epoch | *chạy `dvc repro`* | | | | | |
+| Model | Train | Val macro-F1 | Test accuracy | Test macro-F1 | ECE | OOD AUROC | FPR@95 | p95 CPU (ms) |
+|---|---|---|---|---|---|---|---|---|
+| TF-IDF + LogReg | 107.640 bài, 76 s | 0,922 | 0,920 | 0,919 | 0,014 | **0,952** | **0,328** | **0,3** |
+| **DistilBERT** (champion) | 107.640 bài, 2 epoch, 644 s | **0,944** | **0,943** | **0,943** | **0,007** | 0,883 | 0,466 | 20,6 |
 
-> Môi trường dựng repo không tải được checkpoint từ HuggingFace nên chưa có số của DistilBERT thật. Code DistilBERT đã chạy hết pipeline với checkpoint tí hon (`scripts/make_tiny_distilbert.py`) và có test riêng (`tests/test_transformer.py`). Khi so sánh cần lưu ý: DistilBERT train trên 8.000 bài có thể chưa vượt baseline train trên 107.640 bài; khi đó baseline là champion, đúng tinh thần champion/challenger. Train trên GPU với toàn bộ dữ liệu để DistilBERT có cơ hội thắng.
+> DistilBERT cao hơn baseline khoảng 2,3 điểm macro-F1 trên 7.600 bài test chuẩn và được hiệu chỉnh xác suất tốt hơn sau Temperature Scaling (T = 1,26). Baseline phát hiện văn bản ngoài miền tốt hơn. Latency đo trên CPU (`INFERENCE_DEVICE=cpu`, Apple M3 Pro 12 nhân, 36 GB RAM), `batch_size=1`, 2 lần đo: DistilBERT p95 21,3 và 20,6 ms (trên GPU T4 là 10,1 ms), baseline 0,3 ms. DistilBERT vẫn dưới ngân sách CPU 300 ms nên tiếp tục là champion. Máy chủ chạy Docker có CPU yếu hơn sẽ chậm hơn, nên đo lại trên máy đích khi triển khai.
 
 ## 7. Retrain tự động và drift
 
@@ -211,5 +211,6 @@ Xem [docs/RESPONSIBLE_AI.md](docs/RESPONSIBLE_AI.md): bias theo chủ đề và 
 ## 11. Tài liệu khác
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): thiết kế, luồng dữ liệu, trade-off
+- [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md): thiết lập, kết quả thực nghiệm, ablation, tính tái lập
 - [docs/USER_GUIDE.md](docs/USER_GUIDE.md): triển khai, vận hành, xử lý cảnh báo, kịch bản demo
 - [CONTRIBUTING.md](CONTRIBUTING.md): quy trình làm việc nhóm

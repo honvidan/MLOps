@@ -49,7 +49,7 @@ select:                  # champion / challenger
   max_latency_p95_ms: 300       # ngưỡng p95 single-doc (batch_size=1) trên CPU
   max_latency_p95_ms_cuda: 50   # ngưỡng p95 single-doc (batch_size=1) khi đo trên GPU CUDA
   min_val_macro_f1: 0.80
-  rebenchmark_on_select: false  # đặt true khi model train trên GPU nhưng chạy select trên máy CPU đích
+  rebenchmark_on_select: true   # đặt true khi model train trên GPU nhưng chạy select trên máy CPU đích
 
 retrain:
   min_feedback: 50               # đủ chừng này feedback mới đã xác thực thì retrain

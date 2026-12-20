@@ -1,0 +1,255 @@
+schema: '2.0'
+stages:
+  download:
+    cmd: python -m docclass.data download
+    deps:
+    - path: src/docclass/data.py
+      hash: md5
+      md5: 9f608b38c9aae61fd4b7e6e87e33e7da
+      size: 9103
+    outs:
+    - path: data/raw/ag_news
+      hash: md5
+      md5: ddffcaf3e20253d7074359f3d2b4c846.dir
+      size: 31332732
+      nfiles: 3
+  prepare:
+    cmd: python -m docclass.data prepare
+    deps:
+    - path: data/raw/ag_news
+      hash: md5
+      md5: ddffcaf3e20253d7074359f3d2b4c846.dir
+      size: 31332732
+      nfiles: 3
+    - path: src/docclass/data.py
+      hash: md5
+      md5: 9f608b38c9aae61fd4b7e6e87e33e7da
+      size: 9103
+    - path: src/docclass/text.py
+      hash: md5
+      md5: 23a909339d72738d5c7a7e1fc64a14a9
+      size: 3340
+    params:
+      params.yaml:
+        data:
+          val_size: 0.1
+          sample_train:
+          sample_test:
+          preserve_test: true
+          seed: 42
+        validate.max_chars: 1000
+        validate.min_chars: 10
+    outs:
+    - path: data/processed
+      hash: md5
+      md5: 3f94f3d585e267d0d10346fea5721342.dir
+      size: 62340122
+      nfiles: 3
+    - path: reports/prepare_stats.json
+      hash: md5
+      md5: 3aec2e71501a29171d5cf5811de060bc
+      size: 696
+  validate:
+    cmd: python -m docclass.validation
+    deps:
+    - path: data/processed
+      hash: md5
+      md5: 3f94f3d585e267d0d10346fea5721342.dir
+      size: 62340122
+      nfiles: 3
+    - path: src/docclass/validation.py
+      hash: md5
+      md5: 358bfd2dfaa516918bd6937b63283cda
+      size: 7421
+    params:
+      params.yaml:
+        validate:
+          min_rows: 100
+          max_dup_ratio: 0.02
+          max_imbalance: 3.0
+          max_leakage: 0.0
+          min_chars: 10
+          max_chars: 1000
+    outs:
+    - path: reports/data_quality.json
+      hash: md5
+      md5: 43c329f24d752cb2033bd2d35cac4c75
+      size: 669
+    - path: reports/data_quality.md
+      hash: md5
+      md5: e5e07d73672494c734c3be3d968a8d25
+      size: 2533
+  train_baseline:
+    cmd: python -m docclass.train_baseline
+    deps:
+    - path: data/processed
+      hash: md5
+      md5: 3f94f3d585e267d0d10346fea5721342.dir
+      size: 62340122
+      nfiles: 3
+    - path: reports/data_quality.json
+      hash: md5
+      md5: 43c329f24d752cb2033bd2d35cac4c75
+      size: 669
+    - path: src/docclass/evaluate.py
+      hash: md5
+      md5: 13ed7fdfcbb9a7c474c38713acd15f56
+      size: 5868
+    - path: src/docclass/models.py
+      hash: md5
+      md5: 577cdc57b489f305cce2ef56086b875d
+      size: 1527
+    - path: src/docclass/train_baseline.py
+      hash: md5
+      md5: 68f5f8980f839a2d15b005d7fddc90de
+      size: 3452
+    - path: src/docclass/training.py
+      hash: md5
+      md5: 7a40e70b57a032f1993ae0bb38ce43a6
+      size: 5800
+    params:
+      params.yaml:
+        baseline:
+          train_sample:
+          max_features: 300000
+          ngram_max: 2
+          min_df: 2
+          C: 8.0
+          max_iter: 1000
+        eval:
+          val_sample:
+          test_sample:
+          ood_target_coverage: 0.95
+    outs:
+    - path: models/baseline
+      hash: md5
+      md5: b29bf684635c80ea76ddb95f46676b26.dir
+      size: 21985256
+      nfiles: 3
+    - path: reports/metrics_baseline.json
+      hash: md5
+      md5: e2dacaf6b2492e19223946991a2c5bba
+      size: 812
+  train_distilbert:
+    cmd: python -m docclass.train_distilbert
+    deps:
+    - path: data/processed
+      hash: md5
+      md5: 3f94f3d585e267d0d10346fea5721342.dir
+      size: 62340122
+      nfiles: 3
+    - path: reports/data_quality.json
+      hash: md5
+      md5: 43c329f24d752cb2033bd2d35cac4c75
+      size: 669
+    - path: src/docclass/evaluate.py
+      hash: md5
+      md5: 13ed7fdfcbb9a7c474c38713acd15f56
+      size: 5868
+    - path: src/docclass/train_distilbert.py
+      hash: md5
+      md5: a5c841f88f1653f2a14775d7e540914c
+      size: 3709
+    - path: src/docclass/training.py
+      hash: md5
+      md5: 7a40e70b57a032f1993ae0bb38ce43a6
+      size: 5800
+    - path: src/docclass/transformer.py
+      hash: md5
+      md5: 43e1955513587fb677e637616569076b
+      size: 12525
+    params:
+      params.yaml:
+        distilbert:
+          checkpoint: distilbert-base-uncased
+          train_sample:
+          epochs: 2
+          batch_size: 16
+          lr: 5e-05
+          weight_decay: 0.01
+          warmup_ratio: 0.1
+          max_length: 256
+          truncation_strategy: head_tail
+          calibrate_temperature: true
+          device: auto
+          fp16: true
+        eval:
+          val_sample:
+          test_sample:
+          ood_target_coverage: 0.95
+    outs:
+    - path: models/distilbert
+      hash: md5
+      md5: 1686deed6e41fbacfde3287b9f16c1f1.dir
+      size: 268620787
+      nfiles: 7
+    - path: reports/metrics_distilbert.json
+      hash: md5
+      md5: 77bf050520255e3b59b42161df472b27
+      size: 883
+  select:
+    cmd: python -m docclass.champion
+    deps:
+    - path: models/baseline
+      hash: md5
+      md5: b29bf684635c80ea76ddb95f46676b26.dir
+      size: 21985256
+      nfiles: 3
+    - path: models/distilbert
+      hash: md5
+      md5: 1686deed6e41fbacfde3287b9f16c1f1.dir
+      size: 268620787
+      nfiles: 7
+    - path: src/docclass/champion.py
+      hash: md5
+      md5: 851c37afe3f8dacc17b9a5880bce4eb8
+      size: 9755
+    params:
+      params.yaml:
+        select:
+          metric: val_macro_f1
+          max_latency_p95_ms: 300
+          max_latency_p95_ms_cuda: 50
+          min_val_macro_f1: 0.8
+          rebenchmark_on_select: true
+    outs:
+    - path: models/champion.json
+      hash: md5
+      md5: c825fccc75e92f3018878f98b6be4132
+      size: 2092
+    - path: models/reference_stats.json
+      hash: md5
+      md5: b0a27816a0e0a52e2e02a698a2190443
+      size: 66885
+    - path: reports/champion.json
+      hash: md5
+      md5: 2b5e26a8539c47089d66ec0d308a3df8
+      size: 1359
+    - path: reports/model_comparison.md
+      hash: md5
+      md5: c5328e8c33e287481e40bb251c8badba
+      size: 1078
+  fairness:
+    cmd: python -m docclass.fairness
+    deps:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 1afe2b320bd88713d32c8188bbcd2c4f
+      size: 3714290
+    - path: models/champion.json
+      hash: md5
+      md5: c825fccc75e92f3018878f98b6be4132
+      size: 2092
+    - path: src/docclass/fairness.py
+      hash: md5
+      md5: 30e8e8912f374ddcdb615af0c0ca8093
+      size: 6773
+    outs:
+    - path: reports/fairness.json
+      hash: md5
+      md5: 80b138ea3f5a6f3240a4f10e5fe29d6a
+      size: 2889
+    - path: reports/fairness.md
+      hash: md5
+      md5: 270ef20eb1bcc0f3699df3008dce685b
+      size: 1308

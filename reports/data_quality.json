@@ -26,10 +26,10 @@
     "passed": true,
     "failures": [],
     "label_dist": {
+      "Business": 0.25,
       "Sci/Tech": 0.25,
       "Sports": 0.25,
-      "World": 0.25,
-      "Business": 0.25
+      "World": 0.25
     }
   },
   "leakage_train_val": 0.0,
