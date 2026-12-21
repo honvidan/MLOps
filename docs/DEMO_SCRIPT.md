@@ -47,7 +47,7 @@ Mỗi người trình bày **một khối liền nhau**: slide của mình rồi
 |---|---|---|---|---|---|
 | 0:00–4:30 | Lê Dũng Ngọc | 1–5 | Giới thiệu; bối cảnh 5.000 tin/ngày, use case, chỉ số 3 cấp; DataOps (loại 400 bài lỗi, pandera chặn pipeline) | Bước 1 | A, C |
 | 4:30–9:30 | Hớn Vĩ Dân | 6–10 | Kiến trúc 4 luồng, lựa chọn công nghệ, trade-off; DistilBERT 0,943 so với baseline 0,919, luật champion; 9 thí nghiệm chọn cấu hình và learning curve | Bước 2 | B, C |
-| 9:30–15:00 | Minh Trường | 11–15 | Đường đi của 1 request, continuous training; 86 test, CI/CD 3 job; bản đồ tài liệu | Bước 3, 4, 5 | C, D, F |
+| 9:30–15:00 | Minh Trường | 11–15 | Đường đi của 1 request, continuous training; 87 test, CI/CD 3 job; bản đồ tài liệu | Bước 3, 4, 5 | C, D, F |
 | 15:00–20:00 | Thắng Lợi | 16–20 | 11 cảnh báo, 4 nhóm metric; fairness, LIME, PII, đạo đức; hạn chế đã đo; kết quả; mời hỏi đáp | Bước 6, 7 | C, E |
 
 **Nếu bị chậm giờ:** slide 3 và 7 mỗi slide chỉ nói 20 giây; slide 15 lướt qua; bỏ demo bước 5.
@@ -95,6 +95,6 @@ Mọi thành viên phải trả lời được câu hỏi về mọi phần; c�
 | Feedback bị đầu độc thì sao? | 4 lớp: cổng `verified`, đồng thuận ≥ 0,67 và gộp spam, cách ly mẫu trùng test, gate trước khi promote | Minh Trường |
 | Có drift nhưng không có nhãn thì sao? | Chỉ cảnh báo, không retrain, vì retrain không có nhãn mới không sửa được model | Thắng Lợi |
 | Scale thế nào? | API gần như không trạng thái; nhiều replica cần PostgreSQL cho feedback và Redis cho cache, drift | Minh Trường |
-| CI/CD kiểm tra gì? | Lint; DVC pipeline với DistilBERT tí hon + 86 test; build image, train baseline trong container, smoke test; đẩy image lên GHCR | Minh Trường |
+| CI/CD kiểm tra gì? | Lint; DVC pipeline với DistilBERT tí hon + 87 test; build image, train baseline trong container, smoke test; đẩy image lên GHCR | Minh Trường |
 | Công bằng gì với bài toán tin tức? | Chất lượng không đều giữa lớp và nguồn tin; baseline học lối tắt "AFP", DistilBERT giảm lệch AFP còn 0,3 điểm; counterfactual giới tính 0,6% | Thắng Lợi |
 | Bảo vệ dữ liệu cá nhân thế nào? | Che email, số điện thoại, URL, số thẻ từ bước prepare; không log nội dung; còn thiếu NER cho tên riêng | Thắng Lợi |
