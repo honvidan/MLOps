@@ -47,7 +47,7 @@ Mỗi người trình bày **một khối liền nhau**: slide của mình rồi
 |---|---|---|---|---|---|
 | 0:00–4:30 | Lê Dũng Ngọc | 1–5 | Giới thiệu; bối cảnh 5.000 tin/ngày, use case, chỉ số 3 cấp; DataOps (loại 400 bài lỗi, pandera chặn pipeline) | Bước 1 | A, C |
 | 4:30–8:45 | Hớn Vĩ Dân | 6–9 | Kiến trúc 4 luồng, lựa chọn công nghệ, trade-off; DistilBERT 0,943 so với baseline 0,919, luật champion | Bước 2 | B, C |
-| 8:45–14:30 | Minh Trường | 10–14 | Đường đi của 1 request, continuous training; 83 test, CI/CD 3 job; bản đồ tài liệu | Bước 3, 4, 5 | C, D, F |
+| 8:45–14:30 | Minh Trường | 10–14 | Đường đi của 1 request, continuous training; 86 test, CI/CD 3 job; bản đồ tài liệu | Bước 3, 4, 5 | C, D, F |
 | 14:30–19:30 | Thắng Lợi | 15–19 | 11 cảnh báo, 4 nhóm metric; fairness, LIME, PII, đạo đức; hạn chế đã đo; kết quả; mời hỏi đáp | Bước 6, 7 | C, E |
 
 **Nếu bị chậm giờ:** slide 3 và 7 mỗi slide chỉ nói 20 giây; slide 14 lướt qua; bỏ demo bước 5.
@@ -95,6 +95,6 @@ Mọi thành viên phải trả lời được câu hỏi về mọi phần; c�
 | Feedback bị đầu độc thì sao? | 4 lớp: cổng `verified`, đồng thuận ≥ 0,67 và gộp spam, cách ly mẫu trùng test, gate trước khi promote | Minh Trường |
 | Có drift nhưng không có nhãn thì sao? | Chỉ cảnh báo, không retrain, vì retrain không có nhãn mới không sửa được model | Thắng Lợi |
 | Scale thế nào? | API gần như không trạng thái; nhiều replica cần PostgreSQL cho feedback và Redis cho cache, drift | Minh Trường |
-| CI/CD kiểm tra gì? | Lint; DVC pipeline với DistilBERT tí hon + 83 test; build image, train baseline trong container, smoke test; đẩy image lên GHCR | Minh Trường |
+| CI/CD kiểm tra gì? | Lint; DVC pipeline với DistilBERT tí hon + 86 test; build image, train baseline trong container, smoke test; đẩy image lên GHCR | Minh Trường |
 | Công bằng gì với bài toán tin tức? | Chất lượng không đều giữa lớp và nguồn tin; baseline học lối tắt "AFP", DistilBERT giảm lệch AFP còn 0,3 điểm; counterfactual giới tính 0,6% | Thắng Lợi |
 | Bảo vệ dữ liệu cá nhân thế nào? | Che email, số điện thoại, URL, số thẻ từ bước prepare; không log nội dung; còn thiếu NER cho tên riêng | Thắng Lợi |

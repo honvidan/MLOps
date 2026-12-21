@@ -72,6 +72,8 @@ Chi tiết thiết kế và trade-off: [ARCHITECTURE.md](ARCHITECTURE.md).
 │   ├── train_distilbert.py   #   stage train DistilBERT
 │   ├── training.py           #   đánh giá chung (cùng tập val/test), log MLflow, metadata
 │   ├── champion.py           #   stage select: champion/challenger + Model Registry
+│   ├── experiments.py        #   9 cấu hình baseline + learning curve, log MLflow
+│   ├── figures.py            #   biểu đồ đánh giá -> reports/figures/
 │   ├── retrain.py            #   continuous training: challenger vs champion, promote có điều kiện
 │   ├── scheduler.py          #   retrain tự động khi có drift / đủ feedback
 │   ├── drift.py              #   PSI độ dài, JS từ vựng, PSI nhãn, PSI độ tự tin
@@ -79,13 +81,13 @@ Chi tiết thiết kế và trade-off: [ARCHITECTURE.md](ARCHITECTURE.md).
 │   ├── predictor.py, model_io.py   # nạp champion (local hoặc từ registry) và phục vụ
 │   └── fairness.py, feedback.py, text.py, evaluate.py, params.py, config.py
 ├── api/                      # FastAPI: endpoint, Prometheus metrics, trang /demo
-├── tests/                    # 83 test: data quality, model, API, retrain, DistilBERT, scheduler
+├── tests/                    # 86 test: data quality, model, API, retrain, DistilBERT, scheduler
 ├── monitoring/               # prometheus.yml, alert_rules.yml, alertmanager.yml, grafana/
 ├── notebooks/                # train_distilbert_colab.ipynb (GPU)
 ├── scripts/                  # run_pipeline.sh, simulate_traffic.py, build_dashboard.py, make_tiny_distilbert.py
 ├── .github/workflows/        # ci.yml (lint → DVC pipeline + test → Docker + GHCR), retrain.yml (theo lịch)
 ├── Dockerfile, docker-compose.yml, Makefile
-└── docs/                     # PROBLEM_DEFINITION, USER_GUIDE, RESPONSIBLE_AI, DEMO_SCRIPT
+└── docs/                     # PROBLEM_DEFINITION, EXPERIMENTS, USER_GUIDE, RESPONSIBLE_AI, DEMO_SCRIPT
 ```
 
 ## 4. Cài đặt và chạy
@@ -104,7 +106,7 @@ dvc repro                # download → prepare → validate → train_baseline 
 dvc dag                  # xem DAG
 dvc metrics show         # bảng metric của mọi stage
 make mlflow-ui           # http://localhost:5000
-make test                # 83 test
+make test                # 86 test
 make serve               # http://localhost:8000/docs và /demo
 ```
 
@@ -186,6 +188,10 @@ Kết quả lần chạy đầy đủ trên Colab GPU T4 ngày 20/12/2026 (`para
 - Độ trễ của DistilBERT được đo trên GPU. Khi phục vụ bằng CPU (stack Docker), đặt `select.rebenchmark_on_select: true` để đo lại theo ngân sách `max_latency_p95_ms: 300`.
 - Nhóm cũng thử RoBERTa-base trên Colab A100 (xem `docs/SUMMARY_NOTES.md`), nhưng mới đo trên 300 mẫu test nên chưa đưa vào bảng so sánh.
 
+Thí nghiệm chọn cấu hình (9 run baseline, log MLflow), learning curve và biểu đồ đánh giá (confusion matrix, reliability, coverage) ở [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md); chạy lại bằng `make experiments` rồi `make figures`.
+
+![Learning curve](reports/figures/learning_curve.png)
+
 ## 7. Retrain tự động và drift
 
 - **Drift** (`src/docclass/drift.py`, tính trên cửa sổ 500 request gần nhất trong API): PSI độ dài văn bản, Jensen-Shannon divergence phân phối từ, tỉ lệ từ ngoài từ điển, PSI nhãn dự đoán, PSI độ tự tin. `GET /drift` trả `drift_detected` và các chỉ số vượt ngưỡng (`retrain.drift_thresholds`). Prometheus: `docclass_text_drift{metric}`, `docclass_drift_detected`.
@@ -205,7 +211,7 @@ Dashboard Grafana có p50/p95/p99 theo endpoint, độ trễ model theo tên mod
 
 ## 9. Kiểm thử và CI/CD
 
-83 test, coverage 85%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler.
+86 test, coverage 85%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler, thí nghiệm và biểu đồ.
 
 GitHub Actions:
 - [`ci.yml`](.github/workflows/ci.yml): `lint` (ruff), sau đó chạy song song `test` (cài torch CPU, `dvc repro` với `params.ci.yaml` và DistilBERT tí hon, pytest + coverage, upload báo cáo) và `docker` (build image, train baseline trong container, smoke test `/predict`, `/explain`, OOD, `/metrics`; đẩy image lên GHCR khi push vào `main`).
@@ -220,5 +226,6 @@ Xem [docs/RESPONSIBLE_AI.md](docs/RESPONSIBLE_AI.md): bias theo chủ đề và 
 - [docs/PROBLEM_DEFINITION.md](docs/PROBLEM_DEFINITION.md): bối cảnh, use case, yêu cầu, chỉ số thành công 3 cấp, phạm vi và ràng buộc
 - [ARCHITECTURE.md](ARCHITECTURE.md): thiết kế, luồng dữ liệu, triển khai, CI/CD, trade-off
 - [docs/USER_GUIDE.md](docs/USER_GUIDE.md): triển khai, vận hành, xử lý cảnh báo, kịch bản demo
+- [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md): 9 thí nghiệm chọn cấu hình, learning curve, biểu đồ đánh giá và cách đọc
 - [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md): phân bổ thời gian thuyết trình, demo từng bước theo thành viên, phương án dự phòng, câu hỏi hỏi đáp
 - [CONTRIBUTING.md](CONTRIBUTING.md): quy trình làm việc nhóm
