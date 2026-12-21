@@ -30,3 +30,6 @@ reports/junit.xml
 .DS_Store
 .idea/
 .vscode/
+
+# Mật khẩu sinh bởi deploy/minipc/setup.sh
+deploy/minipc/secrets/

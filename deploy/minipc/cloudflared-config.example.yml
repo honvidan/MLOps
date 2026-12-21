@@ -1,0 +1,18 @@
+# Cloudflare Tunnel (cần domain đã trỏ về Cloudflare). Mini PC tự kết nối ra ngoài, không mở port router.
+#   cloudflared tunnel login
+#   cloudflared tunnel create agnews
+#   cloudflared tunnel route dns agnews api.example.com      (lặp lại cho grafana., mlflow.)
+#   sudo mkdir -p /etc/cloudflared && sudo cp deploy/minipc/cloudflared-config.example.yml /etc/cloudflared/config.yml
+#   (sửa tunnel id, credentials-file, hostname) rồi: sudo cloudflared service install
+# Nên bật thêm Cloudflare Access (Zero Trust) cho grafana. và mlflow. để bắt đăng nhập bằng email.
+tunnel: <TUNNEL_ID>
+credentials-file: /etc/cloudflared/<TUNNEL_ID>.json
+
+ingress:
+  - hostname: api.example.com
+    service: http://127.0.0.1:8000
+  - hostname: grafana.example.com
+    service: http://127.0.0.1:3000
+  - hostname: mlflow.example.com
+    service: http://127.0.0.1:5000
+  - service: http_status:404

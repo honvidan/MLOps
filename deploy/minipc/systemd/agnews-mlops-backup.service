@@ -1,0 +1,10 @@
+[Unit]
+Description=Backup AG News MLOps (MLflow, feedback, Grafana, models, .env)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash @APP_DIR@/deploy/minipc/backup.sh
+Nice=10
+IOSchedulingClass=idle

@@ -1,0 +1,127 @@
+# Overlay chạy 24/7 trên mini PC (4 nhân, 16 GB RAM, không GPU, Ubuntu Server 24.04).
+# Dùng chung với docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# (deploy/minipc/setup.sh ghi COMPOSE_FILE vào .env nên chỉ cần `docker compose up -d`.)
+#
+# Khác bản dev:
+#   - Mọi service tự khởi động lại (restart: unless-stopped), log xoay vòng, có giới hạn RAM / CPU.
+#   - Không service nào mở port ra LAN. Cổng vào duy nhất là `proxy` (Caddy) bind 127.0.0.1;
+#     ra ngoài qua Tailscale Serve hoặc Cloudflare Tunnel (xem docs/DEPLOY_MINIPC.md).
+#   - MLflow có basic auth ở Caddy; Grafana tắt anonymous, mật khẩu admin lấy từ .env.
+#   - Prometheus, Grafana có volume riêng để giữ dữ liệu qua các lần khởi động lại.
+# Cần Docker Compose >= 2.24 (tag !override / !reset).
+
+x-prod: &prod
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+x-params: &params-volume ./params.cpu.yaml:/app/params.cpu.yaml:ro
+
+services:
+  proxy:
+    <<: *prod
+    image: caddy:2.10-alpine
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:8000:8000"   # API + Swagger (/docs) + demo (/demo)
+      - "${BIND_ADDR:-127.0.0.1}:3000:3000"   # Grafana (đăng nhập bằng GRAFANA_PASSWORD)
+      - "${BIND_ADDR:-127.0.0.1}:5000:5000"   # MLflow UI (basic auth)
+    volumes:
+      - ./deploy/minipc/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/minipc/secrets/mlflow_users.caddy:/etc/caddy/mlflow_users.caddy:ro
+      - caddy-data:/data
+    depends_on: [api, grafana, mlflow]
+    mem_limit: 128m
+
+  mlflow:
+    <<: *prod
+    ports: !reset []          # chỉ truy cập qua proxy (có mật khẩu); service khác gọi http://mlflow:5000
+    mem_limit: 1g
+    cpus: 1.0
+
+  trainer:
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    restart: "no"             # chạy 1 lần rồi thoát; bỏ qua nếu đã có champion
+    environment:
+      PARAMS_FILE: ${PARAMS_FILE:-/app/params.cpu.yaml}
+      OMP_NUM_THREADS: "4"
+    volumes:
+      - *params-volume
+    mem_limit: 10g
+    cpus: 4.0
+
+  api:
+    <<: *prod
+    ports: !reset []
+    environment:
+      PARAMS_FILE: ${PARAMS_FILE:-/app/params.cpu.yaml}
+      OMP_NUM_THREADS: "2"    # giữ 2 nhân cho scheduler khi retrain
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?Đặt ADMIN_TOKEN trong .env}   # bảo vệ /admin/reload
+    volumes:
+      - *params-volume
+    mem_limit: 3g
+    cpus: 2.0
+
+  scheduler:
+    <<: *prod
+    environment:
+      PARAMS_FILE: ${PARAMS_FILE:-/app/params.cpu.yaml}
+      OMP_NUM_THREADS: "3"
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?Đặt ADMIN_TOKEN trong .env}
+    volumes:
+      - *params-volume
+    mem_limit: 6g
+    cpus: 3.0
+
+  retrainer:
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    environment:
+      PARAMS_FILE: ${PARAMS_FILE:-/app/params.cpu.yaml}
+      OMP_NUM_THREADS: "3"
+    volumes:
+      - *params-volume
+    mem_limit: 6g
+    cpus: 3.0
+
+  prometheus:
+    <<: *prod
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=5GB
+    ports: !override ["127.0.0.1:9090:9090"]   # chỉ xem trên máy hoặc qua `ssh -L 9090:localhost:9090`
+    volumes:
+      - prometheus-data:/prometheus
+    mem_limit: 1g
+    cpus: 1.0
+
+  alertmanager:
+    <<: *prod
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    ports: !override ["127.0.0.1:9093:9093"]
+    volumes:
+      - alertmanager-data:/alertmanager
+    mem_limit: 128m
+
+  grafana:
+    <<: *prod
+    ports: !reset []
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Đặt GRAFANA_PASSWORD trong .env}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    mem_limit: 512m
+
+volumes:
+  caddy-data:
+  prometheus-data:
+  alertmanager-data:
+  grafana-data:

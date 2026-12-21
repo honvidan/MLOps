@@ -144,6 +144,8 @@ docker compose logs -f trainer scheduler
 
 Service `scheduler` tự kiểm tra drift và feedback mỗi 10 phút (`retrain.check_interval_s`).
 
+Chạy 24/7 trên mini PC (Ubuntu Server, 16 GB RAM, không GPU) với restart tự động, giới hạn RAM, mật khẩu cho Grafana / MLflow, backup hằng ngày và truy cập từ xa qua Tailscale: xem [docs/DEPLOY_MINIPC.md](docs/DEPLOY_MINIPC.md).
+
 ### 4.4 Demo giám sát và retrain tự động
 
 ```bash
@@ -226,6 +228,7 @@ Xem [docs/RESPONSIBLE_AI.md](docs/RESPONSIBLE_AI.md): bias theo chủ đề và 
 - [docs/PROBLEM_DEFINITION.md](docs/PROBLEM_DEFINITION.md): bối cảnh, use case, yêu cầu, chỉ số thành công 3 cấp, phạm vi và ràng buộc
 - [ARCHITECTURE.md](ARCHITECTURE.md): thiết kế, luồng dữ liệu, triển khai, CI/CD, trade-off
 - [docs/USER_GUIDE.md](docs/USER_GUIDE.md): triển khai, vận hành, xử lý cảnh báo, kịch bản demo
+- [docs/DEPLOY_MINIPC.md](docs/DEPLOY_MINIPC.md): cài đặt và vận hành trên mini PC (setup.sh, Tailscale, backup, self-hosted runner)
 - [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md): 9 thí nghiệm chọn cấu hình, learning curve, biểu đồ đánh giá và cách đọc
 - [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md): phân bổ thời gian thuyết trình, demo từng bước theo thành viên, phương án dự phòng, câu hỏi hỏi đáp
 - [CONTRIBUTING.md](CONTRIBUTING.md): quy trình làm việc nhóm

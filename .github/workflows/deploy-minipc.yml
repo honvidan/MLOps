@@ -1,0 +1,40 @@
+name: Deploy mini PC
+
+# CD lên mini PC qua GitHub Actions self-hosted runner (nhãn `minipc`), cài theo docs/DEPLOY_MINIPC.md mục 7.
+# Chạy sau khi workflow CI/CD xanh trên nhánh main (push), hoặc bấm tay.
+# Runner chỉ gọi deploy/minipc/deploy.sh trong thư mục cài đặt (APP_DIR), không chạy code từ pull request.
+on:
+  workflow_run:
+    workflows: ["CI/CD"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-minipc
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # Chỉ deploy commit đã qua CI trên main của chính repo này (không phải fork / PR)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: [self-hosted, linux, minipc]
+    timeout-minutes: 60
+    env:
+      APP_DIR: ${{ vars.MINIPC_APP_DIR || '/opt/agnews-mlops' }}
+    steps:
+      - name: Deploy
+        run: bash "$APP_DIR/deploy/minipc/deploy.sh"
+      - name: Trạng thái khi lỗi
+        if: failure()
+        run: |
+          cd "$APP_DIR"
+          docker compose ps
+          docker compose logs --tail 80 api trainer scheduler

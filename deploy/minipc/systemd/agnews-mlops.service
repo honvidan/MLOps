@@ -1,0 +1,20 @@
+# Bật stack khi mini PC khởi động (cài bởi deploy/minipc/setup.sh, @...@ được thay khi cài).
+[Unit]
+Description=AG News MLOps stack (docker compose)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=@APP_USER@
+WorkingDirectory=@APP_DIR@
+# COMPOSE_FILE trong .env chọn docker-compose.yml + docker-compose.prod.yml
+ExecStart=/usr/bin/docker compose up -d --remove-orphans
+ExecStop=/usr/bin/docker compose stop
+# Lần đầu trainer có thể chạy lâu (train trên CPU), không để systemd cắt ngang
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

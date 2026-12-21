@@ -1,0 +1,34 @@
+# Cổng vào duy nhất của stack trên mini PC (service `proxy` trong docker-compose.prod.yml).
+# Caddy chỉ nghe trong mạng Docker và bind 127.0.0.1 trên host; HTTPS do Tailscale Serve
+# hoặc Cloudflare Tunnel lo, nên ở đây tắt auto HTTPS.
+{
+	admin off
+	auto_https off
+}
+
+(common) {
+	encode gzip
+	header -Server
+}
+
+# API: /predict, /explain, /feedback, /docs (Swagger), /demo. /admin/* cần header X-Admin-Token.
+:8000 {
+	import common
+	reverse_proxy api:8000
+}
+
+# Grafana có trang đăng nhập riêng (admin / GRAFANA_PASSWORD).
+:3000 {
+	import common
+	reverse_proxy grafana:3000
+}
+
+# MLflow không có đăng nhập, nên chặn bằng basic auth.
+# Tài khoản nằm ở deploy/minipc/secrets/mlflow_users.caddy (setup.sh sinh ra, không commit).
+:5000 {
+	import common
+	basic_auth {
+		import /etc/caddy/mlflow_users.caddy
+	}
+	reverse_proxy mlflow:5000
+}
