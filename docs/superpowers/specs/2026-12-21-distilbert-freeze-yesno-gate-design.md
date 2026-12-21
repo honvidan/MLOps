@@ -1,6 +1,6 @@
 # Thiết kế: DistilBERT đóng băng một phần + cổng YES/NO dừng sớm
 
-Ngày: 21/12/2026 · Trạng thái: chờ duyệt
+Ngày: 21/12/2026 · Trạng thái: chờ duyệt bản cuối
 
 ## 1. Mục đích
 
@@ -103,12 +103,23 @@ Số tham số: khoá khoảng 45,1 triệu (embeddings 23,8 + lớp 1–3 21,3)
 ## 7. Dữ liệu NO
 
 - Stage DVC mới `prepare_negatives` (sau `download`, trước `validate`): tạo `data/processed/negatives/train.csv`
-  và `val.csv` (cột `text`, `source`), tỷ lệ val 10%, seed 42. Đầu vào là các nguồn ở mục 11.1.
+  và `val.csv` (cột `text`, `source`), tỷ lệ val 10%, seed 42.
+- **Chia nhóm với bộ chấm OOD (đã chốt 21/12/2026).** `ood_samples.txt` có 8 nhóm. Dữ liệu NO **được** có các loại
+  thuộc nhóm 1 (ẩm thực), 4 (giao tiếp văn phòng/IT), 7 (chăm sóc khách hàng), 8 (đa ngôn ngữ, chuỗi nhiễu), nhưng
+  phải là văn bản khác, lấy từ nguồn khác. Nhóm 2 (y tế), 3 (pháp lý), 5 (mã nguồn/log), 6 (văn học/đời sống) giữ
+  **"chưa thấy"**: tập NO không được có các loại này.
+- **Nguồn:** công thức nấu ăn, đánh giá sản phẩm, email và tin nhắn văn phòng, hội thoại chăm sóc khách hàng, văn
+  bản không phải tiếng Anh, chuỗi ngẫu nhiên do code sinh, và các nhóm 20 Newsgroups không trùng 4 chủ đề AG News
+  cũng không thuộc loại "chưa thấy". Tổng 20–30 nghìn câu.
+- **Chèn từ khoá chủ đề (chống lừa bằng từ khoá).** Một phần tập NO train (đề xuất 20%) được chèn 1–6 từ khoá đặc
+  trưng của 4 chủ đề (ví dụ tech, football, stock, election) vào đầu, giữa hoặc cuối câu; nhãn vẫn là NO. Lý do:
+  ngày 21/12 phát hiện chỉ cần thêm chữ "tech" vào một câu công thức nấu ăn là cả DistilBERT (83%) lẫn baseline
+  đều gán Sci/Tech. Tập val NO giữ cả bản sạch lẫn bản đã chèn để đo riêng.
 - Làm sạch bằng cùng `clean_text` + `mask_pii` như `prepare`; độ dài trong khoảng `validate.min_chars`–`max_chars`.
 - **Kiểm tra bắt buộc** (thêm vào `validation.py`, FAIL thì dừng pipeline):
   - trùng nguyên văn hoặc gần trùng với AG News train/val/test = 0;
   - trùng với `ood_samples.txt` = 0 (nguyên văn và gần trùng);
-  - không có loại văn bản nào thuộc các nhóm "chưa thấy" của `ood_samples.txt` (xem mục 11.1);
+  - không có loại văn bản nào thuộc các nhóm "chưa thấy" của `ood_samples.txt` (xem phần chia nhóm ở trên);
   - không nguồn nào chiếm quá 40% tập NO;
   - một tập con chuỗi ngẫu nhiên do code sinh (ký tự, từ vô nghĩa), có seed.
 - `train_distilbert` thêm `data/processed/negatives` vào deps; `train_rows` (kiểm tra đối xứng) vẫn đếm dòng YES.
@@ -156,27 +167,26 @@ Thêm mục `negatives` (danh sách nguồn, số câu tối đa mỗi nguồn, 
 - **Chấp nhận khi:** toàn bộ pytest pass (kể cả `test_predict_out_of_domain` với DistilBERT là champion); test mới
   cho thấy embeddings và lớp 1–3 không đổi sau train; nạp được từ `models:/agnews-classifier@champion` trên CPU;
   `dvc repro` và `make ci-pipeline` chạy hết; số liệu thật có trong `EXPERIMENTS.md`, kể cả khi kém hơn.
+- **Test hồi quy chống lừa bằng từ khoá** (thêm vào `tests/`, chạy với champion có cổng): các câu sau phải ra
+  `unknown`:
+  - "Preheat the oven to 180 degrees, whisk two eggs with sugar and fold in the flour gently." kèm thêm " tech",
+    " tech tech tech", " yes tech tech tech tech tech tech", " sport sport sport sport sport sport".
+- **Metric mới `kw_attack_unknown_rate`:** chèn từ khoá chủ đề vào từng câu của `ood_samples.txt` (chỉ để chấm,
+  không dùng để train), báo cáo tỉ lệ ra `unknown`, tách nhóm "đã thấy" và "chưa thấy". So với mô hình hiện tại.
 
 ## 11. Còn để mở
 
-### 11.1 Cần bạn quyết định
-- **Dữ liệu NO trùng loại với bộ chấm OOD.** `ood_samples.txt` có 8 nhóm: (1) ẩm thực, (2) y tế, (3) pháp lý,
-  (4) giao tiếp văn phòng/IT, (5) mã nguồn/log, (6) văn học/đời sống, (7) chăm sóc khách hàng, (8) đa ngôn ngữ và
-  chuỗi nhiễu. Bốn nguồn NO đề xuất bên dưới trùng loại với nhóm 1, 4, 7, 8. Ba cách:
-  - **Chia nhóm (đề xuất):** dữ liệu NO được có loại 1, 4, 7, 8 (văn bản khác, nguồn khác); nhóm 2, 3, 5, 6 giữ
-    "chưa thấy", tập NO không được có loại đó. Báo cáo riêng hai con số. Chuỗi vô nghĩa được thấy lúc train nên
-    `test_predict_out_of_domain` có cơ sở để pass; nhóm "chưa thấy" vẫn đo trung thực khả năng tổng quát.
-  - **Giữ cả 8 nhóm "chưa thấy":** đo sạch nhất, nhưng tập NO phải tránh cả nấu ăn, email, chăm sóc khách hàng
-    và chuỗi nhiễu; cổng có thể vẫn để lọt chuỗi vô nghĩa, test hiện tại có thể vẫn fail.
-  - **Không giới hạn loại:** cổng mạnh nhất với các loại đã biết, nhưng số OOD báo cáo bị thổi phồng vì bộ chấm
-    giống dữ liệu train.
-- **Nguồn dữ liệu NO.** Đề xuất: các nhóm 20 Newsgroups không trùng chủ đề AG News, công thức nấu ăn, đánh giá sản
-  phẩm, email/tin nhắn, chuỗi ngẫu nhiên; tổng 20–30 nghìn câu. Có thể thêm các chuyên mục ngoài 4 lớp của kho AG
-  gốc (văn bản NO "khó", đúng giọng tin tức), nhưng chưa xác nhận danh sách chuyên mục và điều khoản sử dụng
-  (TensorFlow ghi "nghiên cứu, phi thương mại", Hugging Face ghi "chưa rõ"). Nguồn nào được dùng phụ
-  thuộc cách chia nhóm chọn ở trên.
+### 11.1 Đã chốt
+- Chia nhóm dữ liệu NO với bộ chấm OOD: cách "chia nhóm" (mục 7). Hai cách còn lại đã cân nhắc: giữ cả 8 nhóm
+  "chưa thấy" (đo sạch nhất nhưng cổng có thể vẫn để lọt chuỗi vô nghĩa) và không giới hạn loại (số OOD bị thổi
+  phồng vì bộ chấm giống dữ liệu train).
+- Chèn từ khoá chủ đề vào dữ liệu NO và test hồi quy với câu công thức nấu ăn + "tech" (mục 7, mục 10).
 
 ### 11.2 Để người làm tự quyết
 - Cách tổ chức code (lớp mới hay mở rộng `TransformerClassifier`), miễn giữ tương thích ngược ở mục 5.
 - Phương pháp phát hiện gần trùng (ví dụ MinHash hoặc chuẩn hoá + băm) cho mục 7.
 - Cách đặt tên cột và bố cục bảng trong báo cáo.
+- Có dùng thêm các chuyên mục ngoài 4 lớp của kho AG gốc làm văn bản NO "khó" hay không: chỉ dùng nếu điều
+  khoản cho phép (TensorFlow ghi "nghiên cứu, phi thương mại", Hugging Face ghi "chưa rõ") và đã bỏ các chuyên mục
+  chồng lấn với 4 lớp; không chắc thì bỏ qua.
+- Tỉ lệ câu NO được chèn từ khoá và danh sách từ khoá, miễn đo được bằng `kw_attack_unknown_rate`.
