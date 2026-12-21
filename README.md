@@ -85,7 +85,7 @@ Chi tiết thiết kế và trade-off: [ARCHITECTURE.md](ARCHITECTURE.md).
 ├── scripts/                  # run_pipeline.sh, simulate_traffic.py, build_dashboard.py, make_tiny_distilbert.py
 ├── .github/workflows/        # ci.yml (lint → DVC pipeline + test → Docker + GHCR), retrain.yml (theo lịch)
 ├── Dockerfile, docker-compose.yml, Makefile
-└── docs/                     # PROBLEM_DEFINITION, USER_GUIDE, RESPONSIBLE_AI
+└── docs/                     # PROBLEM_DEFINITION, USER_GUIDE, RESPONSIBLE_AI, DEMO_SCRIPT
 ```
 
 ## 4. Cài đặt và chạy
@@ -174,14 +174,17 @@ Hai model học đối xứng trên cùng tập train (`params.yaml`: 107.640 b�
 2. Trong các model đủ điều kiện, model có val macro-F1 cao nhất là **champion**, model còn lại là **challenger** (báo cáo ghi rõ kiểm tra đối xứng `train_rows` và ngữ cảnh thiết bị đo).
 3. Cả hai được đăng ký vào `agnews-classifier`, alias `@champion` và `@challenger` trỏ đến version tương ứng. API phục vụ champion qua `models/champion.json`; nạp thẳng từ registry bằng `MLFLOW_MODEL_URI=models:/agnews-classifier@champion`; ép một model bằng `MODEL_NAME=baseline`.
 
-Kết quả hiện có (`reports/model_comparison.md`):
+Kết quả lần chạy đầy đủ trên Colab GPU T4 ngày 20/12/2026 (`params.yaml`, notebook `notebooks/train_distilbert_colab.ipynb`, bảng gốc ở [`reports/model_comparison.md`](reports/model_comparison.md)):
 
-| Model | Train | Val macro-F1 | Test accuracy | Test macro-F1 | ECE | OOD AUROC | p95 (ms, CPU) |
-|---|---|---|---|---|---|---|---|
-| TF-IDF + LogReg | 107.640 bài, 42 s | 0,924 | 0,920 | 0,919 | 0,014 | 0,955 | 0,9 |
-| DistilBERT | 8.000 bài, 1 epoch | *chạy `dvc repro`* | | | | | |
+| Model | Vai trò | Train | Val macro-F1 | Test accuracy | Test macro-F1 | ECE | OOD AUROC | p95 / tin | Train time |
+|---|---|---|---|---|---|---|---|---|---|
+| DistilBERT (2 epoch, fp16) | **champion** | 107.640 bài | 0,944 | 0,943 | **0,943** | 0,007 | 0,883 | 10,1 ms (GPU T4) | 644 s |
+| TF-IDF + LogReg | challenger | 107.640 bài | 0,922 | 0,920 | 0,919 | 0,014 | 0,952 | 1,2 ms (CPU) | 76 s |
 
-> Môi trường dựng repo không tải được checkpoint từ HuggingFace nên chưa có số của DistilBERT thật. Code DistilBERT đã chạy hết pipeline với checkpoint tí hon (`scripts/make_tiny_distilbert.py`) và có test riêng (`tests/test_transformer.py`). Khi so sánh cần lưu ý: DistilBERT train trên 8.000 bài có thể chưa vượt baseline train trên 107.640 bài; khi đó baseline là champion, đúng tinh thần champion/challenger. Train trên GPU với toàn bộ dữ liệu để DistilBERT có cơ hội thắng.
+- DistilBERT thắng baseline 2,4 điểm macro-F1 và có calibration tốt hơn (ECE 0,007 so với 0,014), nên được chọn làm champion theo luật trên.
+- Đổi lại, DistilBERT phát hiện văn bản ngoài miền kém hơn (OOD AUROC 0,883 so với 0,952) và chậm hơn khoảng 8 lần.
+- Độ trễ của DistilBERT được đo trên GPU. Khi phục vụ bằng CPU (stack Docker), đặt `select.rebenchmark_on_select: true` để đo lại theo ngân sách `max_latency_p95_ms: 300`.
+- Nhóm cũng thử RoBERTa-base trên Colab A100 (xem `docs/SUMMARY_NOTES.md`), nhưng mới đo trên 300 mẫu test nên chưa đưa vào bảng so sánh.
 
 ## 7. Retrain tự động và drift
 
@@ -217,4 +220,5 @@ Xem [docs/RESPONSIBLE_AI.md](docs/RESPONSIBLE_AI.md): bias theo chủ đề và 
 - [docs/PROBLEM_DEFINITION.md](docs/PROBLEM_DEFINITION.md): bối cảnh, use case, yêu cầu, chỉ số thành công 3 cấp, phạm vi và ràng buộc
 - [ARCHITECTURE.md](ARCHITECTURE.md): thiết kế, luồng dữ liệu, triển khai, CI/CD, trade-off
 - [docs/USER_GUIDE.md](docs/USER_GUIDE.md): triển khai, vận hành, xử lý cảnh báo, kịch bản demo
+- [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md): phân bổ thời gian thuyết trình, demo từng bước theo thành viên, phương án dự phòng, câu hỏi hỏi đáp
 - [CONTRIBUTING.md](CONTRIBUTING.md): quy trình làm việc nhóm
