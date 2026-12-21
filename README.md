@@ -1,5 +1,7 @@
 # AG News Classification: hệ thống MLOps end-to-end với DistilBERT
 
+[![CI/CD](https://github.com/honvidan/MLOps/actions/workflows/ci.yml/badge.svg)](https://github.com/honvidan/MLOps/actions/workflows/ci.yml)
+
 Đồ án môn MLOps: phân loại tin tức tiếng Anh vào 4 chủ đề (World, Sports, Business, Sci/Tech) bằng **DistilBERT fine-tune** (model chính), so sánh với baseline **TF-IDF + Logistic Regression** theo cơ chế champion / challenger. Dự án bao trọn vòng đời:
 
 | Mảng | Thành phần | Công cụ |
@@ -11,6 +13,8 @@
 > Ảnh dashboard Grafana khi chạy demo: lưu vào `docs/images/grafana-dashboard.png`.
 
 ## 1. Bài toán
+
+Bối cảnh doanh nghiệp, use case, yêu cầu chức năng / phi chức năng, chỉ số thành công cấp kinh doanh, phạm vi và ràng buộc: xem [docs/PROBLEM_DEFINITION.md](docs/PROBLEM_DEFINITION.md).
 
 | | |
 |---|---|
@@ -75,13 +79,13 @@ Chi tiết thiết kế và trade-off: [ARCHITECTURE.md](ARCHITECTURE.md).
 │   ├── predictor.py, model_io.py   # nạp champion (local hoặc từ registry) và phục vụ
 │   └── fairness.py, feedback.py, text.py, evaluate.py, params.py, config.py
 ├── api/                      # FastAPI: endpoint, Prometheus metrics, trang /demo
-├── tests/                    # 74 test: data quality, model, API, retrain, DistilBERT, scheduler
+├── tests/                    # 83 test: data quality, model, API, retrain, DistilBERT, scheduler
 ├── monitoring/               # prometheus.yml, alert_rules.yml, alertmanager.yml, grafana/
 ├── notebooks/                # train_distilbert_colab.ipynb (GPU)
 ├── scripts/                  # run_pipeline.sh, simulate_traffic.py, build_dashboard.py, make_tiny_distilbert.py
 ├── .github/workflows/        # ci.yml (lint → DVC pipeline + test → Docker + GHCR), retrain.yml (theo lịch)
 ├── Dockerfile, docker-compose.yml, Makefile
-└── docs/                     # USER_GUIDE, RESPONSIBLE_AI
+└── docs/                     # PROBLEM_DEFINITION, USER_GUIDE, RESPONSIBLE_AI
 ```
 
 ## 4. Cài đặt và chạy
@@ -100,7 +104,7 @@ dvc repro                # download → prepare → validate → train_baseline 
 dvc dag                  # xem DAG
 dvc metrics show         # bảng metric của mọi stage
 make mlflow-ui           # http://localhost:5000
-make test                # 74 test
+make test                # 83 test
 make serve               # http://localhost:8000/docs và /demo
 ```
 
@@ -198,11 +202,11 @@ Dashboard Grafana có p50/p95/p99 theo endpoint, độ trễ model theo tên mod
 
 ## 9. Kiểm thử và CI/CD
 
-74 test, coverage 85%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler.
+83 test, coverage 85%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler.
 
 GitHub Actions:
-- `ci.yml`: `lint` (ruff) → `test` (cài torch CPU, `dvc repro` với `params.ci.yaml`, pytest + coverage) → `docker` (build image, smoke test `/predict`, `/explain`, OOD, `/metrics`; đẩy image lên GHCR khi merge vào `main`).
-- `retrain.yml`: chạy lại pipeline theo lịch (thứ Hai 02:00 UTC) hoặc bấm tay, có tuỳ chọn dùng DistilBERT thật.
+- [`ci.yml`](.github/workflows/ci.yml): `lint` (ruff), sau đó chạy song song `test` (cài torch CPU, `dvc repro` với `params.ci.yaml` và DistilBERT tí hon, pytest + coverage, upload báo cáo) và `docker` (build image, train baseline trong container, smoke test `/predict`, `/explain`, OOD, `/metrics`; đẩy image lên GHCR khi push vào `main`).
+- [`retrain.yml`](.github/workflows/retrain.yml): chạy lại pipeline theo lịch (thứ Hai 02:00 UTC) hoặc bấm tay, có tuỳ chọn dùng DistilBERT thật.
 
 ## 10. AI có trách nhiệm
 
@@ -210,6 +214,7 @@ Xem [docs/RESPONSIBLE_AI.md](docs/RESPONSIBLE_AI.md): bias theo chủ đề và 
 
 ## 11. Tài liệu khác
 
-- [ARCHITECTURE.md](ARCHITECTURE.md): thiết kế, luồng dữ liệu, trade-off
+- [docs/PROBLEM_DEFINITION.md](docs/PROBLEM_DEFINITION.md): bối cảnh, use case, yêu cầu, chỉ số thành công 3 cấp, phạm vi và ràng buộc
+- [ARCHITECTURE.md](ARCHITECTURE.md): thiết kế, luồng dữ liệu, triển khai, CI/CD, trade-off
 - [docs/USER_GUIDE.md](docs/USER_GUIDE.md): triển khai, vận hành, xử lý cảnh báo, kịch bản demo
 - [CONTRIBUTING.md](CONTRIBUTING.md): quy trình làm việc nhóm

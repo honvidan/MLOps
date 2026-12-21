@@ -1,0 +1,73 @@
+name: Scheduled retrain
+
+# Chạy lại toàn bộ pipeline DVC theo lịch (thứ Hai 02:00 UTC = 09:00 giờ Việt Nam) hoặc bấm tay.
+# Mặc định dùng params.ci.yaml + DistilBERT tí hon (vài phút). Chọn real_distilbert để fine-tune
+# distilbert-base-uncased thật trên CPU với params.cpu.yaml (8.000 bài, khoảng 30-40 phút).
+on:
+  schedule:
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+    inputs:
+      real_distilbert:
+        description: "Fine-tune DistilBERT thật (params.cpu.yaml) thay vì checkpoint tí hon"
+        type: boolean
+        default: false
+
+concurrency:
+  group: retrain
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: "3.13"
+  PYTHONPATH: src:.
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+  MLFLOW_TRACKING_URI: sqlite:///mlflow.db
+
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PARAMS_FILE: ${{ inputs.real_distilbert && 'params.cpu.yaml' || 'params.ci.yaml' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install torch (CPU) + dependencies
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-dev.txt
+      - name: DataOps stages (download -> prepare -> validate)
+        run: dvc repro validate
+      - name: Tiny DistilBERT checkpoint
+        if: ${{ !inputs.real_distilbert }}
+        run: python scripts/make_tiny_distilbert.py --out .cache/tiny-distilbert
+      - name: Cache HuggingFace checkpoint
+        if: ${{ inputs.real_distilbert }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-distilbert-base-uncased
+      - name: Train -> select champion/challenger -> fairness
+        run: dvc repro
+      - name: Metrics
+        run: |
+          dvc metrics show
+          echo "## Model comparison ($PARAMS_FILE)" >> "$GITHUB_STEP_SUMMARY"
+          cat reports/model_comparison.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Model validation tests on the new champion
+        run: python -m pytest tests/test_model_validation.py tests/test_data_quality.py -q
+      - name: Upload models + reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: retrain-${{ github.run_number }}
+          retention-days: 14
+          path: |
+            reports/
+            models/champion.json
+            models/reference_stats.json
+            models/baseline/
+            mlflow.db

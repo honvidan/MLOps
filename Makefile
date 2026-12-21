@@ -46,8 +46,9 @@ fairness:            ## Báo cáo bias -> reports/fairness.md
 tiny-distilbert:     ## Checkpoint DistilBERT tí hon để chạy thử pipeline không cần tải model
 	$(PY) scripts/make_tiny_distilbert.py --out .cache/tiny-distilbert
 
-ci-pipeline: tiny-distilbert  ## Pipeline nhanh như CI (20k bài, DistilBERT tí hon), không cần git/DVC
+ci-pipeline:          ## Pipeline nhanh như CI (20k bài, DistilBERT tí hon), không cần git/DVC
 	$(PY) -m docclass.data download && $(PY) -m docclass.data prepare && $(PY) -m docclass.validation
+	$(PY) scripts/make_tiny_distilbert.py --out .cache/tiny-distilbert
 	$(PY) -m docclass.train_baseline --sample 20000
 	$(PY) -m docclass.train_distilbert --checkpoint .cache/tiny-distilbert --train-sample 4000 --lr 5e-4 --epochs 2 --batch-size 32
 	$(PY) -m docclass.champion && $(PY) -m docclass.fairness

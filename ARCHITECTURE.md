@@ -94,13 +94,14 @@ POST /predict {text}
 
 | Lựa chọn | Lý do | Phương án khác |
 |---|---|---|
-| DistilBERT làm model chính | Nhỏ hơn BERT-base 40%, nhanh hơn khoảng 60%, giữ phần lớn độ chính xác; train được trên CPU với tập con | BERT-base, RoBERTa: chính xác hơn chút nhưng chậm hơn; quá nặng cho CPU |
+| DistilBERT làm model chính | Nhỏ hơn BERT-base 40%, nhanh hơn khoảng 60%, giữ phần lớn độ chính xác; train được trên CPU với tập con | BERT-base, RoBERTa-base: chính xác hơn chút nhưng chậm hơn khoảng 2 lần khi phục vụ trên CPU. Nhóm đã thử RoBERTa-base trên Colab A100 (xem `docs/SUMMARY_NOTES.md`); nó chỉ nên thay DistilBERT nếu vượt qua cùng luật chọn champion, kể cả ngưỡng độ trễ |
 | Baseline TF-IDF + LogReg | Mốc so sánh rẻ, giải thích được chính xác, dự phòng khi DistilBERT chậm | LinearSVM, Naive Bayes |
 | Vòng lặp train tự viết thay `Trainer` | Ngắn, dễ trình bày, ít phụ thuộc (không cần `accelerate`, `datasets`) | HuggingFace `Trainer` |
 | pandera | Schema khai báo bằng Python, gom lỗi theo từng check, nhẹ | Great Expectations: mạnh hơn nhưng cấu hình nhiều |
 | DVC | Version dữ liệu + pipeline tái lập được, `dvc exp` so sánh thí nghiệm | Chỉ dùng MLflow; Airflow cho orchestration |
 | MLflow | Tracking + registry + alias champion/challenger | Weights & Biases |
-| Scheduler đơn giản + GitHub Actions cron | Đủ cho đồ án, không thêm service nặng | Airflow / Prefect, webhook từ Alertmanager |
+| Scheduler đơn giản + GitHub Actions cron (`.github/workflows/retrain.yml`) | Đủ cho đồ án, không thêm service nặng | Airflow / Prefect, webhook từ Alertmanager |
+| GitHub Actions cho CI/CD (`.github/workflows/ci.yml`) | Miễn phí cho repo public, tích hợp sẵn với GitHub và GHCR | GitLab CI, Jenkins |
 | Ngưỡng max-probability cho OOD | Không cần dữ liệu OOD lúc train, chọn theo coverage | Energy score, Mahalanobis trên embedding |
 | SQLite feedback | Không thêm service | PostgreSQL khi nhiều replica |
 | FastAPI + Prometheus + Grafana | Chuẩn phổ biến, cấu hình bằng file | BentoML, ELK |
@@ -112,3 +113,59 @@ POST /predict {text}
 - **Coverage vs độ chính xác:** ngưỡng OOD cao hơn thì nhiều văn bản sang human-review hơn nhưng văn bản tự động định tuyến chính xác hơn. Mặc định giữ 95% văn bản trong miền (`eval.ood_target_coverage`).
 - **Học liên tục vs ổn định:** retrain tự động có thể học theo nhãn sai; luật promote có điều kiện và tập test cố định đổi lại tốc độ cập nhật chậm hơn. Fine-tune tiếp DistilBERT có replay dữ liệu gốc để hạn chế quên.
 - **Mở rộng:** API gần như không trạng thái (trừ cache request_id và cửa sổ drift trong bộ nhớ); khi chạy nhiều replica cần PostgreSQL cho feedback, Redis cho cache và tính drift tập trung.
+
+### 5.1 Khả năng mở rộng, chi phí, độ phức tạp
+
+| Khía cạnh | Thiết kế hiện tại | Khi tải tăng 10 lần (khoảng 50.000 tin/ngày) | Chi phí và độ phức tạp |
+|---|---|---|---|
+| Phục vụ | 1 container API, 1 worker uvicorn | Vẫn đủ với baseline (khoảng 10.000 tin/giây theo lô). Với DistilBERT: nhiều replica sau load balancer, hoặc 1 GPU nhỏ | Thêm replica cần chuyển cache `request_id` và cửa sổ drift ra Redis |
+| Lưu feedback | SQLite trên volume chung | PostgreSQL | Thêm 1 service, cần migration |
+| Train | CPU local hoặc Colab GPU khi cần | Job GPU theo lịch (cloud spot instance) | Baseline gần như miễn phí (khoảng 40 giây CPU); DistilBERT đầy đủ cần GPU vài chục phút mỗi lần |
+| Điều phối | Scheduler tự viết + cron GitHub Actions | Prefect hoặc Airflow khi có nhiều pipeline | Ít service hơn đổi lại ít tính năng retry và lịch sử chạy hơn |
+| Giám sát | 1 Prometheus, 1 Grafana | Đủ ở quy mô này; thêm remote storage khi cần giữ dữ liệu lâu | Gần như không đổi |
+
+Nhóm chọn cấu hình gọn nhất chạy được trên 1 máy: toàn bộ stack có chi phí hạ tầng bằng 0 (Docker Compose local, GitHub Actions miễn phí), đổi lại chưa có tính sẵn sàng cao.
+
+## 6. Triển khai (Docker Compose)
+
+```mermaid
+flowchart TB
+  subgraph compose["docker-compose.yml"]
+    MLF["mlflow :5000<br/>tracking + registry"]
+    TR["trainer<br/>scripts/run_pipeline.sh<br/>(chạy 1 lần rồi thoát)"]
+    API["api :8000<br/>FastAPI + /demo"]
+    SCH["scheduler<br/>kiểm tra drift / feedback mỗi 10 phút"]
+    RT["retrainer<br/>profile retrain, chạy tay"]
+    PR["prometheus :9090"]
+    AM["alertmanager :9093"]
+    GR["grafana :3000"]
+  end
+  VOL[("volumes: models/, data/, reports/,<br/>feedback-data, mlflow-data, hf-cache")]
+  TR -->|log + register| MLF
+  TR --> VOL
+  API -->|nạp @champion| VOL
+  SCH -->|GET /drift, /feedback/stats| API
+  SCH -->|retrain, promote| MLF
+  SCH -->|POST /admin/reload| API
+  RT --> MLF
+  PR -->|scrape /metrics| API
+  PR --> AM
+  GR --> PR
+```
+
+Thứ tự khởi động: `mlflow` healthy → `trainer` hoàn tất → `api` healthy → `scheduler`, `prometheus` → `grafana`, `alertmanager`.
+
+## 7. CI/CD
+
+```mermaid
+flowchart LR
+  PUSH["push / pull request"] --> LINT["lint<br/>ruff"]
+  LINT --> TEST["test<br/>dvc repro (params.ci.yaml,<br/>DistilBERT tí hon) + pytest + coverage"]
+  LINT --> DOCKER["docker<br/>build image, train baseline,<br/>smoke test /predict /explain OOD /metrics"]
+  DOCKER -->|chỉ khi push vào main| GHCR["push image lên GHCR"]
+  CRON["cron thứ Hai 02:00 UTC<br/>hoặc bấm tay"] --> RETRAIN["retrain.yml<br/>dvc repro, model validation,<br/>upload models + reports"]
+```
+
+- `ci.yml` chạy cho mọi push và pull request vào `main`, `develop`. Pull request chỉ được merge khi cả 3 job xanh.
+- `retrain.yml` chạy lại pipeline theo lịch. Mặc định dùng DistilBERT tí hon cho nhanh; chọn `real_distilbert` khi bấm tay để fine-tune `distilbert-base-uncased` thật với `params.cpu.yaml`.
+
