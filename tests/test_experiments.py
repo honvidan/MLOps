@@ -56,6 +56,24 @@ def test_figures_written(small_rows, tmp_path):
         figures.plot_confusion("baseline", y, proba, classes, tmp_path),
         figures.plot_reliability(preds, tmp_path),
         figures.plot_coverage(preds, {"baseline": 0.5}, tmp_path),
+        figures.plot_ood({"baseline": {"s_in": rng.uniform(0.5, 1, 300), "s_out": rng.uniform(0, 0.8, 40),
+                                       "flag_out": rng.random(40) < 0.6,
+                                       "groups": [f"{i % 4 + 1}. nhóm" for i in range(40)]}}, tmp_path),
     ]
     for p in paths:
         assert p.exists() and p.stat().st_size > 5_000
+    ood = {"baseline": {"s_in": rng.uniform(0.5, 1, 300), "s_out": rng.uniform(0, 0.8, 40),
+                        "flag_out": rng.random(40) < 0.6, "groups": [f"{i % 4 + 1}. nhóm" for i in range(40)]}}
+    summary = json.loads(figures.write_summary(preds, {"baseline": 0.5}, ood, tmp_path).read_text())
+    rows = summary["confusion"]["baseline"]["row_pct"]
+    assert all(abs(sum(r) - 1) < 1e-9 for r in rows)
+    assert 0 < summary["coverage"]["baseline"]["coverage_at_threshold"] <= 1
+    assert sum(g["n"] for g in summary["ood"]["baseline"]["groups"].values()) == 40
+
+
+def test_ood_groups_match_benchmark():
+    from docclass.ood import load_ood_samples
+
+    groups = figures.load_ood_groups()
+    assert [t for _, t in groups] == load_ood_samples()
+    assert len({g for g, _ in groups}) == 8 and all(g[0].isdigit() for g, _ in groups)

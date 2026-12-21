@@ -5,9 +5,10 @@
 - `experiments_config.png`, `learning_curve.png`: từ `reports/experiments.json`
   (sinh bởi `python -m docclass.experiments`) và `reports/reported_runs.json`.
 - `model_comparison.png`: từ `reports/reported_runs.json` (số liệu các lần chạy đã báo cáo).
-- `confusion_matrix_<model>.png`, `reliability.png`, `coverage.png`: dự đoán lại tập test bằng
-  các model đang có trong `models/` (baseline, distilbert). Muốn có đường DistilBERT thì giải nén
-  kết quả Colab vào `models/distilbert/` trước khi chạy.
+- `confusion_matrix_<model>.png`, `reliability.png`, `coverage.png`, `ood.png`: dự đoán lại tập test
+  (và bộ OOD độc lập `ood_samples.txt`) bằng các model đang có trong `models/` (baseline, distilbert).
+  Muốn có đường DistilBERT thì giải nén kết quả Colab vào `models/distilbert/` trước khi chạy.
+- `reports/figures_summary.json`: số liệu đứng sau các biểu đồ trên (đọc lại được mà không cần model).
 """
 from __future__ import annotations
 
@@ -174,7 +175,7 @@ def plot_reliability(preds: dict, out_dir: Path, n_bins: int = 10) -> Path:
     plt = _plt()
     fig, ax = plt.subplots(figsize=(5.6, 4.8))
     ax.plot([0, 1], [0, 1], color=TEXT_2, linewidth=1, linestyle="--")
-    ax.text(0.62, 0.55, "hiệu chỉnh hoàn hảo", rotation=38, color=TEXT_2, fontsize=9)
+    ax.text(0.76, 0.55, "hiệu chỉnh hoàn hảo", rotation=38, color=TEXT_2, fontsize=9)
     bins = np.linspace(0, 1, n_bins + 1)
     for name, (y, proba, classes) in preds.items():
         conf = proba.max(1)
@@ -223,6 +224,130 @@ def plot_coverage(preds: dict, thresholds: dict, out_dir: Path) -> Path:
     return _save(fig, out_dir / "coverage.png")
 
 
+def load_ood_groups() -> list[tuple[str, str]]:
+    """(nhóm, văn bản) của bộ OOD độc lập, nhóm lấy từ các tiêu đề `# N. tên` trong `ood_samples.txt`."""
+    import re
+    from importlib import resources
+
+    raw = resources.files("docclass.resources").joinpath("ood_samples.txt").read_text(encoding="utf-8")
+    group, out = "khác", []
+    for line in raw.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if s.startswith("#"):
+            m = re.match(r"#\s*(\d+)\.\s*(.+)", s)
+            if m:
+                group = f"{m.group(1)}. {m.group(2)}"
+            continue
+        out.append((group, s))
+    return out
+
+
+def ood_scores(model, threshold: float, in_texts: list[str], ood: list[tuple[str, str]]) -> dict:
+    """Điểm trong miền như `evaluate_ood` (cùng AUROC/FPR@95), kèm văn bản OOD nào bị gắn `unknown` ở ngưỡng phục vụ."""
+    from docclass.models import unigram_vocab
+    from docclass.ood import OODDetector, in_domain_score
+
+    det = OODDetector(threshold=threshold, vocabulary=unigram_vocab(model))
+    ood_texts = [t for _, t in ood]
+    p_in = np.asarray(model.predict_proba(in_texts))
+    p_out = np.asarray(model.predict_proba(ood_texts))
+    return {
+        "s_in": in_domain_score(in_texts, p_in, det.vocabulary, det.max_oov_ratio),
+        "s_out": in_domain_score(ood_texts, p_out, det.vocabulary, det.max_oov_ratio),
+        "flag_out": np.array([d[0] for d in det.decide(ood_texts, p_out)]),
+        "groups": [g for g, _ in ood],
+    }
+
+
+def plot_ood(results: dict, out_dir: Path) -> Path:
+    """Trái: ROC phát hiện văn bản ngoài miền. Phải: tỉ lệ bị gắn `unknown` theo từng nhóm ở ngưỡng phục vụ."""
+    import textwrap
+
+    from matplotlib.ticker import PercentFormatter
+    from sklearn.metrics import roc_auc_score, roc_curve
+
+    plt = _plt()
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(12, 4.8), gridspec_kw={"width_ratios": [1, 1.25]})
+    ax.plot([0, 1], [0, 1], color=TEXT_2, linewidth=1, linestyle="--")
+    ax.axvline(0.05, color=GRID, linewidth=1.5, zorder=0)
+    groups = list(dict.fromkeys(g for r in results.values() for g in r["groups"]))
+    width = 0.8 / max(len(results), 1)
+    for k, (name, r) in enumerate(results.items()):
+        y = np.r_[np.zeros(len(r["s_in"])), np.ones(len(r["s_out"]))]
+        score = -np.r_[r["s_in"], r["s_out"]]
+        fpr, tpr, _ = roc_curve(y, score)
+        auroc = roc_auc_score(y, score)
+        thr_95 = np.quantile(r["s_in"], 0.05)
+        caught = float((r["s_out"] < thr_95).mean())
+        ax.plot(fpr, tpr, color=COLORS[name], linewidth=2,
+                label=f"{LABELS[name]}: AUROC {auroc:.3f}, bắt {caught:.0%}")
+        ax.scatter([0.05], [caught], s=70, color=COLORS[name], edgecolor="white", linewidth=2, zorder=3)
+        g = np.asarray(r["groups"])
+        rates = [float(r["flag_out"][g == grp].mean()) for grp in groups]
+        pos = np.arange(len(groups)) + (k - (len(results) - 1) / 2) * width
+        bx.barh(pos, rates, height=width, color=COLORS[name], edgecolor="white", linewidth=1,
+                label=LABELS[name])
+    ax.set_xlabel("Tỉ lệ tin trong miền bị từ chối nhầm")
+    ax.set_ylabel("Tỉ lệ văn bản ngoài miền bị bắt")
+    ax.set_title("ROC phát hiện văn bản ngoài miền", fontsize=12)
+    ax.text(0.065, 0.3, "giữ 95% tin\ntrong miền", color=TEXT_2, fontsize=9)
+    ax.legend(loc="lower right", labelcolor=TEXT, fontsize=9, title="bắt = % ngoài miền bị bắt khi giữ 95% tin",
+              title_fontsize=8.5)
+    bx.set_yticks(range(len(groups)), [textwrap.fill(g, 34) for g in groups], fontsize=9)
+    bx.invert_yaxis()
+    bx.set_xlim(0, 1)
+    bx.xaxis.set_major_formatter(PercentFormatter(1.0))
+    bx.grid(axis="y", visible=False)
+    bx.set_xlabel("Tỉ lệ bị gắn `unknown` ở ngưỡng đang phục vụ")
+    bx.set_title("Theo nhóm văn bản ngoài miền (ood_samples.txt)", fontsize=12)
+    bx.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=len(results), labelcolor=TEXT)
+    fig.tight_layout()
+    return _save(fig, out_dir / "ood.png")
+
+
+def write_summary(preds: dict, thresholds: dict, ood_res: dict, out_dir: Path) -> Path:
+    """Số liệu đứng sau các biểu đồ dự đoán lại (`reports/figures_summary.json`), để docs và notebook đọc lại
+    mà không cần model: ma trận nhầm lẫn, coverage và phát hiện văn bản ngoài miền theo nhóm."""
+    summary: dict = {"confusion": {}, "coverage": {}, "ood": {}}
+    for name, (y, proba, classes) in preds.items():
+        order = sorted(map(str, classes))
+        pred = np.asarray(classes)[proba.argmax(1)]
+        y = np.asarray(y)
+        summary["confusion"][name] = {
+            "labels": order,
+            "row_pct": [[float(((y == a) & (pred == b)).sum() / max((y == a).sum(), 1)) for b in order]
+                        for a in order],
+        }
+        conf = proba.max(1)
+        correct = (pred == y)[np.argsort(-conf)]
+        acc = np.cumsum(correct) / np.arange(1, len(correct) + 1)
+        thr = thresholds.get(name)
+        cov_thr = float((conf >= thr).mean()) if thr is not None else None
+        summary["coverage"][name] = {
+            "ood_threshold": thr,
+            "coverage_at_threshold": cov_thr,
+            "accuracy_at_threshold": float(acc[max(int(round(cov_thr * len(acc))) - 1, 0)]) if thr else None,
+            "max_coverage_for_accuracy": {f"{t:.2f}": float((np.nonzero(acc >= t)[0].max() + 1) / len(acc))
+                                          if (acc >= t).any() else 0.0 for t in (0.95, 0.97, 0.98)},
+        }
+    for name, r in ood_res.items():
+        thr_95 = float(np.quantile(r["s_in"], 0.05))
+        g = np.asarray(r["groups"])
+        summary["ood"][name] = {
+            "n_in_domain": int(len(r["s_in"])),
+            "n_ood": int(len(r["s_out"])),
+            "caught_at_95_in_domain": float((r["s_out"] < thr_95).mean()),
+            "flagged_unknown_at_serving_threshold": float(r["flag_out"].mean()),
+            "groups": {grp: {"n": int((g == grp).sum()), "flagged_unknown": float(r["flag_out"][g == grp].mean())}
+                       for grp in dict.fromkeys(r["groups"])},
+        }
+    path = out_dir / "figures_summary.json"
+    path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return path
+
+
 def main(argv: list[str] | None = None) -> list[Path]:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", type=Path, default=config.REPORTS_DIR / "figures")
@@ -241,7 +366,9 @@ def main(argv: list[str] | None = None) -> list[Path]:
         from docclass.model_io import is_trained, load_model
 
         _, _, test = load_dataset()
-        preds, thresholds = {}, {}
+        in_texts = test["text"].sample(min(1000, len(test)), random_state=0).tolist()  # như evaluate_model
+        ood = load_ood_groups()
+        preds, thresholds, ood_res = {}, {}, {}
         for name in ("baseline", "distilbert"):
             if not is_trained(name):
                 log.info("Bỏ qua %s: chưa có model trong %s", name, config.MODELS_DIR)
@@ -251,8 +378,12 @@ def main(argv: list[str] | None = None) -> list[Path]:
             preds[name] = (test["label"].to_numpy(), proba, model.classes_)
             thresholds[name] = meta.get("ood_threshold")
             out.append(plot_confusion(name, test["label"], proba, model.classes_, args.out))
+            ood_res[name] = ood_scores(model, float(meta.get("ood_threshold") or config.DEFAULT_OOD_THRESHOLD),
+                                       in_texts, ood)
         if preds:
-            out += [plot_reliability(preds, args.out), plot_coverage(preds, thresholds, args.out)]
+            out += [plot_reliability(preds, args.out), plot_coverage(preds, thresholds, args.out),
+                    plot_ood(ood_res, args.out),
+                    write_summary(preds, thresholds, ood_res, config.REPORTS_DIR)]
     return out
 
 

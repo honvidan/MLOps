@@ -9,19 +9,22 @@ Tài liệu này tổng hợp các thí nghiệm của nhóm và đọc kết qu
 ```bash
 export PYTHONPATH=src:.
 python -m docclass.experiments    # 9 cấu hình + learning curve, khoảng 10 phút trên CPU 4 nhân
-python -m docclass.figures        # vẽ lại toàn bộ biểu đồ; giải nén kết quả Colab vào models/ để có cả DistilBERT
+python -m docclass.figures        # vẽ lại toàn bộ biểu đồ + reports/figures_summary.json; cần models/ để có cả DistilBERT
+python scripts/build_experiments_report.py   # notebook trình bày (cần nbformat, nbclient, ipykernel)
 ```
+
+Bản trình bày dạng notebook, có bảng số và biểu đồ theo từng bước: [`notebooks/experiments_report.ipynb`](../notebooks/experiments_report.ipynb).
 
 ## 1. Chọn cấu hình baseline (9 run)
 
-Biến thay đổi: độ dài n-gram (1, 1–2, 1–3), số đặc trưng tối đa (100k, 300k, 500k) và hệ số điều chuẩn C của Logistic Regression (1, 4, 8, 16). Bảng đầy đủ: [`reports/experiments.md`](../reports/experiments.md).
+Thay đổi từng yếu tố quanh cấu hình gốc (1–2-gram, 300k đặc trưng, C = 8), không phải lưới đầy đủ: độ dài n-gram (1, 1–2, 1–3), số đặc trưng tối đa (100k, 300k, 500k) và hệ số điều chuẩn C của Logistic Regression (1, 4, 8, 16). Vì 500k đặc trưng chỉ chạy cùng 1–3-gram, hai yếu tố này không tách riêng được. Mọi so sánh ECE dưới đây dùng **ECE trên val** để không chọn theo test. Bảng đầy đủ: [`reports/experiments.md`](../reports/experiments.md).
 
 ![Chọn cấu hình baseline](../reports/figures/experiments_config.png)
 
 **Đọc kết quả:**
 - **Thêm bigram có ích nhất**: từ 1-gram lên 1–2-gram tăng khoảng 0,3–0,7 điểm val macro-F1 ở cùng C. Lên 1–3-gram với 500k đặc trưng gần như không thêm gì (0,9218 so với 0,9215) mà train lâu gần gấp đôi (82 s so với 44 s).
-- **C nhỏ (C = 1) điều chuẩn quá mạnh**: F1 vẫn ổn nhưng xác suất bị nén, ECE lên 0,069 (gấp 5 lần C = 8). C từ 4 đến 16 cho F1 gần như bằng nhau.
-- **Cao nhất theo val là 1–2-gram 300k C = 4** (0,9221), hơn cấu hình đang dùng C = 8 (0,9215) đúng 0,0006 điểm. Mức chênh này nhỏ hơn nhiều so với dao động giữa các cấu hình lân cận. Ngược lại, C = 8 có **ECE chỉ bằng một nửa** (0,014 so với 0,028). Hệ thống dùng độ tin cậy để quyết định tin nào tự định tuyến, tin nào chuyển người duyệt (ngưỡng OOD), nên nhóm giữ **C = 8** trong `params.yaml`: đổi 0,0006 điểm F1 lấy xác suất đáng tin gấp đôi.
+- **C nhỏ (C = 1) điều chuẩn quá mạnh**: F1 vẫn ổn nhưng xác suất bị nén, ECE trên val lên 0,076 (gấp khoảng 7 lần C = 8). C từ 4 đến 16 cho F1 gần như bằng nhau.
+- **Cao nhất theo val là 1–2-gram 300k C = 4** (0,9221), hơn cấu hình đang dùng C = 8 (0,9215) đúng 0,0006 điểm. Mức chênh này nhỏ hơn nhiều so với dao động giữa các cấu hình lân cận. Ngược lại, C = 8 có **ECE trên val thấp hơn gần 3 lần** (0,010 so với 0,029). Hệ thống dùng độ tin cậy để quyết định tin nào tự định tuyến, tin nào chuyển người duyệt (ngưỡng OOD), nên nhóm giữ **C = 8** trong `params.yaml`: đổi 0,0006 điểm F1 lấy xác suất đáng tin hơn gần 3 lần.
 - Cấu hình C = 8 chạy lại trong thí nghiệm này cho đúng số của lần chạy trên Colab (val 0,9215, test 0,9194, ECE 0,0141), tức là pipeline tái lập được.
 
 ## 2. Learning curve: dữ liệu và loại model
@@ -48,26 +51,32 @@ Baseline với cấu hình đang dùng, train trên 2.000 đến 107.640 bài. H
 
 ![So sánh model](../reports/figures/model_comparison.png)
 
-- DistilBERT hơn 2,4 điểm macro-F1 và hiệu chỉnh tốt hơn (ECE 0,007 so với 0,014).
+- DistilBERT hơn 2,3 điểm macro-F1 trên test (0,943 so với 0,919) và hiệu chỉnh tốt hơn (ECE 0,007 so với 0,014).
 - Baseline phát hiện văn bản ngoài miền tốt hơn (OOD AUROC 0,952 so với 0,883): từ lạ không có trong từ điển TF-IDF làm độ tin cậy tụt rõ, còn DistilBERT vẫn tự tin với văn bản lạ. Đây là lý do baseline được giữ làm challenger và là hạn chế đã ghi ở slide.
 
-## 4. Baseline nhầm ở đâu
+## 4. Mô hình nhầm ở đâu
 
 ![Confusion matrix baseline](../reports/figures/confusion_matrix_baseline.png)
+![Confusion matrix DistilBERT](../reports/figures/confusion_matrix_distilbert.png)
 
 - **Business và Sci/Tech nhầm lẫn nhiều nhất**: 7,4% tin Business bị đoán là Sci/Tech và 6,2% ngược lại. Đây là tin về công ty công nghệ (IPO của Google, kết quả kinh doanh của Amazon), nằm giữa hai chủ đề. Ví dụ phân tích từng bước ở bài test #3800 cho thấy baseline còn bị kéo về Business bởi mẫu mã cổ phiếu của Reuters "(GOOG.O: Quote, Profile, Research)".
 - **Sports gần như không nhầm** (97,8% đúng): từ vựng thể thao rất riêng.
 - World bị rải đều sang ba lớp còn lại (2,6–3,7%), vì tin thế giới hay chứa yếu tố kinh tế hoặc khoa học.
+- **DistilBERT giảm nhầm lẫn ở mọi hàng**, rõ nhất ở World (đúng 94,5% so với 90,6%). Cặp Business và Sci/Tech vẫn là chỗ yếu nhất (6,7% và 5,3%), đúng như dự đoán vì đây là chồng lấn về chủ đề chứ không phải về từ vựng.
 
-## 5. Độ tin cậy và tỉ lệ tự động
+## 5. Độ tin cậy, tỉ lệ tự động và văn bản ngoài miền
 
 ![Reliability diagram](../reports/figures/reliability.png)
 
-Đường gần với đường chéo nghĩa là "model nói 80% thì đúng khoảng 80%". Baseline hơi **thiếu tự tin** ở vùng 0,5–0,8 (đúng nhiều hơn mức nó báo), nhưng ECE tổng chỉ 0,014.
+Đường gần với đường chéo nghĩa là "model nói 80% thì đúng khoảng 80%". Baseline hơi **thiếu tự tin** ở vùng 0,5–0,8 (đúng nhiều hơn mức nó báo), nhưng ECE tổng chỉ 0,014. DistilBERT có ECE thấp hơn (0,007) nhưng hơi **quá tự tin** ở vùng 0,5–0,7 (báo 55% mà chỉ đúng khoảng 49%); vùng này ít bài nên ảnh hưởng nhỏ lên ECE tổng.
 
 ![Coverage curve](../reports/figures/coverage.png)
 
-Đường này trả lời câu hỏi vận hành: muốn tự động định tuyến bao nhiêu phần trăm tin và chấp nhận độ chính xác bao nhiêu. Ở ngưỡng OOD đang dùng (chọn trên val để giữ 95% tin), baseline tự định tuyến **95% tin với độ chính xác 94,0%**; 5% còn lại chuyển người duyệt. Muốn chính xác 97% thì chỉ tự động được khoảng 79% tin, muốn 98% thì còn khoảng 64%.
+Đường này trả lời câu hỏi vận hành: muốn tự động định tuyến bao nhiêu phần trăm tin và chấp nhận độ chính xác bao nhiêu. Ở ngưỡng OOD đang dùng (chọn trên val để giữ 95% tin), baseline tự định tuyến **95% tin với độ chính xác 94,0%**; 5% còn lại chuyển người duyệt. Muốn chính xác 97% thì chỉ tự động được khoảng 79% tin, muốn 98% thì còn khoảng 64%. DistilBERT ở ngưỡng của nó tự định tuyến **95% tin với độ chính xác 96,2%**; để đúng ít nhất 97% vẫn tự động được khoảng 92% tin, 98% thì khoảng 85%. Với cùng chất lượng, DistilBERT để lại ít việc hơn hẳn cho người duyệt.
+
+![Phát hiện văn bản ngoài miền](../reports/figures/ood.png)
+
+Đo trên bộ độc lập `ood_samples.txt` (8 nhóm, 58 câu) so với 1.000 bài test trong miền; bộ này không dùng để train hay chọn ngưỡng. Khi giữ 95% tin trong miền, baseline bắt được 67% văn bản ngoài miền, DistilBERT 53%. Ở ngưỡng API đang dùng, tỉ lệ bị gắn `unknown` là 66% và 53%. Theo nhóm, DistilBERT bắt hết công thức nấu ăn nhưng **để lọt toàn bộ nhóm mã nguồn/log** (baseline bắt 50%), và cả hai chỉ bắt 20% nhóm chăm sóc khách hàng. Mỗi nhóm chỉ 5–11 câu nên tỉ lệ theo nhóm dao động lớn; xem như dấu hiệu chứ không phải số đo chính xác. Số liệu: `reports/figures_summary.json`.
 
 ## 6. Thiết lập chi tiết
 
@@ -181,7 +190,7 @@ Chạy lại phiên bản 1 trên Colab T4 ngày 20/12 (cùng code, cùng seed 4
 
 - Mỗi cấu hình chạy một lần với một seed; chưa có khoảng tin cậy. Chênh lệch dưới khoảng 0,002 điểm F1 nên xem là bằng nhau.
 - DistilBERT chưa dò siêu tham số (learning rate, số epoch, độ dài) vì mỗi lần fine-tune đầy đủ cần GPU.
-- Confusion matrix, reliability và coverage của DistilBERT champion cần model trong `models/distilbert/` (kết quả Colab). Giải nén `agnews_results.zip` rồi chạy `python -m docclass.figures` để vẽ thêm đường DistilBERT vào các biểu đồ trên.
+- Biểu đồ dự đoán lại (confusion matrix, reliability, coverage, OOD) cần model trong `models/` (kết quả Colab, quản lý bằng DVC). Bản hiện tại vẽ ngày 21/12/2026 với cả hai model.
 
 | Vấn đề | Trạng thái |
 |---|---|
@@ -193,7 +202,7 @@ Chạy lại phiên bản 1 trên Colab T4 ngày 20/12 (cùng code, cùng seed 4
 | Chưa có kiểm định cặp giữa hai mô hình | Thêm McNemar hoặc bootstrap |
 | Chưa so sánh BERT-base, RoBERTa trong cùng pipeline | Cần tách chỗ lưu mô hình theo checkpoint |
 | Chưa có phân tích lỗi thủ công trên các bài DistilBERT đoán sai | Cần làm |
-| Biểu đồ còn thiếu: đường ROC cho OOD, và các biểu đồ của DistilBERT champion | `python -m docclass.figures` đã vẽ cho baseline (mục 4–5); cần chạy lại khi có `models/distilbert/` và thêm đường ROC |
+| Biểu đồ còn thiếu: đường ROC cho OOD, và các biểu đồ của DistilBERT champion | **Đã xong** (21/12/2026): thêm `ood.png` (ROC + theo nhóm) và đường DistilBERT ở mục 4–5 |
 
 ## 11. Cách tái hiện DistilBERT và chọn champion
 

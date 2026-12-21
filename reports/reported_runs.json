@@ -11,10 +11,12 @@
       "test_macro_f1": 0.9194,
       "test_ece": 0.0141,
       "ood_auroc": 0.9522,
-      "latency_p95_ms": 1.2169,
+      "latency_p95_ms": 0.341,
       "train_time_s": 75.6,
       "source": "notebooks/train_distilbert_colab.ipynb, chạy ngày 2026-12-20 (reports/model_comparison.md)",
-      "short": "CPU"
+      "short": "CPU",
+      "latency_p95_ms_train_device": 1.2169,
+      "latency_device": "cpu (Apple M3 Pro, rebenchmark khi select, 2026-12-20)"
     },
     {
       "key": "distilbert",
@@ -26,10 +28,12 @@
       "test_macro_f1": 0.9428,
       "test_ece": 0.0069,
       "ood_auroc": 0.8829,
-      "latency_p95_ms": 10.1,
+      "latency_p95_ms": 20.6021,
       "train_time_s": 644.1,
       "source": "notebooks/train_distilbert_colab.ipynb, chạy ngày 2026-12-20 (reports/model_comparison.md)",
-      "short": "Colab T4, 2 epoch"
+      "short": "Colab T4, 2 epoch",
+      "latency_p95_ms_train_device": 10.1,
+      "latency_device": "cpu (Apple M3 Pro, rebenchmark khi select, 2026-12-20)"
     },
     {
       "key": "distilbert_cpu_8k",

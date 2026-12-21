@@ -183,7 +183,7 @@ Kết quả lần chạy đầy đủ trên Colab GPU T4 ngày 20/12/2026 (`para
 | DistilBERT (2 epoch, fp16) | **champion** | 107.640 bài | 0,944 | 0,943 | **0,943** | 0,007 | 0,883 | 20,6 ms | 644 s |
 | TF-IDF + LogReg | challenger | 107.640 bài | 0,922 | 0,920 | 0,919 | 0,014 | 0,952 | 0,3 ms | 76 s |
 
-- DistilBERT thắng baseline 2,4 điểm macro-F1 và có calibration tốt hơn (ECE 0,007 so với 0,014), nên được chọn làm champion theo luật trên.
+- DistilBERT thắng baseline 2,3 điểm macro-F1 và có calibration tốt hơn (ECE 0,007 so với 0,014), nên được chọn làm champion theo luật trên.
 - Đổi lại, DistilBERT phát hiện văn bản ngoài miền kém hơn (OOD AUROC 0,883 so với 0,952) và chậm hơn nhiều trên CPU (p95 20,6 ms so với 0,3 ms).
 - Latency đo trên CPU (`INFERENCE_DEVICE=cpu`, Apple M3 Pro 12 nhân, 36 GB RAM), `batch_size=1`, 2 lần đo: DistilBERT p95 21,3 và 20,6 ms (trên GPU T4 là 10,1 ms), baseline 0,3 ms. DistilBERT vẫn dưới ngân sách CPU 300 ms nên tiếp tục là champion. Máy chủ chạy Docker có CPU yếu hơn sẽ chậm hơn, nên đo lại trên máy đích khi triển khai.
 - Nhóm cũng thử RoBERTa-base trên Colab A100 (xem `docs/SUMMARY_NOTES.md`), nhưng mới đo trên 300 mẫu test nên chưa đưa vào bảng so sánh.

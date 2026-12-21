@@ -1,0 +1,214 @@
+"""Dựng và chạy notebook trình bày thí nghiệm: `notebooks/experiments_report.ipynb`.
+
+    pip install nbformat nbclient ipykernel     # chỉ cần khi dựng lại notebook
+    python -m docclass.experiments              # (tuỳ chọn) chạy lại 9 cấu hình + learning curve
+    python -m docclass.figures                  # vẽ biểu đồ + reports/figures_summary.json (cần models/)
+    python scripts/build_experiments_report.py  # dựng notebook, chạy toàn bộ cell, lưu kèm output
+
+Notebook chỉ đọc số liệu có sẵn trong `reports/` và ảnh trong `reports/figures/`, không train hay dự đoán lại.
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+import nbformat
+from nbclient import NotebookClient
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "notebooks" / "experiments_report.ipynb"
+
+md = nbformat.v4.new_markdown_cell
+code = nbformat.v4.new_code_cell
+
+CELLS = [
+    md("""# Báo cáo thí nghiệm: phân loại tin AG News
+
+Notebook này trình bày lại các thí nghiệm của dự án theo thứ tự: dữ liệu, chọn cấu hình baseline, learning curve,
+so sánh hai mô hình, lỗi nhầm lẫn, độ tin cậy, tỉ lệ tự động, phát hiện văn bản ngoài miền và công bằng.
+
+- **Không train hay dự đoán lại.** Mọi số liệu đọc từ `reports/*.json`, mọi biểu đồ lấy từ `reports/figures/`.
+- **Nguồn số liệu:** `python -m docclass.experiments` (9 cấu hình + learning curve baseline), lần train DistilBERT
+  đầy đủ trên Colab T4 ngày 20/12/2026, `select` đo lại latency trên CPU, `python -m docclass.figures`
+  (dự đoán lại tập test để vẽ).
+- **Giao thức:** chọn mọi thứ trên **validation** (11.960 bài); tập **test** chuẩn 7.600 bài chỉ để báo cáo.
+- Dựng lại notebook: `python scripts/build_experiments_report.py`. Tài liệu chữ đầy đủ: `docs/EXPERIMENTS.md`."""),
+    code("""import json
+from pathlib import Path
+
+import pandas as pd
+from IPython.display import Image, Markdown, display
+
+ROOT = Path.cwd() if (Path.cwd() / "reports").exists() else Path.cwd().parent
+REPORTS, FIG = ROOT / "reports", ROOT / "reports" / "figures"
+
+
+def load(name):
+    return json.loads((REPORTS / name).read_text(encoding="utf-8"))
+
+
+def show(png, width=760):
+    display(Image(filename=str(FIG / png), width=width))
+
+
+pd.set_option("display.precision", 4)
+NAMES = {"baseline": "TF-IDF + LogReg", "distilbert": "DistilBERT"}"""),
+    md("""## 1. Dữ liệu
+
+AG News gồm 4 lớp cân bằng: World, Sports, Business, Sci/Tech. Chỉ làm sạch phía train (bỏ bài mâu thuẫn
+nhãn, bài trùng, bài trùng với test); tập test chuẩn giữ nguyên 7.600 bài. Validation tách 10% từ train,
+phân tầng, seed 42."""),
+    code("""ps, dq = load("prepare_stats.json"), load("data_quality.json")
+pd.DataFrame({
+    "Hạng mục": ["Train gốc", "Bỏ: mâu thuẫn nhãn", "Bỏ: trùng lặp", "Bỏ: trùng với test (leakage)",
+                 "Train sau chia", "Validation", "Test chuẩn", "Độ dài trung vị (ký tự)", "Kiểm tra chất lượng"],
+    "Giá trị": [ps["raw_train"], ps["train_removed_label_conflict"], ps["train_removed_duplicates"],
+                ps["train_removed_leakage"], ps["rows_train"], ps["rows_val"], ps["rows_test"], ps["chars_p50"],
+                "PASS" if dq["passed"] else "FAIL"],
+}).set_index("Hạng mục")"""),
+    md("""## 2. Chọn cấu hình baseline (9 run)
+
+Thay đổi từng yếu tố quanh cấu hình gốc (1–2-gram, 300k đặc trưng, C = 8): độ dài n-gram, số đặc trưng và hệ số
+điều chuẩn C. Đây không phải lưới đầy đủ: 500k đặc trưng chỉ chạy cùng 1–3-gram nên hai yếu tố đó không tách được.
+Bảng sắp theo F1 trên validation; **ECE cũng lấy trên validation** để không chọn theo test."""),
+    code("""exp = pd.DataFrame(load("experiments.json"))
+cfg = exp[exp.group == "config"].set_index("name")
+cols = ["val_macro_f1", "val_ece", "test_macro_f1", "test_ece", "n_features", "train_time_s"]
+cfg[cols].sort_values("val_macro_f1", ascending=False).style.format(
+    {"n_features": "{:,.0f}", "train_time_s": "{:.0f}"}, precision=4).highlight_max(
+    subset=["val_macro_f1"], color="#cce3fd").highlight_min(subset=["val_ece"], color="#cce3fd")"""),
+    code("""show("experiments_config.png")
+best, cur = cfg.val_macro_f1.idxmax(), "1-2gram 300k C=8"
+display(Markdown(
+    f"- Cao nhất theo val: **{best}** ({cfg.loc[best, 'val_macro_f1']:.4f}); đang dùng **{cur}** "
+    f"({cfg.loc[cur, 'val_macro_f1']:.4f}), "
+    f"chênh {cfg.loc[best, 'val_macro_f1'] - cfg.loc[cur, 'val_macro_f1']:.4f}.\\n"
+    f"- ECE trên val: {best} = {cfg.loc[best, 'val_ece']:.3f}, {cur} = {cfg.loc[cur, 'val_ece']:.3f} "
+    f"(thấp hơn {cfg.loc[best, 'val_ece'] / cfg.loc[cur, 'val_ece']:.1f} lần)."))"""),
+    md("""**Đọc kết quả.** Thêm bigram có ích nhất; lên 1–3-gram gần như không thêm gì mà train lâu gần gấp đôi.
+C = 1 điều chuẩn quá mạnh nên xác suất bị nén (ECE cao). Cấu hình C = 4 cao nhất theo val nhưng chỉ hơn C = 8
+khoảng 0,0006 điểm, nhỏ hơn dao động giữa các cấu hình lân cận, trong khi C = 8 có xác suất đáng tin hơn gần 3 lần.
+Hệ thống dùng độ tin cậy để quyết định tin nào tự định tuyến, nên giữ **C = 8**."""),
+    md("""## 3. Learning curve: dữ liệu và loại mô hình
+
+Baseline train trên 2.000 đến 107.640 bài (cùng cấu hình C = 8). Hai điểm DistilBERT lấy từ hai lần chạy thật:
+CPU 8.000 bài 1 epoch (GitHub Actions) và Colab T4 đủ dữ liệu 2 epoch. Hai điểm này khác cả số epoch lẫn phần cứng
+nên không nối thành đường."""),
+    code("""lc = exp[exp.group == "learning_curve"].sort_values("train_rows")[["train_rows", "test_macro_f1"]]
+lc = lc.rename(columns={"test_macro_f1": "TF-IDF + LogReg"}).set_index("train_rows")
+for r in load("reported_runs.json")["runs"]:
+    if r["key"].startswith("distilbert"):
+        lc.loc[r["train_rows"], "DistilBERT"] = r["test_macro_f1"]
+show("learning_curve.png")
+lc.sort_index().style.format("{:.3f}", na_rep="–")"""),
+    md("""**Đọc kết quả.** Baseline tăng đều nhưng chậm dần. DistilBERT chỉ với 8.000 bài đã ngang baseline dùng
+50.000 bài: lợi thế của transfer learning rõ nhất khi có ít dữ liệu có nhãn, đúng tình huống feedback mới về ít."""),
+    md("""## 4. So sánh hai mô hình trên cùng dữ liệu
+
+Cả hai train trên cùng 107.640 bài, chấm trên cùng validation và test. Latency là **p95 một văn bản trên CPU**
+(Apple M3 Pro, đo lại khi chọn champion), vì API phục vụ bằng CPU."""),
+    code("""ch = load("champion.json")
+keys = ["val_macro_f1", "test_accuracy", "test_macro_f1", "test_ece", "ood_auroc", "ood_fpr95",
+        "latency_p95_ms", "train_time_s", "model_size_mb"]
+cmp_df = pd.DataFrame({NAMES[m]: {k: ch[f"{m}_{k}"] for k in keys} for m in ("baseline", "distilbert")})
+display(Markdown(f"Champion hiện tại: **{NAMES[ch['champion']]}**. "
+                 f"Chênh test macro-F1: {cmp_df.loc['test_macro_f1'].diff().iloc[-1] * 100:.1f} điểm."))
+show("model_comparison.png", 820)
+cmp_df.style.format(precision=4)"""),
+    md("""**Đọc kết quả.** DistilBERT chính xác hơn và hiệu chỉnh xác suất tốt hơn (sau Temperature Scaling), vẫn nằm
+dưới ngân sách latency CPU 300 ms nên là champion. Đổi lại, nó phát hiện văn bản ngoài miền kém hơn baseline
+(OOD AUROC thấp hơn, FPR@95 cao hơn): mục 8 xem chi tiết."""),
+    md("""## 5. Mô hình nhầm ở đâu
+
+Ma trận nhầm lẫn trên tập test, % theo hàng (mỗi hàng là một nhãn thật)."""),
+    code("""fs = load("figures_summary.json")
+for m in ("baseline", "distilbert"):
+    c = fs["confusion"].get(m)
+    if c:
+        display(Markdown(f"**{NAMES[m]}**"))
+        display(pd.DataFrame(c["row_pct"], index=c["labels"], columns=c["labels"]).style.format("{:.1%}")
+                .background_gradient(cmap="Blues", vmin=0, vmax=1))"""),
+    code("""show("confusion_matrix_baseline.png", 420)
+show("confusion_matrix_distilbert.png", 420)"""),
+    md("""**Đọc kết quả.** Ở cả hai mô hình, Business và Sci/Tech nhầm sang nhau nhiều nhất: tin về công ty công nghệ
+(IPO, kết quả kinh doanh) nằm giữa hai chủ đề. Sports gần như không nhầm vì từ vựng rất riêng. DistilBERT giảm nhầm
+lẫn ở mọi hàng, rõ nhất ở World."""),
+    md("""## 6. Độ tin cậy (calibration)
+
+Đường càng gần đường chéo thì "mô hình nói 80% thì đúng khoảng 80%". ECE là sai lệch trung bình có trọng số."""),
+    code("""show("reliability.png", 520)"""),
+    md("""**Đọc kết quả.** Cả hai đều được hiệu chỉnh khá tốt. Baseline hơi thiếu tự tin ở vùng 0,5–0,8.
+DistilBERT có ECE thấp hơn nhưng hơi quá tự tin ở vùng 0,5–0,7; vùng này ít bài nên ảnh hưởng nhỏ lên ECE tổng."""),
+    md("""## 7. Tỉ lệ tự động và độ chính xác (coverage)
+
+Câu hỏi vận hành: muốn tự định tuyến bao nhiêu phần trăm tin, và chấp nhận độ chính xác bao nhiêu? Phần còn lại
+chuyển người duyệt. Ngưỡng `unknown` đang dùng được chọn trên validation để giữ 95% tin."""),
+    code("""cov = pd.DataFrame({NAMES[m]: {
+    "Tự động ở ngưỡng đang dùng": v["coverage_at_threshold"],
+    "Độ chính xác ở ngưỡng đó": v["accuracy_at_threshold"],
+    **{f"Tự động tối đa để đúng ≥ {float(k):.0%}": x for k, x in v["max_coverage_for_accuracy"].items()},
+} for m, v in fs["coverage"].items()})
+show("coverage.png", 560)
+cov.style.format("{:.1%}")"""),
+    md("""**Đọc kết quả.** Ở ngưỡng đang dùng, cả hai tự định tuyến khoảng 95% tin; DistilBERT đúng 96,2% so với
+94,0% của baseline. Khác biệt lớn hơn khi đòi độ chính xác cao: để đúng ít nhất 97%, DistilBERT vẫn tự động được
+khoảng 92% tin, baseline chỉ còn khoảng 79%. Nghĩa là với cùng chất lượng, DistilBERT để lại ít việc hơn cho
+người duyệt."""),
+    md("""## 8. Phát hiện văn bản ngoài miền (OOD)
+
+Đo trên bộ độc lập `src/docclass/resources/ood_samples.txt` (8 nhóm, 58 câu), so với 1.000 bài test trong miền.
+Bộ này không bao giờ dùng để train hay chọn ngưỡng. Trái: ROC, chấm tròn là điểm giữ 95% tin trong miền.
+Phải: tỉ lệ bị gắn `unknown` theo từng nhóm ở đúng ngưỡng API đang dùng."""),
+    code("""show("ood.png", 900)
+ood_tbl = pd.DataFrame({NAMES[m]: {g: x["flagged_unknown"] for g, x in v["groups"].items()}
+                        for m, v in fs["ood"].items()})
+ood_tbl.insert(0, "n", [fs["ood"]["baseline"]["groups"][g]["n"] for g in ood_tbl.index])
+ood_tbl.loc["Tổng (ở ngưỡng phục vụ)"] = [fs["ood"]["baseline"]["n_ood"]] + [
+    fs["ood"][m]["flagged_unknown_at_serving_threshold"] for m in fs["ood"]]
+ood_tbl.style.format({c: "{:.0%}" for c in ood_tbl.columns if c != "n"})"""),
+    md("""**Đọc kết quả.** Baseline bắt văn bản ngoài miền tốt hơn: từ lạ không có trong từ điển
+TF-IDF làm độ tin cậy tụt rõ, còn DistilBERT vẫn tự tin với văn bản lạ. DistilBERT để lọt toàn bộ
+nhóm mã nguồn/log và phần lớn chăm sóc khách hàng. Mỗi nhóm chỉ 5–11 câu nên tỉ lệ theo nhóm dao
+động lớn; xem như dấu hiệu, không phải số đo chính xác. Đây là động lực của thiết kế cổng YES/NO
+trong `docs/superpowers/specs/2026-12-21-distilbert-freeze-yesno-gate-design.md`."""),
+    md("""## 9. Công bằng theo chủ đề và nguồn tin (DistilBERT, test)"""),
+    code("""fair = load("fairness.json")
+display(Markdown(f"Accuracy tổng: **{fair['overall_accuracy']:.4f}**, chênh recall lớn nhất giữa các lớp: "
+                 f"**{fair['topic_recall_gap']:.4f}**. Nguồn bị cảnh báo (lệch > 5 điểm): "
+                 f"{fair['flagged_sources'] or 'không có'}."))
+display(pd.DataFrame(fair["by_topic"]).T[["precision", "recall", "f1", "unknown_rate", "support"]]
+        .style.format({"support": "{:,.0f}", "unknown_rate": "{:.1%}"}, precision=4))
+pd.DataFrame(fair["by_source"]).T[["n", "accuracy", "macro_f1", "unknown_rate", "gap_vs_overall"]].style.format(
+    {"n": "{:,.0f}", "unknown_rate": "{:.1%}", "gap_vs_overall": "{:+.3f}"}, precision=4)"""),
+    code("""pd.DataFrame({"Thay đổi": ["Từ chỉ giới tính", "Tên vùng miền"],
+              "Số bài": [fair["counterfactual_gender"]["n"], fair["counterfactual_region"]["n"]],
+              "Tỉ lệ đổi nhãn": [fair["counterfactual_gender"]["flip_rate"],
+                                 fair["counterfactual_region"]["flip_rate"]]}).style.format(
+    {"Tỉ lệ đổi nhãn": "{:.1%}"}).hide(axis="index")"""),
+    md("""## 10. Kết luận và giới hạn
+
+- **DistilBERT là champion:** chính xác hơn, hiệu chỉnh tốt hơn và vẫn dưới ngân sách latency CPU.
+- **Điểm yếu chính là phát hiện văn bản ngoài miền**; luật chọn champion hiện chưa xét điều này.
+- **Baseline C = 8** được chọn vì xác suất đáng tin hơn, đổi lấy một mức F1 không đáng kể.
+- **Giới hạn:** mỗi cấu hình chạy một seed (chênh dưới khoảng 0,002 điểm F1 nên xem là bằng nhau); DistilBERT chưa dò
+  siêu tham số; bộ OOD nhỏ (58 câu); chưa có kiểm định cặp (McNemar hoặc bootstrap) giữa hai mô hình.
+- Danh sách đầy đủ và việc còn lại: `docs/EXPERIMENTS.md`, mục 10."""),
+]
+
+
+def build(execute: bool = True) -> Path:
+    nb = nbformat.v4.new_notebook(cells=CELLS)
+    nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
+    nb.metadata["language_info"] = {"name": "python"}
+    if execute:
+        NotebookClient(nb, timeout=300, kernel_name="python3",
+                       resources={"metadata": {"path": str(OUT.parent)}}).execute()
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    nbformat.write(nb, OUT)
+    return OUT
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--no-execute", action="store_true", help="Chỉ dựng cell, không chạy")
+    print(build(execute=not ap.parse_args().no_execute))
