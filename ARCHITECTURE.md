@@ -100,7 +100,7 @@ POST /predict {text}
 | pandera | Schema khai báo bằng Python, gom lỗi theo từng check, nhẹ | Great Expectations: mạnh hơn nhưng cấu hình nhiều |
 | DVC | Version dữ liệu + pipeline tái lập được, `dvc exp` so sánh thí nghiệm | Chỉ dùng MLflow; Airflow cho orchestration |
 | MLflow | Tracking + registry + alias champion/challenger | Weights & Biases |
-| Scheduler đơn giản + GitHub Actions cron (`.github/workflows/retrain.yml`) | Đủ cho đồ án, không thêm service nặng | Airflow / Prefect, webhook từ Alertmanager |
+| Scheduler đơn giản (`scheduler.py`) cho continuous training; GitHub Actions cron (`.github/workflows/retrain.yml`) kiểm tra tái lập hằng tuần | Đủ cho đồ án, không thêm service nặng | Airflow / Prefect, webhook từ Alertmanager |
 | GitHub Actions cho CI/CD (`.github/workflows/ci.yml`) | Miễn phí cho repo public, tích hợp sẵn với GitHub và GHCR | GitLab CI, Jenkins |
 | Ngưỡng max-probability cho OOD | Không cần dữ liệu OOD lúc train, chọn theo coverage | Energy score, Mahalanobis trên embedding |
 | SQLite feedback | Không thêm service | PostgreSQL khi nhiều replica |
@@ -163,9 +163,10 @@ flowchart LR
   LINT --> TEST["test<br/>dvc repro (params.ci.yaml,<br/>DistilBERT tí hon) + pytest + coverage"]
   LINT --> DOCKER["docker<br/>build image, train baseline,<br/>smoke test /predict /explain OOD /metrics"]
   DOCKER -->|chỉ khi push vào main| GHCR["push image lên GHCR"]
-  CRON["cron thứ Hai 02:00 UTC<br/>hoặc bấm tay"] --> RETRAIN["retrain.yml<br/>dvc repro, model validation,<br/>upload models + reports"]
+  CRON["cron thứ Hai 02:00 UTC<br/>hoặc bấm tay"] --> RETRAIN["retrain.yml<br/>baseline đủ dữ liệu (lịch) hoặc DistilBERT CPU (bấm tay),<br/>model validation, upload models + reports"]
 ```
 
 - `ci.yml` chạy cho mọi push và pull request vào `main`, `develop`. Pull request chỉ được merge khi cả 3 job xanh.
-- `retrain.yml` chạy lại pipeline theo lịch. Mặc định dùng DistilBERT tí hon cho nhanh; chọn `real_distilbert` khi bấm tay để fine-tune `distilbert-base-uncased` thật với `params.cpu.yaml`.
+- `retrain.yml` **không phải continuous training**: GitHub Actions không đọc được feedback của hệ thống đang chạy, nên retrain thật nằm ở `scheduler.py` (drift hoặc đủ nhãn mới → challenger → gate → promote). Theo lịch, workflow này là **kiểm tra tái lập**: train lại baseline từ đầu trên đủ dữ liệu (`params.yaml`), chọn champion, chạy model validation; kết quả phải khớp số đã báo cáo (test macro-F1 khoảng 0,919), lệch là pipeline hỏng do thư viện hoặc dữ liệu nguồn đổi. Bấm tay với `mode=distilbert-cpu` để fine-tune `distilbert-base-uncased` thật trên CPU (`params.cpu.yaml`, 8.000 bài, khoảng 40 phút).
+- DistilBERT tí hon (khởi tạo ngẫu nhiên, F1 khoảng 0,5) chỉ dùng trong `ci.yml` để kiểm tra code chạy được, không dùng để đo chất lượng.
 

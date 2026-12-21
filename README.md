@@ -85,7 +85,7 @@ Chi tiết thiết kế và trade-off: [ARCHITECTURE.md](ARCHITECTURE.md).
 ├── monitoring/               # prometheus.yml, alert_rules.yml, alertmanager.yml, grafana/
 ├── notebooks/                # train_distilbert_colab.ipynb (GPU)
 ├── scripts/                  # run_pipeline.sh, simulate_traffic.py, build_dashboard.py, make_tiny_distilbert.py
-├── .github/workflows/        # ci.yml (lint → DVC pipeline + test → Docker + GHCR), retrain.yml (theo lịch)
+├── .github/workflows/        # ci.yml (lint → DVC pipeline + test → Docker + GHCR), retrain.yml (kiểm tra tái lập hằng tuần)
 ├── Dockerfile, docker-compose.yml, Makefile
 └── docs/                     # PROBLEM_DEFINITION, EXPERIMENTS, USER_GUIDE, RESPONSIBLE_AI, DEMO_SCRIPT
 ```
@@ -215,7 +215,7 @@ Dashboard Grafana có p50/p95/p99 theo endpoint, độ trễ model theo tên mod
 
 GitHub Actions:
 - [`ci.yml`](.github/workflows/ci.yml): `lint` (ruff), sau đó chạy song song `test` (cài torch CPU, `dvc repro` với `params.ci.yaml` và DistilBERT tí hon, pytest + coverage, upload báo cáo) và `docker` (build image, train baseline trong container, smoke test `/predict`, `/explain`, OOD, `/metrics`; đẩy image lên GHCR khi push vào `main`).
-- [`retrain.yml`](.github/workflows/retrain.yml): chạy lại pipeline theo lịch (thứ Hai 02:00 UTC) hoặc bấm tay, có tuỳ chọn dùng DistilBERT thật.
+- [`retrain.yml`](.github/workflows/retrain.yml): **kiểm tra tái lập** hằng tuần (thứ Hai 02:00 UTC), train lại baseline trên đủ dữ liệu, chọn champion, model validation; bấm tay với `mode=distilbert-cpu` để fine-tune DistilBERT thật trên CPU. Continuous training thật (học từ feedback) chạy trong hệ thống ở `scheduler.py`, xem mục 7.
 
 ## 10. AI có trách nhiệm
 
