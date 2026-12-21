@@ -20,9 +20,9 @@ Mỗi người trình bày một khối slide liền nhau rồi demo phần mìn
 | Thứ tự | Thành viên | Slide | Nội dung | Demo |
 |---|---|---|---|---|
 | 1 | Lê Dũng Ngọc | 1–5 | A. Bài toán, use case, chỉ số; DataOps | DVC DAG, báo cáo chất lượng dữ liệu |
-| 2 | Hớn Vĩ Dân | 6–9 | B. Kiến trúc, công nghệ, trade-off; model và champion/challenger | MLflow run và Registry |
-| 3 | Minh Trường | 10–14 | Serving, continuous training; D. Test và CI/CD; F. Tài liệu | `/demo`, retrain từ feedback, GitHub Actions |
-| 4 | Thắng Lợi | 15–19 | Giám sát; E. AI có trách nhiệm; hạn chế, kết quả, hỏi đáp | OOD và drift trên Grafana, Prometheus |
+| 2 | Hớn Vĩ Dân | 6–10 | B. Kiến trúc, công nghệ, trade-off; model, champion/challenger, thực nghiệm | MLflow run và Registry |
+| 3 | Minh Trường | 11–15 | Serving, continuous training; D. Test và CI/CD; F. Tài liệu | `/demo`, retrain từ feedback, GitHub Actions |
+| 4 | Thắng Lợi | 16–20 | Giám sát; E. AI có trách nhiệm; hạn chế, kết quả, hỏi đáp | OOD và drift trên Grafana, Prometheus |
 
 ## 2. Kế hoạch 4 tuần
 

@@ -41,16 +41,16 @@ Yêu cầu của đề: trình bày 15–20 phút, cộng 10 phút hỏi đáp; 
 
 ## 2. Phân bổ thời gian
 
-Mỗi người trình bày **một khối liền nhau**: slide của mình rồi demo phần mình ngay sau đó, không chen ngang người khác. 19 slide, khoảng 13 phút nói và 6 phút 30 giây demo.
+Mỗi người trình bày **một khối liền nhau**: slide của mình rồi demo phần mình ngay sau đó, không chen ngang người khác. 20 slide, khoảng 13 phút 30 giây nói và 6 phút 30 giây demo.
 
 | Thời gian | Người trình bày | Slide | Nội dung chính | Demo cuối khối | Phần đề |
 |---|---|---|---|---|---|
 | 0:00–4:30 | Lê Dũng Ngọc | 1–5 | Giới thiệu; bối cảnh 5.000 tin/ngày, use case, chỉ số 3 cấp; DataOps (loại 400 bài lỗi, pandera chặn pipeline) | Bước 1 | A, C |
-| 4:30–8:45 | Hớn Vĩ Dân | 6–9 | Kiến trúc 4 luồng, lựa chọn công nghệ, trade-off; DistilBERT 0,943 so với baseline 0,919, luật champion | Bước 2 | B, C |
-| 8:45–14:30 | Minh Trường | 10–14 | Đường đi của 1 request, continuous training; 86 test, CI/CD 3 job; bản đồ tài liệu | Bước 3, 4, 5 | C, D, F |
-| 14:30–19:30 | Thắng Lợi | 15–19 | 11 cảnh báo, 4 nhóm metric; fairness, LIME, PII, đạo đức; hạn chế đã đo; kết quả; mời hỏi đáp | Bước 6, 7 | C, E |
+| 4:30–9:30 | Hớn Vĩ Dân | 6–10 | Kiến trúc 4 luồng, lựa chọn công nghệ, trade-off; DistilBERT 0,943 so với baseline 0,919, luật champion; 9 thí nghiệm chọn cấu hình và learning curve | Bước 2 | B, C |
+| 9:30–15:00 | Minh Trường | 11–15 | Đường đi của 1 request, continuous training; 86 test, CI/CD 3 job; bản đồ tài liệu | Bước 3, 4, 5 | C, D, F |
+| 15:00–20:00 | Thắng Lợi | 16–20 | 11 cảnh báo, 4 nhóm metric; fairness, LIME, PII, đạo đức; hạn chế đã đo; kết quả; mời hỏi đáp | Bước 6, 7 | C, E |
 
-**Nếu bị chậm giờ:** slide 3 và 7 mỗi slide chỉ nói 20 giây; slide 14 lướt qua; bỏ demo bước 5.
+**Nếu bị chậm giờ:** slide 3 và 7 mỗi slide chỉ nói 20 giây; slide 15 lướt qua; bỏ demo bước 5.
 
 ## 3. Demo trực tiếp (khoảng 6 phút 30 giây, chia vào cuối từng khối)
 
@@ -64,7 +64,7 @@ Mỗi người trình bày **một khối liền nhau**: slide của mình rồi
 | 6 | Thắng Lợi | `make simulate-ood`, mở Grafana và Prometheus Alerts | Tỉ lệ `unknown` tăng; `HighOutOfDomainRate` bật sau khoảng 1 phút | 1:15 |
 | 7 | Thắng Lợi | `make simulate-drift`, rồi `curl localhost:8000/drift` | `drift_detected: true`, các chỉ số PSI vượt 0,25; alert `DriftDetected` | 1:15 |
 
-**Lưu ý cho bước 4:** retrain mất vài phút, nên Minh Trường chạy `make simulate-feedback` rồi `python -m docclass.scheduler --api-url http://localhost:8000 --once` **ngay khi bắt đầu khối của mình**, trình bày slide 10–14 trong lúc chờ, cuối khối mới mở kết quả. Kết quả có thể là `rejected` nếu challenger không tốt hơn trên tập test cố định; đây là quality gate hoạt động đúng, không phải lỗi.
+**Lưu ý cho bước 4:** retrain mất vài phút, nên Minh Trường chạy `make simulate-feedback` rồi `python -m docclass.scheduler --api-url http://localhost:8000 --once` **ngay khi bắt đầu khối của mình**, trình bày slide 11–15 trong lúc chờ, cuối khối mới mở kết quả. Kết quả có thể là `rejected` nếu challenger không tốt hơn trên tập test cố định; đây là quality gate hoạt động đúng, không phải lỗi.
 
 **Lưu ý cho bước 6:** Thắng Lợi chạy `make simulate-ood` ngay khi bắt đầu khối, vì alert cần khoảng 1 phút mới bật.
 
@@ -72,8 +72,8 @@ Mỗi người trình bày **một khối liền nhau**: slide của mình rồi
 
 | Sự cố | Xử lý |
 |---|---|
-| Stack không lên hoặc mạng lỗi | Chạy local: `make serve` và `make mlflow-ui` (dùng `mlflow.db` đã giải nén); hoặc chỉ dùng slide 9 và 11 (số liệu đã chạy thật) |
-| Retrain chưa xong khi hết giờ | Nói kết quả lần chạy thử ở slide 11 (challenger 0,8967 so với 0,8958, promote lên version 3) |
+| Stack không lên hoặc mạng lỗi | Chạy local: `make serve` và `make mlflow-ui` (dùng `mlflow.db` đã giải nén); hoặc chỉ dùng slide 9, 10 và 12 (số liệu đã chạy thật) |
+| Retrain chưa xong khi hết giờ | Nói kết quả lần chạy thử ở slide 12 (challenger 0,8967 so với 0,8958, promote lên version 3) |
 | Alert chưa bật | Mở panel drift/OOD trên Grafana để chỉ chỉ số đang tăng; Prometheus đánh giá luật theo chu kỳ nên alert bật chậm vài chục giây |
 | DistilBERT chậm trên máy demo | Chạy API với `MODEL_NAME=baseline` để ép dùng baseline; luật champion có ngưỡng độ trễ chính vì trường hợp này |
 | `/admin/*` báo 401 | Thêm header `X-Admin-Token: $ADMIN_TOKEN` |
