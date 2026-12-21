@@ -34,7 +34,7 @@ distilbert:              # model chính
   checkpoint: distilbert-base-uncased
   train_sample: null     # đối xứng 100% dữ liệu train với baseline (dùng params.cpu.yaml nếu chạy thử trên CPU)
   epochs: 2
-  batch_size: 16
+  batch_size: 32          # khớp lần fine-tune đầy đủ trên Colab T4 (reports/model_comparison.md)
   lr: 5.0e-5
   weight_decay: 0.01
   warmup_ratio: 0.1
