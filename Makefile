@@ -5,7 +5,7 @@ MLFLOW_URI ?= sqlite:///mlflow.db
 export MLFLOW_TRACKING_URI ?= $(MLFLOW_URI)
 
 .PHONY: help install install-cpu-torch setup repro data validate train-baseline train-distilbert select fairness \
-        tiny-distilbert ci-pipeline retrain schedule test test-fast lint serve mlflow-ui up up-fast down logs \
+        experiments figures tiny-distilbert ci-pipeline retrain schedule test test-fast lint serve mlflow-ui up up-fast down logs \
         simulate simulate-ood simulate-drift simulate-feedback dashboard
 
 help:                ## Liệt kê các lệnh
@@ -43,11 +43,18 @@ select:              ## Champion / challenger + MLflow Model Registry
 fairness:            ## Báo cáo bias -> reports/fairness.md
 	dvc repro fairness
 
+experiments:         ## 9 cấu hình baseline + learning curve, log MLflow -> reports/experiments.md
+	$(PY) -m docclass.experiments
+
+figures:             ## Biểu đồ đánh giá -> reports/figures/*.png
+	$(PY) -m docclass.figures
+
 tiny-distilbert:     ## Checkpoint DistilBERT tí hon để chạy thử pipeline không cần tải model
 	$(PY) scripts/make_tiny_distilbert.py --out .cache/tiny-distilbert
 
-ci-pipeline: tiny-distilbert  ## Pipeline nhanh như CI (20k bài, DistilBERT tí hon), không cần git/DVC
+ci-pipeline:          ## Pipeline nhanh như CI (20k bài, DistilBERT tí hon), không cần git/DVC
 	$(PY) -m docclass.data download && $(PY) -m docclass.data prepare && $(PY) -m docclass.validation
+	$(PY) scripts/make_tiny_distilbert.py --out .cache/tiny-distilbert
 	$(PY) -m docclass.train_baseline --sample 20000
 	$(PY) -m docclass.train_distilbert --checkpoint .cache/tiny-distilbert --train-sample 4000 --lr 5e-4 --epochs 2 --batch-size 32
 	$(PY) -m docclass.champion && $(PY) -m docclass.fairness

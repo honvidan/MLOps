@@ -1,0 +1,139 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.13"
+  PYTHONPATH: src:.
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+  MLFLOW_TRACKING_URI: sqlite:///mlflow.db
+  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/agnews-mlops
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install ruff
+      - run: ruff check .
+
+  test:
+    name: DVC pipeline (CI params) + tests
+    runs-on: ubuntu-latest
+    needs: lint
+    env:
+      PARAMS_FILE: params.ci.yaml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install torch (CPU) + dependencies
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-dev.txt
+      - name: DataOps stages (download -> prepare -> validate)
+        run: dvc repro validate
+      - name: Tiny DistilBERT checkpoint (no HuggingFace download)
+        run: python scripts/make_tiny_distilbert.py --out .cache/tiny-distilbert
+      - name: Training stages (train_baseline + train_distilbert -> select -> fairness)
+        run: dvc repro
+      - name: Show metrics
+        run: dvc metrics show
+      - name: Tests + coverage
+        run: |
+          python -m pytest --cov=src/docclass --cov=api --cov-report=term-missing \
+            --cov-report=xml --junitxml=reports/junit.xml
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            coverage.xml
+            reports/
+            models/champion.json
+
+  docker:
+    name: Docker build + smoke test
+    runs-on: ubuntu-latest
+    needs: lint
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: agnews-mlops/app:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Train baseline inside the image
+        run: |
+          mkdir -p models data reports
+          docker run --rm --user 0:0 \
+            -v "$PWD/models:/app/models" -v "$PWD/data:/app/data" -v "$PWD/reports:/app/reports" \
+            -e SKIP_DISTILBERT=1 -e BASELINE_ARGS="--sample 20000" -e FORCE_TRAIN=1 \
+            agnews-mlops/app:ci sh scripts/run_pipeline.sh
+      - name: Start API
+        run: |
+          docker run -d --name api -p 8000:8000 --user 0:0 \
+            -v "$PWD/models:/app/models" -v "$PWD/data:/app/data" -v "$PWD/reports:/app/reports" \
+            agnews-mlops/app:ci
+          for i in $(seq 1 30); do
+            curl -fs localhost:8000/health | grep -q '"model_loaded":true' && break
+            sleep 2
+          done
+          curl -fs localhost:8000/health
+      - name: Smoke test /predict, /explain, OOD, /metrics
+        run: |
+          set -e
+          curl -fs -X POST localhost:8000/predict -H 'Content-Type: application/json' \
+            -d '{"text":"Manchester United beat Chelsea 2-1 in the Premier League as the striker scored twice."}' \
+            | tee /tmp/sports.json
+          grep -q '"label":"Sports"' /tmp/sports.json
+          curl -fs -X POST localhost:8000/explain -H 'Content-Type: application/json' \
+            -d '{"text":"Oil prices climbed to a record high as investors worried about supply.","num_samples":100}' \
+            | grep -q '"top_words"'
+          curl -fs -X POST localhost:8000/predict -H 'Content-Type: application/json' \
+            -d '{"text":"Preheat the oven to 180C, whisk eggs and sugar, then fold in flour for a fluffy sponge cake."}' \
+            | tee /tmp/ood.json
+          grep -q '"is_out_of_domain":true' /tmp/ood.json
+          curl -fs localhost:8000/metrics | grep -q docclass_api_requests_total
+      - name: Logs on failure
+        if: failure()
+        run: docker logs api || true
+      - name: Log in to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push image to GHCR (CD)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          IMAGE=$(echo "$IMAGE_NAME" | tr '[:upper:]' '[:lower:]')
+          docker tag agnews-mlops/app:ci "$IMAGE:latest"
+          docker tag agnews-mlops/app:ci "$IMAGE:${GITHUB_SHA::7}"
+          docker push "$IMAGE:latest"
+          docker push "$IMAGE:${GITHUB_SHA::7}"

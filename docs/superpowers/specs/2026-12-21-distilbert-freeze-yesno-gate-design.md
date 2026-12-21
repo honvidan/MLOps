@@ -99,7 +99,6 @@ Số tham số: khoá khoảng 45,1 triệu (embeddings 23,8 + lớp 1–3 21,3)
 - **Hiệu chỉnh:** Temperature Scaling cho đầu 4 nhãn trên val YES, như hiện nay.
 - **Ngưỡng cổng:** chọn trên val YES để giữ `eval.ood_target_coverage` (95%) bài trong miền, cùng giao thức với
   ngưỡng hiện tại (`choose_threshold`). Không dùng NO để chọn ngưỡng.
-- Sửa lệch batch size: `params.yaml` đặt `distilbert.batch_size: 32` cho khớp lần train trên Colab.
 
 ## 7. Dữ liệu NO
 
@@ -138,7 +137,6 @@ Số tham số: khoá khoảng 45,1 triệu (embeddings 23,8 + lớp 1–3 21,3)
   head_lr: 1.0e-3
   gate: true                  # false = không có đầu YES/NO, hành vi như trước
   gate_loss_weight: 1.0
-  batch_size: 32              # sửa lệch với lần train Colab
 ```
 
 Thêm mục `negatives` (danh sách nguồn, số câu tối đa mỗi nguồn, `val_size`, `seed`). `params.cpu.yaml` và

@@ -1,0 +1,79 @@
+name: Weekly pipeline check / manual retrain
+
+# Continuous training thật chạy trong hệ thống (scheduler.py: drift + feedback đã xác thực -> challenger -> gate -> promote).
+# GitHub Actions không đọc được feedback của hệ thống đang chạy, nên workflow này làm 2 việc khác:
+#   - Theo lịch (thứ Hai 02:00 UTC = 09:00 giờ Việt Nam): kiểm tra TÁI LẬP. Chạy lại pipeline baseline từ đầu trên
+#     đủ dữ liệu (params.yaml), chọn champion, chạy model validation. Bắt lỗi do thư viện mới hoặc dữ liệu nguồn đổi.
+#   - Bấm tay với mode=distilbert-cpu: fine-tune distilbert-base-uncased thật trên CPU (params.cpu.yaml, 8.000 bài,
+#     khoảng 40 phút) để so với baseline cùng dữ liệu.
+on:
+  schedule:
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "baseline-full: baseline đủ dữ liệu (khoảng 5 phút) · distilbert-cpu: DistilBERT thật trên CPU, 8.000 bài"
+        type: choice
+        options: [baseline-full, distilbert-cpu]
+        default: baseline-full
+
+concurrency:
+  group: retrain
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: "3.13"
+  PYTHONPATH: src:.
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+  MLFLOW_TRACKING_URI: sqlite:///mlflow.db
+
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      MODE: ${{ inputs.mode || 'baseline-full' }}
+      PARAMS_FILE: ${{ inputs.mode == 'distilbert-cpu' && 'params.cpu.yaml' || 'params.yaml' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install torch (CPU) + dependencies
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-dev.txt
+      - name: Cache HuggingFace checkpoint
+        if: ${{ env.MODE == 'distilbert-cpu' }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-distilbert-base-uncased
+      - name: Baseline on full data -> select champion -> fairness
+        if: ${{ env.MODE == 'baseline-full' }}
+        run: FORCE_TRAIN=1 SKIP_DISTILBERT=1 MODELS_DIR=models sh scripts/run_pipeline.sh
+      - name: Baseline + DistilBERT (CPU) -> select champion -> fairness
+        if: ${{ env.MODE == 'distilbert-cpu' }}
+        run: dvc repro
+      - name: Metrics
+        run: |
+          echo "## ${MODE} (${PARAMS_FILE})" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$MODE" = "baseline-full" ]; then
+            echo "Kiểm tra tái lập: baseline train lại trên đủ dữ liệu, kết quả cần khớp số đã báo cáo (test macro-F1 khoảng 0,919)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          cat reports/model_comparison.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Model validation tests on the new champion
+        run: python -m pytest tests/test_model_validation.py tests/test_data_quality.py -q
+      - name: Upload models + reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: retrain-${{ env.MODE }}-${{ github.run_number }}
+          retention-days: 14
+          path: |
+            reports/
+            models/champion.json
+            models/reference_stats.json
+            models/baseline/
+            mlflow.db

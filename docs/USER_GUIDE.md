@@ -103,4 +103,4 @@ Hoặc trên MLflow gán lại alias `champion` cho version cũ và chạy API v
 4. `make simulate` rồi `make simulate-ood`: tỉ lệ unknown trên Grafana tăng, alert `HighOutOfDomainRate` bật sau khoảng 1 phút. Chỉ panel độ trễ request và độ trễ model.
 5. `make simulate-drift`: `curl localhost:8000/drift` báo `drift_detected: true`, alert `DriftDetected`.
 6. `make simulate-feedback`, chờ scheduler (hoặc `python -m docclass.scheduler --once`): xem quyết định trong log, version mới trên `/model/info` và MLflow, panel *Số lần nạp model mới* tăng.
-7. GitHub Actions: CI chạy `dvc repro` + test + Docker; workflow retrain theo lịch.
+7. GitHub Actions: CI chạy `dvc repro` + test + Docker; `retrain.yml` kiểm tra tái lập hằng tuần (baseline đủ dữ liệu), bấm tay để fine-tune DistilBERT thật trên CPU.

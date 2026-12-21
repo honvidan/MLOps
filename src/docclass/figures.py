@@ -1,0 +1,260 @@
+"""Vẽ biểu đồ đánh giá vào `reports/figures/` (PNG, dùng cho README, docs và slide).
+
+    python -m docclass.figures
+
+- `experiments_config.png`, `learning_curve.png`: từ `reports/experiments.json`
+  (sinh bởi `python -m docclass.experiments`) và `reports/reported_runs.json`.
+- `model_comparison.png`: từ `reports/reported_runs.json` (số liệu các lần chạy đã báo cáo).
+- `confusion_matrix_<model>.png`, `reliability.png`, `coverage.png`: dự đoán lại tập test bằng
+  các model đang có trong `models/` (baseline, distilbert). Muốn có đường DistilBERT thì giải nén
+  kết quả Colab vào `models/distilbert/` trước khi chạy.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+from pathlib import Path
+
+import numpy as np
+
+from docclass import config
+
+log = logging.getLogger(__name__)
+
+# Bảng màu: slot 1 xanh dương cho baseline, slot 2 cam cho DistilBERT (cố định theo model, không theo thứ hạng).
+COLORS = {"baseline": "#257de0", "distilbert": "#f47230", "distilbert_cpu_8k": "#f47230"}
+LABELS = {"baseline": "TF-IDF + LogReg", "distilbert": "DistilBERT"}
+TEXT, TEXT_2, GRID = "#191919", "#666666", "#e6e6e6"
+BLUE_RAMP = ["#ffffff", "#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
+
+
+def _plt():
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    plt.rcParams.update({
+        "font.size": 11, "axes.edgecolor": GRID, "axes.labelcolor": TEXT_2, "xtick.color": TEXT_2,
+        "ytick.color": TEXT_2, "axes.titleweight": "bold", "axes.titlesize": 13, "axes.titlecolor": TEXT,
+        "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True, "grid.color": GRID,
+        "grid.linewidth": 0.8, "axes.axisbelow": True, "figure.dpi": 100, "savefig.dpi": 160,
+        "savefig.bbox": "tight", "legend.frameon": False,
+    })
+    return plt
+
+
+def _save(fig, out: Path) -> Path:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, facecolor="white")
+    _plt().close(fig)
+    log.info("-> %s", out)
+    return out
+
+
+def _load_json(path: Path):
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def plot_experiments(rows: list[dict], out_dir: Path, current: str = "1-2gram 300k C=8") -> Path:
+    """Dot plot val macro-F1 theo cấu hình (trục zoom vì các cấu hình chênh nhau rất ít)."""
+    plt = _plt()
+    sweep = [r for r in rows if r["group"] == "config"]
+    best = max(sweep, key=lambda r: r["val_macro_f1"])
+    names = [r["name"] for r in sweep][::-1]
+    vals = [r["val_macro_f1"] for r in sweep][::-1]
+    tests = [r["test_macro_f1"] for r in sweep][::-1]
+    fig, ax = plt.subplots(figsize=(8, 4.6))
+    y = np.arange(len(names))
+    ax.hlines(y, min(vals + tests) - 0.002, vals, color=GRID, linewidth=2)
+    ax.scatter(vals, y, s=70, color=COLORS["baseline"], zorder=3, edgecolor="white", linewidth=2, label="val")
+    ax.scatter(tests, y, s=70, color="white", edgecolor=COLORS["baseline"], linewidth=2, zorder=3, label="test")
+    for yi, v, n in zip(y, vals, names):
+        note = "  ← cao nhất theo val" if n == best["name"] else ("  ← đang dùng" if n == current else "")
+        ax.text(v + 0.0006, yi, f"{v:.4f}" + note,
+                va="center", fontsize=9.5, color=TEXT, fontweight="bold" if note else "normal")
+    ax.set_yticks(y, names)
+    ax.grid(axis="y", visible=False)
+    ax.set_xlabel("Macro-F1 (trục bắt đầu gần giá trị nhỏ nhất để thấy chênh lệch)")
+    ax.set_title(f"Chọn cấu hình TF-IDF + LogReg: {len(sweep)} run, train {sweep[0]['train_rows']:,} bài")
+    ax.legend(loc="lower right", ncols=2, labelcolor=TEXT_2)
+    lo, hi = min(vals + tests), max(vals + tests)
+    ax.set_xlim(lo - 0.003, hi + 0.008)
+    return _save(fig, out_dir / "experiments_config.png")
+
+
+def plot_learning_curve(rows: list[dict], reported: list[dict], out_dir: Path) -> Path:
+    plt = _plt()
+    lc = sorted((r for r in rows if r["group"] == "learning_curve"), key=lambda r: r["train_rows"])
+    fig, ax = plt.subplots(figsize=(8, 4.6))
+    x = [r["train_rows"] for r in lc]
+    yv = [r["test_macro_f1"] for r in lc]
+    ax.plot(x, yv, color=COLORS["baseline"], linewidth=2, marker="o", markersize=8,
+            markeredgecolor="white", markeredgewidth=2, label=LABELS["baseline"])
+    ax.annotate(f"{LABELS['baseline']}  {yv[-1]:.3f}", (x[-1], yv[-1]), xytext=(8, -14),
+                textcoords="offset points", color=TEXT, fontsize=10)
+    d = sorted((r for r in reported if r["key"].startswith("distilbert")), key=lambda r: r["train_rows"])
+    if d:
+        # Hai lần chạy DistilBERT khác cấu hình (CPU 1 epoch, GPU 2 epoch) nên chỉ chấm điểm, không nối đường.
+        ax.scatter([r["train_rows"] for r in d], [r["test_macro_f1"] for r in d], s=80, marker="s",
+                   color=COLORS["distilbert"], edgecolor="white", linewidth=2, zorder=3, label="DistilBERT")
+        for r in d:
+            ax.annotate(f"DistilBERT {r['test_macro_f1']:.3f}\n({r.get('short', r['device'])})",
+                        (r["train_rows"], r["test_macro_f1"]), xytext=(10, -4), textcoords="offset points",
+                        color=TEXT, fontsize=9.5, va="center")
+    allx = sorted(set(x) | {r["train_rows"] for r in d})
+    ax.set_xscale("log")
+    ax.set_xticks(allx, [f"{v / 1000:.0f}k" for v in allx])
+    ax.minorticks_off()
+    ax.set_xlabel("Số bài train (thang log)")
+    ax.set_ylabel("Test macro-F1 (7.600 bài)")
+    ax.set_title("Learning curve: test macro-F1 theo số bài train")
+    ax.legend(loc="lower right", labelcolor=TEXT_2)
+    ax.set_xlim(allx[0] * 0.8, allx[-1] * 2.6)
+    return _save(fig, out_dir / "learning_curve.png")
+
+
+def plot_model_comparison(reported: list[dict], out_dir: Path) -> Path:
+    """3 ô nhỏ, mỗi ô một chỉ số (thang khác nhau nên không gộp trục)."""
+    plt = _plt()
+    runs = [r for r in reported if r["key"] in ("baseline", "distilbert")]
+    panels = [("test_macro_f1", "Test macro-F1", "cao hơn tốt hơn", "{:.3f}"),
+              ("test_ece", "ECE (sai lệch độ tin cậy)", "thấp hơn tốt hơn", "{:.3f}"),
+              ("ood_auroc", "OOD AUROC", "cao hơn tốt hơn", "{:.3f}")]
+    fig, axes = plt.subplots(1, 3, figsize=(10, 3.6))
+    for ax, (k, title, hint, fmt) in zip(axes, panels):
+        vals = [r[k] for r in runs]
+        bars = ax.bar([LABELS[r["key"]] for r in runs], vals, width=0.6,
+                      color=[COLORS[r["key"]] for r in runs], edgecolor="white", linewidth=2)
+        for b, v in zip(bars, vals):
+            ax.text(b.get_x() + b.get_width() / 2, v, fmt.format(v), ha="center", va="bottom",
+                    fontsize=10.5, color=TEXT, fontweight="bold")
+        ax.set_title(f"{title}\n", fontsize=11.5)
+        ax.text(0.5, 1.02, hint, transform=ax.transAxes, ha="center", fontsize=9, color=TEXT_2)
+        ax.set_ylim(0, max(vals) * 1.18)
+        ax.grid(axis="x", visible=False)
+        ax.tick_params(axis="x", labelsize=9.5)
+    fig.suptitle("DistilBERT và baseline trên cùng dữ liệu (train 107.640 bài, test 7.600 bài)",
+                 fontweight="bold", color=TEXT, y=1.04)
+    fig.tight_layout()
+    return _save(fig, out_dir / "model_comparison.png")
+
+
+def plot_confusion(name: str, y_true, proba, classes, out_dir: Path) -> Path:
+    from matplotlib.colors import LinearSegmentedColormap
+    from sklearn.metrics import confusion_matrix
+
+    plt = _plt()
+    classes = list(classes)
+    order = sorted(classes)
+    pred = np.asarray(classes)[np.asarray(proba).argmax(1)]
+    cm = confusion_matrix(y_true, pred, labels=order).astype(float)
+    pct = cm / cm.sum(1, keepdims=True)
+    fig, ax = plt.subplots(figsize=(5.6, 4.8))
+    ax.imshow(pct, cmap=LinearSegmentedColormap.from_list("blue", BLUE_RAMP), vmin=0, vmax=1)
+    for i in range(len(order)):
+        for j in range(len(order)):
+            ax.text(j, i, f"{pct[i, j]:.1%}\n{int(cm[i, j]):,}", ha="center", va="center", fontsize=9.5,
+                    color="white" if pct[i, j] > 0.55 else TEXT)
+    ax.set_xticks(range(len(order)), order)
+    ax.set_yticks(range(len(order)), order)
+    ax.grid(False)
+    ax.set_xlabel("Model dự đoán")
+    ax.set_ylabel("Nhãn thật")
+    ax.set_title(f"Confusion matrix: {LABELS.get(name, name)} (test, % theo hàng)", fontsize=12)
+    for s in ax.spines.values():
+        s.set_visible(False)
+    return _save(fig, out_dir / f"confusion_matrix_{name}.png")
+
+
+def plot_reliability(preds: dict, out_dir: Path, n_bins: int = 10) -> Path:
+    from docclass.evaluate import expected_calibration_error
+
+    plt = _plt()
+    fig, ax = plt.subplots(figsize=(5.6, 4.8))
+    ax.plot([0, 1], [0, 1], color=TEXT_2, linewidth=1, linestyle="--")
+    ax.text(0.62, 0.55, "hiệu chỉnh hoàn hảo", rotation=38, color=TEXT_2, fontsize=9)
+    bins = np.linspace(0, 1, n_bins + 1)
+    for name, (y, proba, classes) in preds.items():
+        conf = proba.max(1)
+        correct = np.asarray(classes)[proba.argmax(1)] == np.asarray(y)
+        xs, ys = [], []
+        for lo, hi in zip(bins[:-1], bins[1:]):
+            m = (conf > lo) & (conf <= hi)
+            if m.sum() >= 20:
+                xs.append(conf[m].mean())
+                ys.append(correct[m].mean())
+        ece = expected_calibration_error(y, proba, classes)
+        ax.plot(xs, ys, color=COLORS[name], linewidth=2, marker="o", markersize=8, markeredgecolor="white",
+                markeredgewidth=2, label=f"{LABELS[name]} (ECE {ece:.3f})")
+    ax.set_xlim(0.2, 1.01)
+    ax.set_ylim(0.2, 1.01)
+    ax.set_xlabel("Độ tin cậy model báo (trung bình mỗi nhóm)")
+    ax.set_ylabel("Tỉ lệ đoán đúng thực tế")
+    ax.set_title("Reliability diagram (test)", fontsize=12)
+    ax.legend(loc="upper left", labelcolor=TEXT)
+    return _save(fig, out_dir / "reliability.png")
+
+
+def plot_coverage(preds: dict, thresholds: dict, out_dir: Path) -> Path:
+    """Độ chính xác trên phần tin được tự định tuyến khi hạ dần tỉ lệ tự động (coverage)."""
+    plt = _plt()
+    fig, ax = plt.subplots(figsize=(6.4, 4.6))
+    for name, (y, proba, classes) in preds.items():
+        conf = proba.max(1)
+        correct = (np.asarray(classes)[proba.argmax(1)] == np.asarray(y))[np.argsort(-conf)]
+        n = np.arange(1, len(correct) + 1)
+        cov, acc = n / len(correct), np.cumsum(correct) / n
+        ax.plot(cov, acc, color=COLORS[name], linewidth=2, label=LABELS[name])
+        thr = thresholds.get(name)
+        if thr is not None:
+            c = float((conf >= thr).mean())
+            a = float(acc[max(int(round(c * len(acc))) - 1, 0)])
+            ax.scatter([c], [a], s=70, color=COLORS[name], edgecolor="white", linewidth=2, zorder=3)
+            ax.annotate(f"ngưỡng OOD: tự động {c:.0%}, đúng {a:.1%}", (c, a), xytext=(-190, -26),
+                        textcoords="offset points", fontsize=9, color=TEXT,
+                        arrowprops={"arrowstyle": "-", "color": TEXT_2, "linewidth": 0.8})
+    ax.set_xlim(0.5, 1.0)
+    ax.set_xlabel("Tỉ lệ tin tự định tuyến (coverage)")
+    ax.set_ylabel("Độ chính xác trên phần tự định tuyến")
+    ax.set_title("Coverage curve: đổi tỉ lệ tự động lấy độ chính xác (test)", fontsize=12)
+    ax.legend(loc="lower left", labelcolor=TEXT)
+    return _save(fig, out_dir / "coverage.png")
+
+
+def main(argv: list[str] | None = None) -> list[Path]:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--out", type=Path, default=config.REPORTS_DIR / "figures")
+    ap.add_argument("--skip-models", action="store_true", help="Chỉ vẽ biểu đồ từ file JSON, không dự đoán lại")
+    args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    out: list[Path] = []
+    rep = (_load_json(config.REPORTS_DIR / "reported_runs.json") or {}).get("runs", [])
+    rows = _load_json(config.REPORTS_DIR / "experiments.json")
+    if rows:
+        out += [plot_experiments(rows, args.out), plot_learning_curve(rows, rep, args.out)]
+    if rep:
+        out.append(plot_model_comparison(rep, args.out))
+    if not args.skip_models:
+        from docclass.data import load_dataset
+        from docclass.model_io import is_trained, load_model
+
+        _, _, test = load_dataset()
+        preds, thresholds = {}, {}
+        for name in ("baseline", "distilbert"):
+            if not is_trained(name):
+                log.info("Bỏ qua %s: chưa có model trong %s", name, config.MODELS_DIR)
+                continue
+            model, meta = load_model(name)
+            proba = np.asarray(model.predict_proba(test["text"].tolist()))
+            preds[name] = (test["label"].to_numpy(), proba, model.classes_)
+            thresholds[name] = meta.get("ood_threshold")
+            out.append(plot_confusion(name, test["label"], proba, model.classes_, args.out))
+        if preds:
+            out += [plot_reliability(preds, args.out), plot_coverage(preds, thresholds, args.out)]
+    return out
+
+
+if __name__ == "__main__":
+    main()

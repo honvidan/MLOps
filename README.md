@@ -1,5 +1,7 @@
 # AG News Classification: hệ thống MLOps end-to-end với DistilBERT
 
+[![CI/CD](https://github.com/honvidan/MLOps/actions/workflows/ci.yml/badge.svg)](https://github.com/honvidan/MLOps/actions/workflows/ci.yml)
+
 Đồ án môn MLOps: phân loại tin tức tiếng Anh vào 4 chủ đề (World, Sports, Business, Sci/Tech) bằng **DistilBERT fine-tune** (model chính), so sánh với baseline **TF-IDF + Logistic Regression** theo cơ chế champion / challenger. Dự án bao trọn vòng đời:
 
 | Mảng | Thành phần | Công cụ |
@@ -11,6 +13,8 @@
 > Ảnh dashboard Grafana khi chạy demo: lưu vào `docs/images/grafana-dashboard.png`.
 
 ## 1. Bài toán
+
+Bối cảnh doanh nghiệp, use case, yêu cầu chức năng / phi chức năng, chỉ số thành công cấp kinh doanh, phạm vi và ràng buộc: xem [docs/PROBLEM_DEFINITION.md](docs/PROBLEM_DEFINITION.md).
 
 | | |
 |---|---|
@@ -68,6 +72,8 @@ Chi tiết thiết kế và trade-off: [ARCHITECTURE.md](ARCHITECTURE.md).
 │   ├── train_distilbert.py   #   stage train DistilBERT
 │   ├── training.py           #   đánh giá chung (cùng tập val/test), log MLflow, metadata
 │   ├── champion.py           #   stage select: champion/challenger + Model Registry
+│   ├── experiments.py        #   9 cấu hình baseline + learning curve, log MLflow
+│   ├── figures.py            #   biểu đồ đánh giá -> reports/figures/
 │   ├── retrain.py            #   continuous training: challenger vs champion, promote có điều kiện
 │   ├── scheduler.py          #   retrain tự động khi có drift / đủ feedback
 │   ├── drift.py              #   PSI độ dài, JS từ vựng, PSI nhãn, PSI độ tự tin
@@ -75,13 +81,13 @@ Chi tiết thiết kế và trade-off: [ARCHITECTURE.md](ARCHITECTURE.md).
 │   ├── predictor.py, model_io.py   # nạp champion (local hoặc từ registry) và phục vụ
 │   └── fairness.py, feedback.py, text.py, evaluate.py, params.py, config.py
 ├── api/                      # FastAPI: endpoint, Prometheus metrics, trang /demo
-├── tests/                    # 74 test: data quality, model, API, retrain, DistilBERT, scheduler
+├── tests/                    # 86 test: data quality, model, API, retrain, DistilBERT, scheduler
 ├── monitoring/               # prometheus.yml, alert_rules.yml, alertmanager.yml, grafana/
 ├── notebooks/                # train_distilbert_colab.ipynb (GPU)
 ├── scripts/                  # run_pipeline.sh, simulate_traffic.py, build_dashboard.py, make_tiny_distilbert.py
-├── .github/workflows/        # ci.yml (lint → DVC pipeline + test → Docker + GHCR), retrain.yml (theo lịch)
+├── .github/workflows/        # ci.yml (lint → DVC pipeline + test → Docker + GHCR), retrain.yml (kiểm tra tái lập hằng tuần)
 ├── Dockerfile, docker-compose.yml, Makefile
-└── docs/                     # USER_GUIDE, RESPONSIBLE_AI
+└── docs/                     # PROBLEM_DEFINITION, EXPERIMENTS, USER_GUIDE, RESPONSIBLE_AI, DEMO_SCRIPT
 ```
 
 ## 4. Cài đặt và chạy
@@ -100,7 +106,7 @@ dvc repro                # download → prepare → validate → train_baseline 
 dvc dag                  # xem DAG
 dvc metrics show         # bảng metric của mọi stage
 make mlflow-ui           # http://localhost:5000
-make test                # 74 test
+make test                # 86 test
 make serve               # http://localhost:8000/docs và /demo
 ```
 
@@ -170,14 +176,21 @@ Hai model học đối xứng trên cùng tập train (`params.yaml`: 107.640 b�
 2. Trong các model đủ điều kiện, model có val macro-F1 cao nhất là **champion**, model còn lại là **challenger** (báo cáo ghi rõ kiểm tra đối xứng `train_rows` và ngữ cảnh thiết bị đo).
 3. Cả hai được đăng ký vào `agnews-classifier`, alias `@champion` và `@challenger` trỏ đến version tương ứng. API phục vụ champion qua `models/champion.json`; nạp thẳng từ registry bằng `MLFLOW_MODEL_URI=models:/agnews-classifier@champion`; ép một model bằng `MODEL_NAME=baseline`.
 
-Kết quả lần chạy Colab T4 ngày 20/12/2026, latency đo lại trên CPU bằng `select` với `rebenchmark_on_select: true` (`reports/model_comparison.md`, chi tiết và so sánh các phiên bản trong [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md)):
+Kết quả lần chạy đầy đủ trên Colab GPU T4 ngày 20/12/2026 (`params.yaml`, notebook `notebooks/train_distilbert_colab.ipynb`), latency đo lại trên CPU bằng `select` với `rebenchmark_on_select: true` (bảng gốc ở [`reports/model_comparison.md`](reports/model_comparison.md)):
 
-| Model | Train | Val macro-F1 | Test accuracy | Test macro-F1 | ECE | OOD AUROC | FPR@95 | p95 CPU (ms) |
-|---|---|---|---|---|---|---|---|---|
-| TF-IDF + LogReg | 107.640 bài, 76 s | 0,922 | 0,920 | 0,919 | 0,014 | **0,952** | **0,328** | **0,3** |
-| **DistilBERT** (champion) | 107.640 bài, 2 epoch, 644 s | **0,944** | **0,943** | **0,943** | **0,007** | 0,883 | 0,466 | 20,6 |
+| Model | Vai trò | Train | Val macro-F1 | Test accuracy | Test macro-F1 | ECE | OOD AUROC | p95 / tin (CPU) | Train time |
+|---|---|---|---|---|---|---|---|---|---|
+| DistilBERT (2 epoch, fp16) | **champion** | 107.640 bài | 0,944 | 0,943 | **0,943** | 0,007 | 0,883 | 20,6 ms | 644 s |
+| TF-IDF + LogReg | challenger | 107.640 bài | 0,922 | 0,920 | 0,919 | 0,014 | 0,952 | 0,3 ms | 76 s |
 
-> DistilBERT cao hơn baseline khoảng 2,3 điểm macro-F1 trên 7.600 bài test chuẩn và được hiệu chỉnh xác suất tốt hơn sau Temperature Scaling (T = 1,26). Baseline phát hiện văn bản ngoài miền tốt hơn. Latency đo trên CPU (`INFERENCE_DEVICE=cpu`, Apple M3 Pro 12 nhân, 36 GB RAM), `batch_size=1`, 2 lần đo: DistilBERT p95 21,3 và 20,6 ms (trên GPU T4 là 10,1 ms), baseline 0,3 ms. DistilBERT vẫn dưới ngân sách CPU 300 ms nên tiếp tục là champion. Máy chủ chạy Docker có CPU yếu hơn sẽ chậm hơn, nên đo lại trên máy đích khi triển khai.
+- DistilBERT thắng baseline 2,4 điểm macro-F1 và có calibration tốt hơn (ECE 0,007 so với 0,014), nên được chọn làm champion theo luật trên.
+- Đổi lại, DistilBERT phát hiện văn bản ngoài miền kém hơn (OOD AUROC 0,883 so với 0,952) và chậm hơn nhiều trên CPU (p95 20,6 ms so với 0,3 ms).
+- Latency đo trên CPU (`INFERENCE_DEVICE=cpu`, Apple M3 Pro 12 nhân, 36 GB RAM), `batch_size=1`, 2 lần đo: DistilBERT p95 21,3 và 20,6 ms (trên GPU T4 là 10,1 ms), baseline 0,3 ms. DistilBERT vẫn dưới ngân sách CPU 300 ms nên tiếp tục là champion. Máy chủ chạy Docker có CPU yếu hơn sẽ chậm hơn, nên đo lại trên máy đích khi triển khai.
+- Nhóm cũng thử RoBERTa-base trên Colab A100 (xem `docs/SUMMARY_NOTES.md`), nhưng mới đo trên 300 mẫu test nên chưa đưa vào bảng so sánh.
+
+Thí nghiệm chọn cấu hình (9 run baseline, log MLflow), learning curve và biểu đồ đánh giá (confusion matrix, reliability, coverage) ở [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md); chạy lại bằng `make experiments` rồi `make figures`.
+
+![Learning curve](reports/figures/learning_curve.png)
 
 ## 7. Retrain tự động và drift
 
@@ -198,11 +211,11 @@ Dashboard Grafana có p50/p95/p99 theo endpoint, độ trễ model theo tên mod
 
 ## 9. Kiểm thử và CI/CD
 
-74 test, coverage 85%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler.
+86 test, coverage 85%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler, thí nghiệm và biểu đồ.
 
 GitHub Actions:
-- `ci.yml`: `lint` (ruff) → `test` (cài torch CPU, `dvc repro` với `params.ci.yaml`, pytest + coverage) → `docker` (build image, smoke test `/predict`, `/explain`, OOD, `/metrics`; đẩy image lên GHCR khi merge vào `main`).
-- `retrain.yml`: chạy lại pipeline theo lịch (thứ Hai 02:00 UTC) hoặc bấm tay, có tuỳ chọn dùng DistilBERT thật.
+- [`ci.yml`](.github/workflows/ci.yml): `lint` (ruff), sau đó chạy song song `test` (cài torch CPU, `dvc repro` với `params.ci.yaml` và DistilBERT tí hon, pytest + coverage, upload báo cáo) và `docker` (build image, train baseline trong container, smoke test `/predict`, `/explain`, OOD, `/metrics`; đẩy image lên GHCR khi push vào `main`).
+- [`retrain.yml`](.github/workflows/retrain.yml): **kiểm tra tái lập** hằng tuần (thứ Hai 02:00 UTC), train lại baseline trên đủ dữ liệu, chọn champion, model validation; bấm tay với `mode=distilbert-cpu` để fine-tune DistilBERT thật trên CPU. Continuous training thật (học từ feedback) chạy trong hệ thống ở `scheduler.py`, xem mục 7.
 
 ## 10. AI có trách nhiệm
 
@@ -210,7 +223,9 @@ Xem [docs/RESPONSIBLE_AI.md](docs/RESPONSIBLE_AI.md): bias theo chủ đề và 
 
 ## 11. Tài liệu khác
 
-- [ARCHITECTURE.md](ARCHITECTURE.md): thiết kế, luồng dữ liệu, trade-off
-- [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md): thiết lập, kết quả thực nghiệm, ablation, tính tái lập
+- [docs/PROBLEM_DEFINITION.md](docs/PROBLEM_DEFINITION.md): bối cảnh, use case, yêu cầu, chỉ số thành công 3 cấp, phạm vi và ràng buộc
+- [ARCHITECTURE.md](ARCHITECTURE.md): thiết kế, luồng dữ liệu, triển khai, CI/CD, trade-off
 - [docs/USER_GUIDE.md](docs/USER_GUIDE.md): triển khai, vận hành, xử lý cảnh báo, kịch bản demo
+- [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md): 9 thí nghiệm chọn cấu hình, learning curve, biểu đồ đánh giá và cách đọc
+- [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md): phân bổ thời gian thuyết trình, demo từng bước theo thành viên, phương án dự phòng, câu hỏi hỏi đáp
 - [CONTRIBUTING.md](CONTRIBUTING.md): quy trình làm việc nhóm

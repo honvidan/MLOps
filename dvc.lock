@@ -164,7 +164,7 @@ stages:
           checkpoint: distilbert-base-uncased
           train_sample:
           epochs: 2
-          batch_size: 16
+          batch_size: 32
           lr: 5e-05
           weight_decay: 0.01
           warmup_ratio: 0.1

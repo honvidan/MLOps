@@ -3,7 +3,7 @@
 
 data:
   val_size: 0.1
-  sample_train: 20000
+  sample_train: null     # dữ liệu đầy đủ: test chống đầu độc feedback (test_retrain) không ổn định khi chỉ có 20k bài
   sample_test: null
   preserve_test: true
   seed: 42

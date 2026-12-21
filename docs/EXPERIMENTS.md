@@ -1,9 +1,75 @@
-# Thực nghiệm: phân loại AG News (TF-IDF + LogReg và DistilBERT)
+# Thực nghiệm và đánh giá
 
-Tài liệu này ghi lại các lần chạy pipeline, kết quả và nhận xét. Số liệu lấy từ output notebook
-`notebooks/train_distilbert_colab.ipynb` (Colab) và `reports/model_comparison.md` do stage `select` sinh ra.
+Tài liệu này tổng hợp các thí nghiệm của nhóm và đọc kết quả. Số liệu gốc nằm trong `reports/`, biểu đồ trong `reports/figures/`, mọi run baseline được log vào MLflow (experiment `agnews-classification-experiments`).
 
-## 1. Thiết lập
+**Giao thức chung.** Mọi run học trên cùng tập train đã làm sạch (107.640 bài, hoặc tập con phân tầng với seed 42), chọn cấu hình theo **macro-F1 trên tập validation** (11.960 bài), sau đó mới báo cáo trên tập test chuẩn 7.600 bài. Tập test không dùng để chọn bất cứ thứ gì.
+
+**Tái lập:**
+
+```bash
+export PYTHONPATH=src:.
+python -m docclass.experiments    # 9 cấu hình + learning curve, khoảng 10 phút trên CPU 4 nhân
+python -m docclass.figures        # vẽ lại toàn bộ biểu đồ; giải nén kết quả Colab vào models/ để có cả DistilBERT
+```
+
+## 1. Chọn cấu hình baseline (9 run)
+
+Biến thay đổi: độ dài n-gram (1, 1–2, 1–3), số đặc trưng tối đa (100k, 300k, 500k) và hệ số điều chuẩn C của Logistic Regression (1, 4, 8, 16). Bảng đầy đủ: [`reports/experiments.md`](../reports/experiments.md).
+
+![Chọn cấu hình baseline](../reports/figures/experiments_config.png)
+
+**Đọc kết quả:**
+- **Thêm bigram có ích nhất**: từ 1-gram lên 1–2-gram tăng khoảng 0,3–0,7 điểm val macro-F1 ở cùng C. Lên 1–3-gram với 500k đặc trưng gần như không thêm gì (0,9218 so với 0,9215) mà train lâu gần gấp đôi (82 s so với 44 s).
+- **C nhỏ (C = 1) điều chuẩn quá mạnh**: F1 vẫn ổn nhưng xác suất bị nén, ECE lên 0,069 (gấp 5 lần C = 8). C từ 4 đến 16 cho F1 gần như bằng nhau.
+- **Cao nhất theo val là 1–2-gram 300k C = 4** (0,9221), hơn cấu hình đang dùng C = 8 (0,9215) đúng 0,0006 điểm. Mức chênh này nhỏ hơn nhiều so với dao động giữa các cấu hình lân cận. Ngược lại, C = 8 có **ECE chỉ bằng một nửa** (0,014 so với 0,028). Hệ thống dùng độ tin cậy để quyết định tin nào tự định tuyến, tin nào chuyển người duyệt (ngưỡng OOD), nên nhóm giữ **C = 8** trong `params.yaml`: đổi 0,0006 điểm F1 lấy xác suất đáng tin gấp đôi.
+- Cấu hình C = 8 chạy lại trong thí nghiệm này cho đúng số của lần chạy trên Colab (val 0,9215, test 0,9194, ECE 0,0141), tức là pipeline tái lập được.
+
+## 2. Learning curve: dữ liệu và loại model
+
+Baseline với cấu hình đang dùng, train trên 2.000 đến 107.640 bài. Hai điểm DistilBERT lấy từ hai lần chạy thật, ghi nguồn trong [`reports/reported_runs.json`](../reports/reported_runs.json): CPU 8.000 bài 1 epoch (GitHub Actions `retrain.yml`, run 50724674180) và Colab T4 đủ dữ liệu 2 epoch.
+
+![Learning curve](../reports/figures/learning_curve.png)
+
+| Train | TF-IDF + LogReg | DistilBERT |
+|---|---|---|
+| 2.000 bài | 0,846 | – |
+| 8.000 bài | 0,886 | **0,910** (CPU, 1 epoch, 12 phút train) |
+| 20.000 bài | 0,898 | – |
+| 50.000 bài | 0,910 | – |
+| 107.640 bài | 0,919 | **0,943** (Colab T4, 2 epoch, 11 phút train) |
+
+**Đọc kết quả:**
+- Baseline vẫn tăng đều khi thêm dữ liệu nhưng chậm dần: từ 50k lên 108k chỉ thêm 0,9 điểm.
+- **DistilBERT chỉ với 8.000 bài (0,910) đã ngang baseline dùng 50.000 bài (0,910)**. Lợi thế của transfer learning rõ nhất khi ít dữ liệu có nhãn, đúng với tình huống feedback mới về ít.
+- Hai điểm DistilBERT khác cả số epoch lẫn phần cứng nên không nối thành đường; chúng chỉ cho thấy mức chất lượng ở hai đầu.
+- Hệ quả cho vận hành: retrain theo lịch trên CPU vẫn có thể dùng DistilBERT với tập nhỏ (0,910 > baseline 0,886 ở cùng 8.000 bài), nhưng lần chạy đó **bị gate chặn** vì chỉ bắt được 43% văn bản ngoài miền (ngưỡng 50%). Vì vậy champion vẫn là bản fine-tune đầy đủ trên GPU.
+
+## 3. So sánh hai model trên cùng dữ liệu
+
+![So sánh model](../reports/figures/model_comparison.png)
+
+- DistilBERT hơn 2,4 điểm macro-F1 và hiệu chỉnh tốt hơn (ECE 0,007 so với 0,014).
+- Baseline phát hiện văn bản ngoài miền tốt hơn (OOD AUROC 0,952 so với 0,883): từ lạ không có trong từ điển TF-IDF làm độ tin cậy tụt rõ, còn DistilBERT vẫn tự tin với văn bản lạ. Đây là lý do baseline được giữ làm challenger và là hạn chế đã ghi ở slide.
+
+## 4. Baseline nhầm ở đâu
+
+![Confusion matrix baseline](../reports/figures/confusion_matrix_baseline.png)
+
+- **Business và Sci/Tech nhầm lẫn nhiều nhất**: 7,4% tin Business bị đoán là Sci/Tech và 6,2% ngược lại. Đây là tin về công ty công nghệ (IPO của Google, kết quả kinh doanh của Amazon), nằm giữa hai chủ đề. Ví dụ phân tích từng bước ở bài test #3800 cho thấy baseline còn bị kéo về Business bởi mẫu mã cổ phiếu của Reuters "(GOOG.O: Quote, Profile, Research)".
+- **Sports gần như không nhầm** (97,8% đúng): từ vựng thể thao rất riêng.
+- World bị rải đều sang ba lớp còn lại (2,6–3,7%), vì tin thế giới hay chứa yếu tố kinh tế hoặc khoa học.
+
+## 5. Độ tin cậy và tỉ lệ tự động
+
+![Reliability diagram](../reports/figures/reliability.png)
+
+Đường gần với đường chéo nghĩa là "model nói 80% thì đúng khoảng 80%". Baseline hơi **thiếu tự tin** ở vùng 0,5–0,8 (đúng nhiều hơn mức nó báo), nhưng ECE tổng chỉ 0,014.
+
+![Coverage curve](../reports/figures/coverage.png)
+
+Đường này trả lời câu hỏi vận hành: muốn tự động định tuyến bao nhiêu phần trăm tin và chấp nhận độ chính xác bao nhiêu. Ở ngưỡng OOD đang dùng (chọn trên val để giữ 95% tin), baseline tự định tuyến **95% tin với độ chính xác 94,0%**; 5% còn lại chuyển người duyệt. Muốn chính xác 97% thì chỉ tự động được khoảng 79% tin, muốn 98% thì còn khoảng 64%.
+
+## 6. Thiết lập chi tiết
 
 ### Dữ liệu
 
@@ -40,7 +106,7 @@ Google Colab, GPU **Tesla T4**, `torch 2.14.1+cu130`, thư viện theo `requirem
 - **Từ chối / OOD:** OOD AUROC, FPR@95 (tỷ lệ văn bản OOD lọt qua khi giữ 95% văn bản trong miền), coverage và selective accuracy ở ngưỡng OOD đã chọn. Bộ OOD gồm 8 nhóm văn bản ngoài miền trong `src/docclass/resources/ood_samples.txt`.
 - **Vận hành:** latency p50 / p95 cho 1 văn bản (`batch_size=1`, có warm-up), throughput, kích thước mô hình.
 
-## 2. Kết quả chính (code hiện tại, chạy ngày 20/12/2026)
+## 7. Kết quả chi tiết DistilBERT và baseline (Colab T4, 20/12/2026)
 
 | Model | Val macro-F1 | Test accuracy | Test macro-F1 | ECE | Temperature | OOD AUROC | FPR@95 | Coverage | Selective acc. | p50 / p95 (ms) | Throughput (bài/s) | Train (s) | Kích thước (MB) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -51,7 +117,7 @@ Champion là **DistilBERT**, kể cả sau khi đo lại latency trên CPU (xem 
 
 ### Latency trên CPU (đo lại khi chọn champion)
 
-Cột latency và throughput ở bảng trên lấy từ lúc train trên Colab. API chạy trên CPU (`Dockerfile`), nên stage `select` được chạy lại trên CPU với `rebenchmark_on_select: true` (256 bài test, `batch_size=1`, 3 lần warm-up, 30 lần đo; throughput đo theo lô 64 bài). Máy đo ghi ở mục 1. Chạy 2 lần liên tiếp:
+Cột latency và throughput ở bảng trên lấy từ lúc train trên Colab. API chạy trên CPU (`Dockerfile`), nên stage `select` được chạy lại trên CPU với `rebenchmark_on_select: true` (256 bài test, `batch_size=1`, 3 lần warm-up, 30 lần đo; throughput đo theo lô 64 bài). Máy đo ghi ở mục 6. Chạy 2 lần liên tiếp:
 
 | Model | Thiết bị | Lần 1: p50 / p95 (ms) | Lần 2: p50 / p95 (ms) | Throughput (bài/s) | Ngân sách p95 |
 |---|---|---|---|---|---|
@@ -88,7 +154,7 @@ Không nguồn nào lệch quá ngưỡng cảnh báo 5 điểm. Bài có ghi h�
 
 Counterfactual: khi thay từ chỉ giới tính trong 500 bài, chỉ 0,2% số bài đổi nhãn. Khi thay tên vùng miền trong 300 bài, 1,0% số bài đổi nhãn. Mô hình nhạy với vùng miền hơn, điều này hợp lý vì địa danh là tín hiệu thật của lớp World.
 
-## 3. So sánh hai phiên bản code (ablation)
+## 8. So sánh hai phiên bản code (ablation)
 
 Phiên bản 1 là code ngày 08/12. Phiên bản 2 là code sau commit `3b0bb16` (15/12): `max_length` 128 → 256 có cắt head + tail, thêm Temperature Scaling, chấm validation trên 100% thay vì 2.000 bài, giữ nguyên 7.600 bài test, mở rộng bộ OOD lên 8 nhóm.
 
@@ -107,26 +173,29 @@ Nhận xét:
 2. **`max_length` 256 không cải thiện độ chính xác**, đúng như dự đoán từ thống kê dữ liệu (99,8% số bài ngắn hơn 128 token). Giá trị 256 chỉ có ích khi gặp văn bản dài bất thường lúc chạy thật.
 3. Số đo validation của phiên bản 2 thấp hơn nhưng **đáng tin hơn**, vì chấm trên toàn bộ validation.
 
-## 4. Tính tái lập
+## 9. Tính tái lập
 
 Chạy lại phiên bản 1 trên Colab T4 ngày 20/12 (cùng code, cùng seed 42, cùng thư viện) cho **cùng kết quả đến 4 chữ số thập phân** với lần chạy 08/12 ở mọi chỉ số chất lượng (val macro-F1 0,9494, test accuracy 0,9445, OOD AUROC 0,894). Chỉ latency thay đổi (6,8 → 5,7 ms) vì phụ thuộc tải máy. Các nguồn ngẫu nhiên được cố định: chia dữ liệu (`random_state=42`), khởi tạo mô hình (`torch.manual_seed`), thứ tự batch (`np.random.default_rng`), mẫu đo OOD.
 
-## 5. Hạn chế và việc còn lại
+## 10. Giới hạn và việc còn lại
+
+- Mỗi cấu hình chạy một lần với một seed; chưa có khoảng tin cậy. Chênh lệch dưới khoảng 0,002 điểm F1 nên xem là bằng nhau.
+- DistilBERT chưa dò siêu tham số (learning rate, số epoch, độ dài) vì mỗi lần fine-tune đầy đủ cần GPU.
+- Confusion matrix, reliability và coverage của DistilBERT champion cần model trong `models/distilbert/` (kết quả Colab). Giải nén `agnews_results.zip` rồi chạy `python -m docclass.figures` để vẽ thêm đường DistilBERT vào các biểu đồ trên.
 
 | Vấn đề | Trạng thái |
 |---|---|
-| Latency DistilBERT mới đo trên GPU, trong khi API chạy CPU (`Dockerfile`) | **Đã xong** (20/12/2026): p95 CPU 21,3 và 20,6 ms trên Apple M3 Pro, dưới ngân sách 300 ms, DistilBERT vẫn là champion. Xem mục 2 |
+| Latency DistilBERT mới đo trên GPU, trong khi API chạy CPU (`Dockerfile`) | **Đã xong** (20/12/2026): p95 CPU 21,3 và 20,6 ms trên Apple M3 Pro, dưới ngân sách 300 ms, DistilBERT vẫn là champion. Xem mục 7 |
 | DistilBERT phát hiện OOD kém hơn baseline (FPR@95 0,47 so với 0,33). Luật chọn champion chưa xét OOD | Cần bổ sung điều kiện OOD vào cổng chọn |
 | Không nạp được DistilBERT từ registry trên máy không có CUDA: `python_model.pkl` (268 MB) chứa cả mô hình với tensor trên CUDA, nên `mlflow.pyfunc.load_model("models:/agnews-classifier@champion")` lỗi khi unpickle. API mặc định đọc `models/champion.json` nên không bị ảnh hưởng; `MLFLOW_MODEL_URI` thì có | Cần sửa `DistilBertPyfunc` để không pickle `clf`, rồi log lại model (không cần train lại) |
 | `tests/test_api.py::test_predict_out_of_domain` fail khi champion là DistilBERT: chuỗi vô nghĩa được đoán `Sci/Tech` với độ tự tin 0,97. DistilBERT không có kiểm tra tỷ lệ OOV theo từ vựng như TF-IDF. Pass khi `MODEL_NAME=baseline` | Cần thêm tín hiệu OOD cho DistilBERT hoặc sửa test |
 | Bộ OOD chỉ khoảng 60 câu, nên AUROC dao động lớn | Nên mở rộng bằng dữ liệu thật (ví dụ các nhóm 20 Newsgroups không trùng chủ đề AG News) |
-| Mỗi cấu hình mới chạy 1 seed | Nên chạy 3 seed, báo cáo trung bình ± độ lệch chuẩn |
 | Chưa có kiểm định cặp giữa hai mô hình | Thêm McNemar hoặc bootstrap |
 | Chưa so sánh BERT-base, RoBERTa trong cùng pipeline | Cần tách chỗ lưu mô hình theo checkpoint |
 | Chưa có phân tích lỗi thủ công trên các bài DistilBERT đoán sai | Cần làm |
-| Chưa có biểu đồ (ma trận nhầm lẫn, reliability diagram, đường cong ROC cho OOD) | Cần thêm script vẽ |
+| Biểu đồ còn thiếu: đường ROC cho OOD, và các biểu đồ của DistilBERT champion | `python -m docclass.figures` đã vẽ cho baseline (mục 4–5); cần chạy lại khi có `models/distilbert/` và thêm đường ROC |
 
-## 6. Cách tái hiện
+## 11. Cách tái hiện DistilBERT và chọn champion
 
 ```bash
 # Trên Colab T4: mở notebooks/train_distilbert_colab.ipynb, Runtime → Run all
