@@ -194,7 +194,9 @@ Thí nghiệm chọn cấu hình (9 run baseline, log MLflow), learning curve v�
 
 ![Learning curve](reports/figures/learning_curve.png)
 
-Hình chiếu dữ liệu xuống 2 chiều (cho slide phần dữ liệu): `make projection` vẽ `reports/figures/projection_tfidf.png`, `projection_distilbert.png` và hình gộp hai bên `projection_2d.png` (t-SNE trên 1.500 bài test). TF-IDF cho các chủ đề dính thành cụm, chồng lấn nhiều; DistilBERT tách rõ hơn. Số trên trục chỉ là toạ độ sau phép chiếu nên đã ẩn đi. Hình DistilBERT cần checkpoint trong `models/distilbert` (không có thì chỉ vẽ TF-IDF và ghi lý do vào `reports/projection_summary.json`).
+Hình chiếu dữ liệu xuống 2 chiều (cho slide phần dữ liệu): `make projection` vẽ `reports/figures/projection_tfidf.png`, `projection_distilbert.png` và hình gộp hai bên `projection_2d.png` (t-SNE trên 1.500 bài test). TF-IDF cho các chủ đề dính thành cụm, chồng lấn nhiều (silhouette 0,040); DistilBERT champion tách rõ hơn nhiều (0,687). Số trên trục chỉ là toạ độ sau phép chiếu nên đã ẩn đi. Hình DistilBERT cần checkpoint trong `models/distilbert` (không có thì chỉ vẽ TF-IDF và ghi lý do vào `reports/projection_summary.json`).
+
+![TF-IDF và DistilBERT chiếu xuống 2 chiều](reports/figures/projection_2d.png)
 
 ### Tìm kiếm theo ngữ nghĩa và chủ đề con
 

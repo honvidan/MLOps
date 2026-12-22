@@ -5,13 +5,16 @@
   "panels": {
     "tfidf": {
       "source": "TF-IDF của baseline, SVD 50 chiều",
-      "silhouette_cosine": 0.040438704908839565
+      "silhouette_cosine": 0.04043870490883964
     },
     "distilbert": {
-      "skipped": "Không có checkpoint DistilBERT ở models/distilbert: bỏ qua hình DistilBERT. Giải nén model vào models/distilbert (hoặc truyền --distilbert PATH) rồi chạy lại."
+      "source": "models/distilbert",
+      "silhouette_cosine": 0.6874669790267944
     }
   },
   "figures": [
-    "projection_tfidf.png"
+    "projection_tfidf.png",
+    "projection_distilbert.png",
+    "projection_2d.png"
   ]
 }
