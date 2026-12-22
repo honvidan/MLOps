@@ -84,7 +84,7 @@ Chi tiết thiết kế và trade-off: [ARCHITECTURE.md](ARCHITECTURE.md).
 │   ├── predictor.py, model_io.py   # nạp champion (local hoặc từ registry) và phục vụ
 │   └── fairness.py, feedback.py, text.py, evaluate.py, params.py, config.py
 ├── api/                      # FastAPI: endpoint, Prometheus metrics, trang /demo
-├── tests/                    # 111 test: data quality, model, API, retrain, DistilBERT, scheduler, search
+├── tests/                    # 112 test: data quality, model, API, retrain, DistilBERT, scheduler, search
 ├── monitoring/               # prometheus.yml, alert_rules.yml, alertmanager.yml, grafana/
 ├── notebooks/                # train_distilbert_colab.ipynb (GPU)
 ├── scripts/                  # run_pipeline.sh, simulate_traffic.py, build_dashboard.py, make_tiny_distilbert.py
@@ -109,7 +109,7 @@ dvc repro                # download → prepare → validate → train_baseline 
 dvc dag                  # xem DAG
 dvc metrics show         # bảng metric của mọi stage
 make mlflow-ui           # http://localhost:5000
-make test                # 111 test
+make test                # 112 test
 make serve               # http://localhost:8000/docs và /demo
 ```
 
@@ -202,7 +202,7 @@ Hình chiếu dữ liệu xuống 2 chiều (cho slide phần dữ liệu): `mak
 ### Tìm kiếm theo ngữ nghĩa, cụm chủ đề và chủ đề con
 
 - **Semantic search** (`src/docclass/search.py`, `POST /search`): nhập một câu hoặc vài từ khoá, nhận 3 đến 5 bài AG News gần nghĩa nhất trong dữ liệu của hệ thống. Không train lại gì: `make search-index` mã hoá sẵn khoảng 127 nghìn bài (train + val + test đã làm sạch) và lưu vector kèm bài ở `models/search_index/`; mỗi truy vấn chỉ mã hoá câu nhập rồi lấy cosine similarity cao nhất. Encoder mặc định là `all-MiniLM-L6-v2` (chạy được trên CPU); không tải được thì tự dùng TF-IDF + SVD. Chi tiết ở [ARCHITECTURE.md](ARCHITECTURE.md#35-semantic-search).
-- **Cụm chủ đề** (`src/docclass/topics.py`, `GET /topics`): `make topics` chạy HDBSCAN trên vector của chỉ mục, tự tìm 49 cụm và đặt tên bằng từ khoá, ví dụ *sox · red · yankees* hay *oil · prices · crude*. Mỗi kết quả `/search` kèm tên cụm của bài. Danh sách cụm ở [reports/topics.md](reports/topics.md), chi tiết ở [ARCHITECTURE.md](ARCHITECTURE.md#37-cụm-chủ-đề-hdbscan).
+- **Cụm chủ đề** (`src/docclass/topics.py`, `GET /topics`): `make topics` chạy HDBSCAN trên vector của toàn bộ 127.200 bài, tự tìm 98 cụm và đặt tên bằng từ khoá, ví dụ *sox · red · yankees* hay *oil · prices · crude*. Mỗi kết quả `/search` kèm tên cụm của bài (để trống nếu bài ở xa mọi cụm). Danh sách cụm ở [reports/topics.md](reports/topics.md), chi tiết ở [ARCHITECTURE.md](ARCHITECTURE.md#37-cụm-chủ-đề-hdbscan).
 
   ![Các cụm HDBSCAN](reports/figures/topics_hdbscan.png)
 - **Chủ đề con** trong feedback: sau khi chọn 1 trong 4 nhãn, người sửa có thể chọn thêm một chủ đề con từ danh sách thả xuống, hoặc bấm "+" để tạo chủ đề mới (`GET/POST /feedback/subtopics`). Chủ đề con lưu ở cột `sub_label` của bảng feedback (DB cũ tự thêm cột khi mở) và chỉ được lưu lại để dùng về sau; model vẫn học 4 nhãn.
@@ -226,7 +226,7 @@ Dashboard Grafana có p50/p95/p99 theo endpoint, độ trễ model theo tên mod
 
 ## 9. Kiểm thử và CI/CD
 
-111 test, coverage 84%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler, thí nghiệm và biểu đồ, semantic search, cụm chủ đề, chủ đề con trong feedback.
+112 test, coverage 84%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler, thí nghiệm và biểu đồ, semantic search, cụm chủ đề, chủ đề con trong feedback.
 
 GitHub Actions:
 - [`ci.yml`](.github/workflows/ci.yml): `lint` (ruff), sau đó chạy song song `test` (cài torch CPU, `dvc repro` với `params.ci.yaml` và DistilBERT tí hon, pytest + coverage, upload báo cáo) và `docker` (build image, train baseline trong container, smoke test `/predict`, `/explain`, OOD, `/metrics`; đẩy image lên GHCR khi push vào `main`).

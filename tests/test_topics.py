@@ -26,7 +26,7 @@ def index() -> SemanticIndex:
 
 @pytest.fixture(scope="module")
 def built(index):
-    return topics.build_topics(index, n=len(index), min_cluster_size=15, min_samples=3)
+    return topics.build_topics(index, min_cluster_size=15, min_samples=3)
 
 
 def test_finds_topics_and_names_them_by_distinctive_words(index, built):
@@ -43,6 +43,16 @@ def test_outlier_is_left_unassigned():
     vectors = np.array([[1, 0, 0], [0.99, 0.14, 0], [0, 1, 0], [0.14, 0.99, 0], [0, 0, 1]], dtype=np.float32)
     ids = topics.assign_all(vectors, np.array([0, 1, 2, 3]), np.array([0, 0, 1, 1]), keep=1.0)
     assert ids.tolist() == [0, 0, 1, 1, topics.NOISE]
+
+
+def test_clustered_articles_keep_their_id_and_the_rest_go_to_nearest_center(index, built):
+    info, ids, sample = built
+    clustered = (sample["topic"] != topics.NOISE).to_numpy()
+    assert ids[clustered].tolist() == sample["topic"][clustered].tolist()
+    info, ids, sample = topics.build_topics(index, n=80, min_cluster_size=8, min_samples=3)
+    assert len(sample) == 80 and len(ids) == len(index)
+    assert info["n_topics"] >= 3 and info["assign_agreement"] > 0.5
+    assert (ids != topics.NOISE).sum() > 80 * 0.9  # bài ngoài mẫu cũng được gán
 
 
 def test_all_noise_gives_no_topics():

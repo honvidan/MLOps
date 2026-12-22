@@ -118,14 +118,14 @@ POST /search {query, k}
 
 `python -m docclass.topics` (`make topics`) dùng lại vector của chỉ mục tìm kiếm, không mã hoá hay train lại gì:
 
-1. Lấy mẫu phân tầng 12.000 bài, t-SNE xuống 2 chiều, chạy HDBSCAN (`min_cluster_size=50`, `min_samples=10`). Số cụm do thuật toán tự tìm, bài nằm giữa các vùng dày là nhiễu.
+1. t-SNE toàn bộ 127.200 bài xuống 2 chiều, chạy HDBSCAN (`min_cluster_size` bằng 0,3% số bài = 382, `min_samples=10`). Số cụm do thuật toán tự tìm, bài nằm giữa các vùng dày là nhiễu.
 2. Đặt tên cụm bằng 3 từ có TF-IDF trong cụm cao hơn phần còn lại nhiều nhất. Lấy hiệu thay vì lấy TF-IDF cao nhất, vì từ như *game* cao ở mọi cụm thể thao.
-3. Gán mọi bài trong chỉ mục về tâm cụm gần nhất trong không gian 384 chiều; xa hơn 90% thành viên của cụm thì để trống.
+3. Bài đã thuộc cụm thì giữ nguyên. Bài nhiễu được gán về tâm cụm gần nhất trong không gian 384 chiều; xa hơn 90% thành viên của cụm thì để trống. Không có bước này thì nhiều bài rõ chủ đề, như tin OPEC cắt sản lượng, không có tên cụm chỉ vì tạo thành nhóm nhỏ hơn `min_cluster_size`. Chạy nhanh bằng `python -m docclass.topics --n 12000`: tìm cụm trên mẫu phân tầng rồi gán các bài còn lại theo cùng cách.
 
-Kết quả hiện tại nằm ở [reports/topics.md](reports/topics.md).
+Kết quả hiện tại (98 cụm; HDBSCAN xếp được 69,3% bài, sau bước gán là 90,9%) nằm ở [reports/topics.md](reports/topics.md). Trên máy 4 nhân, t-SNE toàn bộ mất gần 12 phút, HDBSCAN hơn 1 phút; chạy trên mẫu 12.000 bài mất khoảng nửa phút.
 
 - **Vì sao HDBSCAN thay vì K-means:** không phải chọn trước số cụm, và không ép bài lạ vào cụm.
-- **Hạn chế:** t-SNE bóp méo mật độ nên số cụm phụ thuộc tham số và cỡ mẫu (thử trên 12.000 bài: từ 35 đến 136 cụm khi `min_cluster_size` đi từ 80 xuống 15). Tên cụm do máy ghép. Vì vậy cụm chỉ để khám phá và chú thích kết quả tìm kiếm, không phải nhãn, và không tự thêm vào danh sách chủ đề con của feedback.
+- **Hạn chế:** t-SNE bóp méo mật độ nên số cụm phụ thuộc tham số và cỡ mẫu (thử trên toàn bộ bài với `min_samples=10`: 66 cụm khi `min_cluster_size=500`, 174 cụm khi bằng 200; `min_samples` từ 30 trở lên với `min_cluster_size=500` thì gần như mọi bài dồn vào một cụm). Tên cụm do máy ghép. Vì vậy cụm chỉ để khám phá và chú thích kết quả tìm kiếm, không phải nhãn, và không tự thêm vào danh sách chủ đề con của feedback.
 - Dựng lại chỉ mục thì phải chạy lại `make topics`; cụm của chỉ mục cũ bị bỏ qua khi nạp.
 
 ## 4. Lựa chọn công nghệ

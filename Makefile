@@ -55,7 +55,7 @@ projection:          ## Hình chiếu 2D TF-IDF và DistilBERT (t-SNE) -> report
 search-index:        ## Chỉ mục vector cho semantic search -> models/search_index (MiniLM, không có thì TF-IDF)
 	$(PY) -m docclass.search build
 
-topics:              ## Phân cụm kho bài (HDBSCAN), đặt tên cụm cho /search -> reports/topics.md (chạy sau search-index)
+topics:              ## Phân cụm kho bài (HDBSCAN), đặt tên cụm cho /search -> reports/topics.md (sau search-index, khoảng 15 phút)
 	$(PY) -m docclass.topics
 
 tiny-distilbert:     ## Checkpoint DistilBERT tí hon để chạy thử pipeline không cần tải model

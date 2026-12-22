@@ -1,13 +1,14 @@
 """Phân cụm kho bài và đặt tên cụm (HDBSCAN), rồi gắn tên cụm vào kết quả semantic search.
 
-    python -m docclass.topics            # hoặc: make topics (cần chạy `make search-index` trước)
+    python -m docclass.topics            # hoặc: make topics (cần chạy `make search-index` trước), khoảng 15 phút CPU
+    python -m docclass.topics --n 12000  # tìm cụm trên mẫu 12.000 bài, dưới 1 phút
 
 Các bước:
-1. Lấy mẫu phân tầng 12.000 bài từ chỉ mục semantic search, dùng lại vector đã có (không mã hoá lại).
+1. Lấy toàn bộ bài trong chỉ mục semantic search (hoặc mẫu phân tầng `--n` bài), dùng lại vector đã có.
 2. t-SNE xuống 2 chiều rồi HDBSCAN. Số cụm do thuật toán tự tìm; bài không thuộc vùng dày nào là nhiễu.
 3. Đặt tên cụm bằng từ khoá: từ có TF-IDF trung bình trong cụm cao hơn hẳn phần còn lại của mẫu.
-4. Gán mọi bài trong chỉ mục về cụm có tâm gần nhất trong không gian vector gốc. Bài nằm xa tâm hơn 90% thành viên
-   của cụm thì không gán (-1), để không ép bài lạ vào một chủ đề.
+4. Bài đã thuộc cụm HDBSCAN thì giữ nguyên. Bài còn lại (nhiễu, hoặc nằm ngoài mẫu) được gán về cụm có tâm gần nhất
+   trong không gian vector gốc; bài nằm xa tâm hơn 90% thành viên của cụm thì không gán (-1).
 
 Phân cụm **không dùng nhãn và không train lại model phân loại**; nhãn chỉ dùng để đo độ thuần của cụm. t-SNE bóp méo
 khoảng cách và mật độ, nên số cụm và ranh giới cụm phụ thuộc tham số: dùng để khám phá và gợi ý, không phải nhãn chuẩn.
@@ -30,6 +31,7 @@ from docclass import config
 log = logging.getLogger(__name__)
 
 NOISE = -1
+MIN_SAMPLES = 10
 # Tên hãng tin và mảnh HTML còn sót: xuất hiện khắp nơi nên không giúp phân biệt cụm
 NEWS_STOPWORDS = {"reuters", "ap", "afp", "said", "says", "new", "quot", "lt", "gt", "http", "www", "com", "href",
                   "fullquote", "year", "years", "ticker", "quote", "profile", "research"}
@@ -81,18 +83,30 @@ def assign_all(vectors: np.ndarray, sample_rows: np.ndarray, ids: np.ndarray, ke
     return out
 
 
-def build_topics(index, n: int = 12_000, min_cluster_size: int = 50, min_samples: int = 10,
+def default_min_cluster_size(n: int) -> int:
+    """Khoảng 0,3% số bài: giữ độ mịn của cụm gần như nhau khi đổi cỡ mẫu."""
+    return max(5, round(n * 0.003))
+
+
+def build_topics(index, n: int | None = None, min_cluster_size: int | None = None, min_samples: int = MIN_SAMPLES,
                  seed: int = config.RANDOM_STATE) -> tuple[dict, np.ndarray, pd.DataFrame]:
-    """Trả về (thông tin các cụm, id cụm của mọi bài trong chỉ mục, bảng mẫu có toạ độ 2D để vẽ)."""
+    """`n=None`: tìm cụm trên mọi bài.
+
+    Trả về (thông tin các cụm, id cụm của mọi bài trong chỉ mục, bảng mẫu có toạ độ 2D để vẽ)."""
     from docclass.data import stratified_sample
     from docclass.projection import project_2d
 
     sample = stratified_sample(index.articles.assign(row=np.arange(len(index))), n, seed)
     rows = sample["row"].to_numpy()
+    min_cluster_size = min_cluster_size or default_min_cluster_size(len(sample))
     xy = project_2d(index.vectors[rows], seed)
     ids = cluster_2d(xy, min_cluster_size, min_samples)
     keywords = cluster_keywords(sample["text"].tolist(), ids, min_df=min(3, max(1, len(sample) // 100)))
     all_ids = assign_all(index.vectors, rows, ids)
+    clustered = ids != NOISE
+    # Độ tin cậy của bước gán: với bài HDBSCAN đã xếp cụm, tâm gần nhất có trỏ về đúng cụm đó không
+    agree = float((all_ids[rows[clustered]] == ids[clustered]).mean()) if clustered.any() else 0.0
+    all_ids[rows[clustered]] = ids[clustered]
 
     topics = []
     for c, kw in keywords.items():
@@ -101,8 +115,6 @@ def build_topics(index, n: int = 12_000, min_cluster_size: int = 50, min_samples
         topics.append({"id": int(c), "name": topic_name(kw), "keywords": kw, "label": str(share.index[0]),
                        "label_share": float(share.iloc[0]), "n_sample": int(len(members)),
                        "n_articles": int((all_ids == c).sum())})
-    clustered = ids != NOISE
-    agree = float((all_ids[rows][clustered] == ids[clustered]).mean()) if clustered.any() else 0.0
     info = {"method": "t-SNE 2 chiều + HDBSCAN", "encoder": str(index.meta.get("encoder")),
             "index_built_at": index.meta.get("built_at"),
             "params": {"n_sample": len(sample), "min_cluster_size": min_cluster_size, "min_samples": min_samples,
@@ -141,12 +153,13 @@ def plot_topics(sample: pd.DataFrame, info: dict, out: Path, n_names: int = 24) 
     plt = _plt()
     fig, ax = plt.subplots(figsize=(12, 9))
     noise = sample["topic"] == NOISE
-    ax.scatter(sample["x"][noise], sample["y"][noise], s=4, color="#d5d9de", linewidths=0, label="Nhiễu")
+    size = 5 if len(sample) < 20_000 else 1.2
+    ax.scatter(sample["x"][noise], sample["y"][noise], s=size, color="#d5d9de", linewidths=0, label="Nhiễu")
     label_of = {t["id"]: t["label"] for t in info["topics"]}
     main_label = sample["topic"].map(label_of)
     for lab in config.LABELS:
         m = main_label == lab
-        ax.scatter(sample["x"][m], sample["y"][m], s=5, alpha=0.6, color=TOPIC_COLORS[lab], linewidths=0,
+        ax.scatter(sample["x"][m], sample["y"][m], s=size, alpha=0.6, color=TOPIC_COLORS[lab], linewidths=0,
                    label=f"Cụm chủ yếu {lab}")
     for t in sorted(info["topics"], key=lambda t: -t["n_sample"])[:n_names]:
         m = sample["topic"] == t["id"]
@@ -158,7 +171,7 @@ def plot_topics(sample: pd.DataFrame, info: dict, out: Path, n_names: int = 24) 
     ax.set_yticks([])
     ax.grid(False)
     ax.set_xlabel(AXIS_NOTE, fontsize=9)
-    ax.legend(markerscale=4, loc="upper center", bbox_to_anchor=(0.5, -0.04), ncol=5)
+    ax.legend(markerscale=20 / size, loc="upper center", bbox_to_anchor=(0.5, -0.04), ncol=5)
     return _save(fig, out)
 
 
@@ -167,10 +180,11 @@ def to_markdown(info: dict) -> str:
     lines = ["# Cụm chủ đề (HDBSCAN)", "",
              (f"Sinh bởi `make topics`: {info['method']} trên {p['n_sample']} bài, encoder `{info['encoder']}`, "
               f"`min_cluster_size={p['min_cluster_size']}`, `min_samples={p['min_samples']}`."), "",
-             f"- Số cụm: **{info['n_topics']}**. Bài nhiễu trong mẫu: **{info['sample_noise_ratio']:.1%}**.",
-             f"- Gán được **{info['assigned_ratio']:.1%}** trong {info['n_articles']} bài của chỉ mục về một cụm.",
-             (f"- Bước gán theo tâm cụm trả lại đúng cụm HDBSCAN cho **{info['assign_agreement']:.1%}** số bài "
-              "đã thuộc cụm trong mẫu."), "",
+             f"- Số cụm: **{info['n_topics']}**. Bài nhiễu khi tìm cụm: **{info['sample_noise_ratio']:.1%}**.",
+             (f"- Sau khi gán thêm bài gần tâm cụm: **{info['assigned_ratio']:.1%}** trong {info['n_articles']} bài "
+              "của chỉ mục có tên cụm."),
+             (f"- Kiểm tra bước gán: với bài HDBSCAN đã xếp cụm, tâm gần nhất trỏ về đúng cụm đó ở "
+              f"**{info['assign_agreement']:.1%}** số bài."), "",
              "Tên cụm là 3 từ khoá đặc trưng nhất, do máy ghép. Tỉ lệ là phần bài trong cụm mang nhãn chính đó.", "",
              "| Cụm | Tên | Từ khoá | Số bài | Nhãn chính | Tỉ lệ |", "|---|---|---|---|---|---|"]
     for t in sorted(info["topics"], key=lambda t: (config.LABELS.index(t["label"]), -t["n_articles"])):
@@ -184,9 +198,10 @@ def main(argv: list[str] | None = None) -> dict:
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--n", type=int, default=12_000, help="Số bài lấy mẫu để tìm cụm (mặc định 12000)")
-    ap.add_argument("--min-cluster-size", type=int, default=50, help="Lớn hơn thì ít cụm hơn, cụm rộng hơn")
-    ap.add_argument("--min-samples", type=int, default=10)
+    ap.add_argument("--n", type=int, default=None, help="Số bài lấy mẫu để tìm cụm (mặc định: toàn bộ chỉ mục)")
+    ap.add_argument("--min-cluster-size", type=int, default=None,
+                    help="Lớn hơn thì ít cụm hơn, cụm rộng hơn (mặc định khoảng 0,3%% số bài)")
+    ap.add_argument("--min-samples", type=int, default=MIN_SAMPLES)
     ap.add_argument("--index", type=Path, default=None)
     ap.add_argument("--reports", type=Path, default=config.REPORTS_DIR)
     a = ap.parse_args(argv)

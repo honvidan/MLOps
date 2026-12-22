@@ -1,61 +1,110 @@
 # Cụm chủ đề (HDBSCAN)
 
-Sinh bởi `make topics`: t-SNE 2 chiều + HDBSCAN trên 12000 bài, encoder `minilm`, `min_cluster_size=50`, `min_samples=10`.
+Sinh bởi `make topics`: t-SNE 2 chiều + HDBSCAN trên 127200 bài, encoder `minilm`, `min_cluster_size=382`, `min_samples=10`.
 
-- Số cụm: **49**. Bài nhiễu trong mẫu: **27.0%**.
-- Gán được **77.9%** trong 127200 bài của chỉ mục về một cụm.
-- Bước gán theo tâm cụm trả lại đúng cụm HDBSCAN cho **85.2%** số bài đã thuộc cụm trong mẫu.
+- Số cụm: **98**. Bài nhiễu khi tìm cụm: **30.7%**.
+- Sau khi gán thêm bài gần tâm cụm: **90.9%** trong 127200 bài của chỉ mục có tên cụm.
+- Kiểm tra bước gán: với bài HDBSCAN đã xếp cụm, tâm gần nhất trỏ về đúng cụm đó ở **78.1%** số bài.
 
-Tên cụm là 3 từ khoá đặc trưng nhất, do máy ghép. Cột cuối là tỉ lệ bài trong cụm mang nhãn chính đó.
+Tên cụm là 3 từ khoá đặc trưng nhất, do máy ghép. Tỉ lệ là phần bài trong cụm mang nhãn chính đó.
 
 | Cụm | Tên | Từ khoá | Số bài | Nhãn chính | Tỉ lệ |
 |---|---|---|---|---|---|
-| 20 | iraq · baghdad · iraqi | iraq, baghdad, iraqi, killed, forces, hostage, bomb, fallujah | 6368 | World | 98% |
-| 36 | bush · kerry · president | bush, kerry, president, hurricane, john, florida, election, haiti | 3339 | World | 66% |
-| 5 | palestinian · gaza · israeli | palestinian, gaza, israeli, arafat, israel, sharon, yasser, palestinians | 2593 | World | 99% |
-| 16 | blair · minister · pakistan | blair, minister, pakistan, prime, india, tony, musharraf, kashmir | 2456 | World | 93% |
-| 9 | darfur · sudan · region | darfur, sudan, region, ivory, african, annan, peace, coast | 2034 | World | 95% |
-| 21 | korea · north · china | korea, north, china, nuclear, taiwan, talks, korean, south | 1497 | World | 89% |
-| 23 | russia · russian · school | russia, russian, school, putin, beslan, chechen, chechnya, siege | 1266 | World | 97% |
-| 14 | iran · nuclear · enrichment | iran, nuclear, enrichment, uranium, tehran, atomic, iranian, program | 908 | World | 96% |
-| 22 | pitcairn · colombia · colombian | pitcairn, colombia, colombian, sex, island, charges, police, abuse | 824 | World | 96% |
-| 30 | typhoon · earthquake · japan | typhoon, earthquake, japan, people, strong, missing, philippines, landslides | 766 | World | 91% |
-| 17 | iraq · elections · allawi | iraq, elections, allawi, iraqi, interim, prime, minister, jan | 469 | World | 98% |
-| 3 | game · season · coach | game, season, coach, points, miami, night, nba, football | 9272 | Sports | 99% |
-| 1 | sox · red · yankees | sox, red, yankees, baseball, league, series, astros, boston | 5205 | Sports | 97% |
-| 11 | olympic · gold · athens | olympic, gold, athens, olympics, medal, open, final, tennis | 4448 | Sports | 93% |
-| 6 | arsenal · champions · league | arsenal, champions, league, manchester, real, chelsea, madrid, manager | 3519 | Sports | 97% |
-| 12 | formula · race · prix | formula, race, prix, grand, racing, nascar, driver, cup | 1938 | Sports | 96% |
-| 10 | singh · woods · ryder | singh, woods, ryder, tiger, pga, golf, vijay, lead | 1821 | Sports | 98% |
-| 7 | australia · test · cricket | australia, test, cricket, england, india, trophy, day, champions | 1299 | Sports | 90% |
-| 2 | nhl · hockey · players | nhl, hockey, players, canada, league, lockout, cup, toronto | 633 | Sports | 96% |
-| 37 | profit · sales · quarter | profit, sales, quarter, earnings, percent, quarterly, mart, wal | 4370 | Business | 94% |
-| 41 | fannie · insurance · mae | fannie, insurance, mae, enron, securities, fraud, settle, sec | 3630 | Business | 90% |
-| 48 | buy · corp · billion | buy, corp, billion, million, deal, cash, news, company | 2948 | Business | 84% |
-| 34 | consumer · economy · rates | consumer, economy, rates, growth, rate, economic, october, prices | 2478 | Business | 94% |
-| 13 | oil · prices · crude | oil, prices, crude, barrel, opec, supply, winter, record | 1934 | Business | 91% |
-| 33 | airways · delta · airlines | airways, delta, airlines, air, pilots, bankruptcy, airline, lines | 1746 | Business | 95% |
-| 38 | drug · merck · vioxx | drug, merck, vioxx, arthritis, drugs, fda, pfizer, flu | 1697 | Business | 68% |
-| 32 | jobs · cut · workers | jobs, cut, workers, nortel, plans, volkswagen, cuts, daimlerchrysler | 1570 | Business | 73% |
-| 24 | stocks · oil · prices | stocks, oil, prices, higher, york, investors, stock, wall | 1528 | Business | 90% |
-| 35 | dollar · euro · lows | dollar, euro, lows, yen, data, record, low, london | 695 | Business | 94% |
-| 28 | china · chinese · economy | china, chinese, economy, textile, currency, bhp, argentina, noranda | 694 | Business | 81% |
-| 25 | tokyo · stocks · nikkei | tokyo, stocks, nikkei, japanese, japan, average, exporters, yen | 516 | Business | 87% |
-| 4 | stewart · radio · martha | stewart, radio, martha, satellite, prison, stern, sirius, howard | 492 | Business | 57% |
-| 26 | google · ipo · public | google, ipo, public, shares, initial, search, offering, stock | 492 | Business | 54% |
-| 47 | wireless · phone · mobile | wireless, phone, mobile, nokia, internet, broadband, cisco, communications | 3533 | Sci/Tech | 75% |
-| 31 | space · nasa · spacecraft | space, nasa, spacecraft, mars, moon, earth, station, mission | 2652 | Sci/Tech | 96% |
-| 39 | species · arctic · warming | species, arctic, warming, climate, human, scientists, study, bird | 2260 | Sci/Tech | 87% |
-| 40 | ibm · supercomputer · business | ibm, supercomputer, business, server, software, storage, servers, lenovo | 1918 | Sci/Tech | 92% |
-| 45 | security · worm · virus | security, worm, virus, phishing, spyware, viruses, internet, trojan | 1556 | Sci/Tech | 97% |
-| 43 | intel · amd · chip | intel, amd, chip, processor, chips, core, processors, dual | 1540 | Sci/Tech | 92% |
-| 0 | game · video · nintendo | game, video, nintendo, games, halo, sony, gaming, psp | 1382 | Sci/Tech | 91% |
-| 44 | microsoft · spam · mail | microsoft, spam, mail, software, spammers, antitrust, lycos, anti | 1345 | Sci/Tech | 81% |
-| 15 | microsoft · digital · media | microsoft, digital, media, center, tivo, gates, entertainment, sony | 1267 | Sci/Tech | 91% |
-| 19 | apple · ipod · music | apple, ipod, music, itunes, imac, digital, computer, player | 1120 | Sci/Tech | 97% |
-| 27 | search · google · yahoo | search, google, yahoo, engine, web, desktop, amazon, libraries | 1078 | Sci/Tech | 87% |
-| 18 | music · file · sharing | music, file, sharing, copyright, court, industry, kazaa, napster | 962 | Sci/Tech | 90% |
-| 46 | microsoft · windows · security | microsoft, windows, security, pack, patch, service, server, longhorn | 943 | Sci/Tech | 99% |
-| 8 | peoplesoft · oracle · bid | peoplesoft, oracle, bid, takeover, hostile, offer, software, rival | 868 | Sci/Tech | 54% |
-| 42 | linux · novell · source | linux, novell, source, open, software, desktop, windows, ballmer | 800 | Sci/Tech | 95% |
-| 29 | browser · mozilla · firefox | browser, mozilla, firefox, explorer, internet, microsoft, web, netscape | 469 | Sci/Tech | 99% |
+| 83 | bush · kerry · president | bush, kerry, president, john, election, tax, presidential, democratic | 3791 | World | 68% |
+| 34 | iraq · baghdad · iraqi | iraq, baghdad, iraqi, killed, hostage, fallujah, car, kidnapped | 3775 | World | 99% |
+| 1 | darfur · sudan · region | darfur, sudan, region, ivory, african, sudanese, coast, annan | 2017 | World | 98% |
+| 10 | russia · putin · ukraine | russia, putin, ukraine, russian, school, vladimir, chechen, president | 1463 | World | 97% |
+| 69 | howard · australian · australia | howard, australian, australia, embassy, jakarta, indonesian, indonesia, ireland | 1378 | World | 97% |
+| 68 | colombia · peru · police | colombia, peru, police, colombian, canadian, press, drug, rebels | 1313 | World | 86% |
+| 54 | plane · tsunami · earthquake | plane, tsunami, earthquake, airport, crashed, crash, russian, bomb | 1276 | World | 83% |
+| 77 | pakistan · qaeda · laden | pakistan, qaeda, laden, bin, guantanamo, pakistani, osama, military | 1268 | World | 98% |
+| 36 | iraq · elections · iraqi | iraq, elections, iraqi, syria, lebanon, rumsfeld, allawi, january | 1090 | World | 99% |
+| 6 | gaza · israeli · palestinian | gaza, israeli, palestinian, israel, palestinians, strip, killed, hamas | 1073 | World | 99% |
+| 3 | iran · nuclear · uranium | iran, nuclear, uranium, tehran, enrichment, atomic, iranian, program | 1008 | World | 96% |
+| 59 | china · taiwan · kong | china, taiwan, kong, hong, beijing, chen, trade, asean | 979 | World | 92% |
+| 17 | korea · north · nuclear | korea, north, nuclear, korean, south, talks, seoul, powell | 881 | World | 95% |
+| 76 | blair · british · tony | blair, british, tony, iraq, britain, minister, troops, prime | 837 | World | 96% |
+| 7 | sharon · gaza · ariel | sharon, gaza, ariel, israeli, israel, prime, minister, palestinian | 788 | World | 100% |
+| 8 | arafat · palestinian · yasser | arafat, palestinian, yasser, leader, palestinians, death, paris, ramallah | 770 | World | 100% |
+| 37 | pakistan · kashmir · musharraf | pakistan, kashmir, musharraf, india, minister, pervez, prime, manmohan | 767 | World | 95% |
+| 75 | afghan · afghanistan · karzai | afghan, afghanistan, karzai, kabul, hamid, election, taliban, presidential | 742 | World | 100% |
+| 94 | hurricane · ivan · florida | hurricane, ivan, florida, frances, storm, charley, hurricanes, caribbean | 698 | World | 52% |
+| 5 | turkey · european · union | turkey, european, union, membership, commission, talks, turkish, ankara | 539 | World | 91% |
+| 53 | japan · typhoon · earthquake | japan, typhoon, earthquake, people, quake, tokyo, missing, northern | 516 | World | 95% |
+| 15 | najaf · sadr · cleric | najaf, sadr, cleric, shrine, iraq, shiite, iraqi, shi | 429 | World | 100% |
+| 27 | olympic · athens · gold | olympic, athens, gold, medal, olympics, games, greece, hamm | 3015 | Sports | 91% |
+| 45 | eagles · season · redskins | eagles, season, redskins, nets, knicks, knee, game, chargers | 2973 | Sports | 99% |
+| 42 | state · bowl · ranked | state, bowl, ranked, oklahoma, game, yards, college, virginia | 2797 | Sports | 99% |
+| 22 | ryder · woods · golf | ryder, woods, golf, cup, tiger, singh, lead, championship | 2030 | Sports | 97% |
+| 48 | sox · red · yankees | sox, red, yankees, boston, series, game, angels, schilling | 2030 | Sports | 96% |
+| 23 | arsenal · chelsea · wenger | arsenal, chelsea, wenger, manchester, league, champions, united, ferguson | 1323 | Sports | 97% |
+| 13 | federer · open · roddick | federer, open, roddick, hewitt, tennis, agassi, cup, henman | 1202 | Sports | 95% |
+| 11 | formula · prix · grand | formula, prix, grand, schumacher, team, racing, race, ferrari | 1108 | Sports | 94% |
+| 46 | points · nba · scored | points, nba, scored, rockets, pistons, night, cavaliers, lakers | 1076 | Sports | 99% |
+| 47 | sox · mets · pedro | sox, mets, pedro, martinez, contract, red, diamondbacks, free | 1057 | Sports | 99% |
+| 20 | boxing · heavyweight · klitschko | boxing, heavyweight, klitschko, breeders, caminiti, hopkins, hoya, fight | 994 | Sports | 87% |
+| 24 | liverpool · newcastle · souness | liverpool, newcastle, souness, gerrard, benitez, league, graeme, charlton | 969 | Sports | 98% |
+| 19 | test · australia · india | test, australia, india, cricket, zealand, day, tendulkar, wickets | 908 | Sports | 90% |
+| 43 | coach · football · zook | coach, football, zook, spurrier, florida, university, meyer, head | 874 | Sports | 99% |
+| 41 | astros · cardinals · houston | astros, cardinals, houston, dodgers, louis, clemens, series, game | 855 | Sports | 96% |
+| 40 | cubs · braves · marlins | cubs, braves, marlins, atlanta, chicago, game, mets, inning | 793 | Sports | 97% |
+| 44 | pacers · brawl · indiana | pacers, brawl, indiana, artest, nba, suspended, players, pistons | 719 | Sports | 98% |
+| 39 | colts · packers · manning | colts, packers, manning, green, chiefs, favre, bay, indianapolis | 717 | Sports | 98% |
+| 12 | open · sharapova · mauresmo | open, sharapova, mauresmo, serena, davenport, williams, final, wta | 712 | Sports | 98% |
+| 26 | nascar · marathon · radcliffe | nascar, marathon, radcliffe, nextel, race, busch, earnhardt, paula | 704 | Sports | 94% |
+| 16 | baseball · expos · washington | baseball, expos, washington, league, montreal, major, giambi, stadium | 656 | Sports | 93% |
+| 33 | patriots · steelers · england | patriots, steelers, england, nfl, pittsburgh, brady, dillon, game | 605 | Sports | 98% |
+| 21 | beckham · england · owen | beckham, england, owen, wales, eriksson, real, madrid, sven | 556 | Sports | 97% |
+| 18 | england · indies · trophy | england, indies, trophy, pakistan, cricket, zimbabwe, champions, sri | 445 | Sports | 90% |
+| 38 | nhl · players · lockout | nhl, players, lockout, hockey, league, season, association, owners | 443 | Sports | 98% |
+| 82 | enron · fund · funds | enron, fund, funds, mutual, securities, executive, chief, citigroup | 3198 | Business | 90% |
+| 70 | profit · quarter · earnings | profit, quarter, earnings, percent, quarterly, sales, loss, revenue | 2671 | Business | 89% |
+| 55 | oil · prices · crude | oil, prices, crude, barrel, winter, supply, heating, futures | 2381 | Business | 91% |
+| 49 | stocks · oil · prices | stocks, oil, prices, york, higher, investors, wall, lower | 2145 | Business | 89% |
+| 85 | buy · cendant · mylan | buy, cendant, mylan, mondavi, corp, icahn, orbitz, travel | 1569 | Business | 88% |
+| 58 | china · trade · wto | china, trade, wto, airbus, world, economy, imf, growth | 1407 | Business | 85% |
+| 79 | bank · qantas · stake | bank, qantas, stake, america, canada, wmc, banknorth, zealand | 1270 | Business | 97% |
+| 74 | ford · boeing · motors | ford, boeing, motors, airbus, jobs, sales, motor, volkswagen | 1247 | Business | 88% |
+| 72 | airways · airlines · delta | airways, airlines, delta, pilots, bankruptcy, airline, air, lines | 1240 | Business | 98% |
+| 81 | sales · mart · wal | sales, mart, wal, stores, retail, percent, retailer, store | 1198 | Business | 95% |
+| 92 | holiday · ebay · shopping | holiday, ebay, shopping, christmas, toys, online, salvation, retailers | 1168 | Business | 65% |
+| 91 | drug · vioxx · merck | drug, vioxx, merck, arthritis, heart, pfizer, drugs, fda | 1141 | Business | 86% |
+| 2 | oracle · peoplesoft · takeover | oracle, peoplesoft, takeover, bid, software, hostile, corp, offer | 1123 | Business | 50% |
+| 9 | dollar · euro · yen | dollar, euro, yen, greenspan, low, data, lows, reserve | 1025 | Business | 95% |
+| 57 | rates · mortgage · rate | rates, mortgage, rate, reserve, fed, federal, orders, bank | 989 | Business | 98% |
+| 56 | economy · consumer · jobless | economy, consumer, jobless, growth, economic, confidence, claims, unemployment | 880 | Business | 97% |
+| 86 | wireless · cingular · warner | wireless, cingular, warner, telstra, time, telekom, billion, communications | 798 | Business | 76% |
+| 51 | disney · eisner · ovitz | disney, eisner, ovitz, walt, michael, dreamworks, animation, china | 730 | Business | 53% |
+| 65 | stewart · martha · radio | stewart, martha, radio, satellite, sirius, prison, stern, howard | 627 | Business | 70% |
+| 4 | tokyo · stocks · nikkei | tokyo, stocks, nikkei, average, higher, shares, dollar, asian | 596 | Business | 91% |
+| 80 | insurance · marsh · mclennan | insurance, marsh, mclennan, spitzer, attorney, broker, york, eliot | 567 | Business | 96% |
+| 73 | alitalia · strike · unions | alitalia, strike, unions, workers, union, airline, attendants, airways | 553 | Business | 77% |
+| 71 | google · ipo · public | google, ipo, public, shares, initial, offering, search, stock | 518 | Business | 59% |
+| 0 | yukos · oil · russian | yukos, oil, russian, russia, tax, giant, moscow, gazprom | 470 | Business | 91% |
+| 89 | mobile · nokia · phone | mobile, nokia, phone, phones, vodafone, wireless, blackberry, cell | 1715 | Sci/Tech | 80% |
+| 64 | space · nasa · prize | space, nasa, prize, spaceshipone, genesis, earth, astronomers, rocket | 1714 | Sci/Tech | 95% |
+| 14 | microsoft · windows · firefox | microsoft, windows, firefox, browser, mozilla, security, explorer, pack | 1599 | Sci/Tech | 99% |
+| 50 | intel · amd · chip | intel, amd, chip, chips, processor, pentium, core, dual | 1565 | Sci/Tech | 74% |
+| 88 | digital · internet · lcd | digital, internet, lcd, kodak, sony, web, camera, flat | 1487 | Sci/Tech | 80% |
+| 35 | worm · virus · security | worm, virus, security, mail, trojan, viruses, users, symantec | 1471 | Sci/Tech | 98% |
+| 52 | search · google · desktop | search, google, desktop, engine, yahoo, microsoft, aol, web | 1433 | Sci/Tech | 92% |
+| 66 | game · nintendo · video | game, nintendo, video, games, halo, sony, playstation, xbox | 1428 | Sci/Tech | 92% |
+| 60 | apple · ipod · music | apple, ipod, music, computer, player, digital, imac, sony | 1388 | Sci/Tech | 93% |
+| 93 | stem · cloning · cells | stem, cloning, cells, cell, human, researchers, scientists, drug | 1278 | Sci/Tech | 65% |
+| 90 | broadband · internet · voip | broadband, internet, voip, phone, wireless, verizon, fcc, service | 1267 | Sci/Tech | 82% |
+| 32 | ibm · business · lenovo | ibm, business, lenovo, computer, software, personal, china, servers | 1128 | Sci/Tech | 79% |
+| 28 | microsoft · software · antitrust | microsoft, software, antitrust, novell, european, windows, corp, code | 1040 | Sci/Tech | 67% |
+| 61 | spam · microsoft · mail | spam, microsoft, mail, spammers, sender, internet, lawsuits, aol | 1022 | Sci/Tech | 90% |
+| 62 | music · file · sharing | music, file, sharing, industry, peer, movie, piracy, lawsuits | 971 | Sci/Tech | 90% |
+| 63 | nasa · mars · space | nasa, mars, space, shuttle, moon, rovers, water, agency | 874 | Sci/Tech | 97% |
+| 31 | dell · hewlett · packard | dell, hewlett, packard, itanium, intel, grid, blade, servers | 851 | Sci/Tech | 90% |
+| 67 | jobs · cut · outsourcing | jobs, cut, outsourcing, eds, tech, software, services, computer | 818 | Sci/Tech | 53% |
+| 96 | warming · climate · arctic | warming, climate, arctic, global, change, emissions, pollution, greenhouse | 791 | Sci/Tech | 76% |
+| 87 | nobel · science · robot | nobel, science, robot, prize, robots, evolution, language, museum | 789 | Sci/Tech | 71% |
+| 30 | linux · source · open | linux, source, open, microsoft, ballmer, windows, software, operating | 773 | Sci/Tech | 96% |
+| 78 | scientists · dna · human | scientists, dna, human, fossil, humans, species, ancient, genetic | 740 | Sci/Tech | 92% |
+| 84 | palmone · treo · palmsource | palmone, treo, palmsource, briefly, roundup, plus, palm, handheld | 695 | Sci/Tech | 94% |
+| 97 | species · bird · fish | species, bird, fish, birds, scientists, study, endangered, extinction | 655 | Sci/Tech | 92% |
+| 95 | flu · bird · whales | flu, bird, whales, thailand, shark, wildlife, whale, species | 632 | Sci/Tech | 52% |
+| 29 | sap · software · crm | sap, software, crm, jboss, source, services, web, enterprise | 573 | Sci/Tech | 93% |
+| 25 | sun · microsystems · solaris | sun, microsystems, solaris, java, source, operating, open, microsoft | 458 | Sci/Tech | 95% |
