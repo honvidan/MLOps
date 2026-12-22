@@ -69,7 +69,9 @@ def expected_calibration_error(y_true, proba, classes, n_bins: int = 15) -> floa
     return float(ece)
 
 
-def classification_metrics(y_true, proba, classes, ood_threshold: float | None = None) -> dict:
+def classification_metrics(y_true, proba, classes, ood_threshold: float | None = None,
+                           score: np.ndarray | None = None) -> dict:
+    """`score`: điểm trong miền so với `ood_threshold` (mặc định là xác suất cực đại)."""
     classes = np.asarray(classes)
     y_true = np.asarray(y_true)
     pred = classes[proba.argmax(1)]
@@ -86,7 +88,7 @@ def classification_metrics(y_true, proba, classes, ood_threshold: float | None =
     for c, v in zip(classes, per_class):
         m[f"f1_{_slug(c)}"] = float(v)
     if ood_threshold is not None:
-        keep = proba.max(1) >= ood_threshold
+        keep = (proba.max(1) if score is None else np.asarray(score)) >= ood_threshold
         m["coverage"] = float(keep.mean())
         m["selective_accuracy"] = float((pred[keep] == y_true[keep]).mean()) if keep.any() else 0.0
     return m

@@ -41,6 +41,7 @@ Khi một văn bản bị đánh dấu `unknown`, hệ thống bật `is_out_of_
    * `max(predict_proba) < ood_threshold`.
    * Ngưỡng hiện tại của model `baseline v1` là **`0.5714` (`57.14%`)** (lưu trong `models/baseline/metadata.json`).
    * Ngưỡng này được hiệu chỉnh tự động trên tập `validation` để giữ lại đúng **95%** văn bản tin tức hợp lệ (`OOD_TARGET_COVERAGE = 0.95`).
+   * Model Transformer với `ood_method: mahalanobis` (params.yaml) **thay** điều kiện này bằng `ood_reason = "far_from_topics"`: khoảng cách Mahalanobis từ vector của bài tới tâm chủ đề gần nhất quá xa. Ngưỡng vẫn lấy từ validation để giữ 95% tin. Lưu ý: tin nằm giữa hai chủ đề (xác suất thấp nhưng vẫn là tin tức) không còn bị chuyển người duyệt chỉ vì xác suất thấp.
 
 ---
 

@@ -153,6 +153,7 @@ class TopicList(BaseModel):
 class ModelInfo(BaseModel):
     model_name: str | None
     version: str | None
+    base_checkpoint: str | None = Field(None, description="Checkpoint gốc của model Transformer, vd. roberta-base")
     ood_threshold: float
     labels: list[str]
     routing: dict[str, str]

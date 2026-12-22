@@ -2,6 +2,7 @@
 registry, phục vụ, giải thích, retrain từ champion. Bỏ qua nếu chưa cài torch/transformers."""
 import json
 
+import numpy as np
 import pytest
 
 from docclass import config
@@ -55,9 +56,34 @@ def test_train_register_and_serve(distil_ws, monkeypatch):
     monkeypatch.setenv("MODEL_NAME", "distilbert")
     pred = Predictor.load()
     assert pred.name == "distilbert"
+    assert meta["ood_method"] == "mahalanobis" and pred.has_ood_scorer and clf.ood_scorer is not None
+    proba, score = pred.model.predict_proba_and_score(["the team won the game", "stocks fell"])
+    np.testing.assert_allclose(proba, pred.model.predict_proba(["the team won the game", "stocks fell"]), atol=1e-6)
+    assert ((score > 0) & (score <= 1)).all()
     r = pred.predict(["the team won the game"])[0]
     assert r["oov_ratio"] == 0.0 and r["label"] in pred.classes + ["unknown"]
     assert pred.explain("the team won the game", method="auto", num_samples=60)["method"] == "lime"
+
+
+def test_only_all_caps_text_is_normalised():
+    from docclass.transformer import _is_shouting
+    assert _is_shouting("OIL PRICES CLIMB TO A RECORD HIGH")
+    assert not _is_shouting("Oil prices climb as OPEC and NATO meet") and not _is_shouting("NASA")
+
+
+def test_pretrained_skips_training_and_keeps_weights(distil_ws, monkeypatch, tmp_path):
+    from docclass import train_distilbert
+    from docclass.transformer import TransformerClassifier
+    src = tmp_path / "from_colab"
+    clf = TransformerClassifier.load(config.MODELS_DIR / "distilbert")
+    clf.ood_scorer = None                                     # model tải từ Colab chưa có scorer
+    clf.save(src)
+    assert not (src / "ood_scorer.npz").exists()
+    monkeypatch.setattr(train_distilbert, "fine_tune", lambda *a, **k: pytest.fail("không được train lại"))
+    meta = train_distilbert.run(pretrained=src, log_model=False)
+    new = TransformerClassifier.load(config.MODELS_DIR / "distilbert")
+    assert new.ood_scorer is not None and "train_time_s" not in meta["metrics"]
+    np.testing.assert_allclose(new.predict_logits(["stocks fell"]), clf.predict_logits(["stocks fell"]), atol=1e-5)
 
 
 def test_retrain_distilbert_from_champion(distil_ws, monkeypatch):
@@ -77,6 +103,8 @@ def test_retrain_distilbert_from_champion(distil_ws, monkeypatch):
     assert res["model_name"] == "distilbert" and res["status"] == "promoted", res
     meta = json.loads((config.MODELS_DIR / "distilbert" / "metadata.json").read_text())
     assert meta["trigger"] == "drift" and meta["retrained_from"]
+    assert meta["ood_method"] == "mahalanobis" and (config.MODELS_DIR / "distilbert" / "ood_scorer.npz").exists()
+    assert meta["base_checkpoint"] == "ckpt"                  # vẫn nhớ checkpoint gốc sau khi retrain
     assert "temperature" in meta
     assert list((config.MODELS_DIR / "archive").glob("distilbert_v*"))
 

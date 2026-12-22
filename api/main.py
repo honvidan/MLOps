@@ -132,8 +132,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="AG News Classification API",
-    description=("Phân loại tin tức theo 4 chủ đề AG News (World, Sports, Business, Sci/Tech) bằng DistilBERT "
-                 "(champion) hoặc TF-IDF + LogReg (baseline). Phát hiện văn bản ngoài miền (trả `unknown`, "
+    description=("Phân loại tin tức theo 4 chủ đề AG News (World, Sports, Business, Sci/Tech) bằng model "
+                 "Transformer (champion) hoặc TF-IDF + LogReg (baseline). Phát hiện văn bản ngoài miền (trả `unknown`, "
                  "chuyển human-review), giải thích bằng LIME, thu nhãn sửa có kiểm duyệt (kèm chủ đề con tuỳ chọn) để "
                  "retrain tự động, và tìm bài gần nghĩa trong dữ liệu (semantic search)."),
     version="1.1.0",
@@ -203,7 +203,8 @@ def model_info():
     p = _get_bundle().predictor
     m = p.metadata
     champ = read_champion() or {}
-    return ModelInfo(model_name=m.get("model_name"), version=str(m.get("version")), ood_threshold=p.ood.threshold,
+    return ModelInfo(model_name=m.get("model_name"), version=str(m.get("version")),
+                     base_checkpoint=m.get("base_checkpoint"), ood_threshold=p.ood.threshold,
                      labels=p.classes, routing=config.ROUTING, metrics=m.get("metrics", {}),
                      trained_at=m.get("trained_at"), champion=champ.get("champion"),
                      challenger=champ.get("challenger"), registered_model=config.REGISTERED_MODEL_NAME)

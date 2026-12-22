@@ -174,6 +174,10 @@ def train_challenger(name: str, meta: dict, train: pd.DataFrame, val: pd.DataFra
                       val_texts=val["text"].tolist(), val_labels=val["label"].tolist(), **ft_params)
     if ft_params.get("calibrate_temperature", True) and len(val) > 0:
         model.calibrate(val["text"].tolist(), val["label"].tolist())
+    if ft_params.get("ood_method") == "mahalanobis":
+        # Vector đã đổi sau khi fine-tune nên phải học lại scorer
+        model.fit_ood(aug["text"].tolist(), aug["label"].tolist(), val["text"].tolist(),
+                      load_params("eval").get("ood_target_coverage", config.OOD_TARGET_COVERAGE))
     model.save(out)
     return model, ft_params, aug
 
@@ -324,7 +328,8 @@ def run(min_feedback: int | None = None, force: bool = False, trigger: str = "ma
                 model_dir(name), challenger, name, run_.info.run_id, uri, threshold, metrics,
                 params, train, p_val, write_report=False,
                 ref_df=aug_df[["text", "label"]], ref_confidences=adapted_conf,
-                extra={"version": version, "retrained_from": meta.get("version"),
+                extra={**({"base_checkpoint": meta["base_checkpoint"]} if meta.get("base_checkpoint") else {}),
+                       "version": version, "retrained_from": meta.get("version"),
                        "feedback_rows": int(len(fb_train)), "historical_feedback_rows": int(len(hist_fb)),
                        "trigger": trigger},
             )

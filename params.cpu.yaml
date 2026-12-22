@@ -40,6 +40,7 @@ distilbert:
   warmup_ratio: 0.1
   max_length: 256
   truncation_strategy: head_tail
+  ood_method: mahalanobis
   calibrate_temperature: true
   device: cpu
   fp16: false
