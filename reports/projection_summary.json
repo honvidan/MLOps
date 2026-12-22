@@ -1,0 +1,17 @@
+{
+  "n_points": 1500,
+  "method": "t-SNE (perplexity <= 30, init=pca)",
+  "axis_note": "Toạ độ chỉ là kết quả phép chiếu t-SNE, không mang ý nghĩa",
+  "panels": {
+    "tfidf": {
+      "source": "TF-IDF của baseline, SVD 50 chiều",
+      "silhouette_cosine": 0.040438704908839565
+    },
+    "distilbert": {
+      "skipped": "Không có checkpoint DistilBERT ở models/distilbert: bỏ qua hình DistilBERT. Giải nén model vào models/distilbert (hoặc truyền --distilbert PATH) rồi chạy lại."
+    }
+  },
+  "figures": [
+    "projection_tfidf.png"
+  ]
+}

@@ -50,6 +50,7 @@ flowchart LR
 | Drift | PSI độ dài, JS từ vựng, OOV, PSI nhãn dự đoán, PSI độ tự tin (bộ đệm RAM đã che PII) | `src/docclass/drift.py`, `api/monitoring.py` |
 | Continuous training | Cổng duyệt `verified` + lọc spam/bỏ phiếu đa số (`min_consensus_ratio=0.67`), cách ly mẫu trùng `test` (giữ `test` bất biến), Replay phân tầng đa chiều + bộ nhớ feedback lịch sử, siết dung sai theo phương sai `fb_hold`, tính lại `reference_stats.json` & đồng bộ `dvc commit` | `src/docclass/feedback.py`, `scheduler.py`, `retrain.py` |
 | Fairness | Theo chủ đề, nguồn tin, counterfactual giới tính và quốc gia | `src/docclass/fairness.py` |
+| Hình chiếu 2D | t-SNE của TF-IDF (SVD 50 chiều) và `[CLS]` DistilBERT, silhouette trên không gian gốc | `src/docclass/projection.py` |
 
 ## 3. Luồng dữ liệu
 

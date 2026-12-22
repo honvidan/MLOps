@@ -74,6 +74,7 @@ Chi tiết thiết kế và trade-off: [ARCHITECTURE.md](ARCHITECTURE.md).
 │   ├── champion.py           #   stage select: champion/challenger + Model Registry
 │   ├── experiments.py        #   9 cấu hình baseline + learning curve, log MLflow
 │   ├── figures.py            #   biểu đồ đánh giá -> reports/figures/
+│   ├── projection.py         #   hình chiếu 2D TF-IDF và DistilBERT (t-SNE) cho slide
 │   ├── retrain.py            #   continuous training: challenger vs champion, promote có điều kiện
 │   ├── scheduler.py          #   retrain tự động khi có drift / đủ feedback
 │   ├── drift.py              #   PSI độ dài, JS từ vựng, PSI nhãn, PSI độ tự tin
@@ -191,6 +192,8 @@ Kết quả lần chạy đầy đủ trên Colab GPU T4 ngày 20/12/2026 (`para
 Thí nghiệm chọn cấu hình (9 run baseline, log MLflow), learning curve và biểu đồ đánh giá (confusion matrix, reliability, coverage) ở [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md); chạy lại bằng `make experiments` rồi `make figures`.
 
 ![Learning curve](reports/figures/learning_curve.png)
+
+Hình chiếu dữ liệu xuống 2 chiều (cho slide phần dữ liệu): `make projection` vẽ `reports/figures/projection_tfidf.png`, `projection_distilbert.png` và hình gộp hai bên `projection_2d.png` (t-SNE trên 1.500 bài test). TF-IDF cho các chủ đề dính thành cụm, chồng lấn nhiều; DistilBERT tách rõ hơn. Số trên trục chỉ là toạ độ sau phép chiếu nên đã ẩn đi. Hình DistilBERT cần checkpoint trong `models/distilbert` (không có thì chỉ vẽ TF-IDF và ghi lý do vào `reports/projection_summary.json`).
 
 ## 7. Retrain tự động và drift
 
