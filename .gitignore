@@ -20,6 +20,7 @@ mlflow.db
 /data/feedback/
 /models/baseline
 /models/distilbert
+/models/roberta
 /models/search_index
 /models/archive/
 /models/.candidate/

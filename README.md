@@ -130,7 +130,7 @@ python -m docclass.train_distilbert --train-sample 0 --epochs 2 --batch-size 32 
 Đã có sẵn model fine-tune trên cùng tập train (vd. `roberta_base/model` do notebook so sánh 8 model lưu trên Drive) thì không cần train lại:
 
 ```bash
-python -m docclass.train_distilbert --pretrained <thư mục model>   # hiệu chỉnh, học ngưỡng ngoài miền, chấm lại
+python -m docclass.train_roberta --pretrained <thư mục model>      # hiệu chỉnh, học ngưỡng ngoài miền, chấm lại
 python -m docclass.champion && python -m docclass.fairness        # chọn champion
 python -m pytest tests/test_model_validation.py                   # bộ kiểm tra trước deploy
 dvc commit -f                                                     # ghi nhận, để `dvc repro` không train lại

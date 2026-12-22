@@ -56,7 +56,9 @@ jobs:
         run: FORCE_TRAIN=1 SKIP_DISTILBERT=1 MODELS_DIR=models sh scripts/run_pipeline.sh
       - name: Baseline + DistilBERT (CPU) -> select champion -> fairness
         if: ${{ env.MODE == 'distilbert-cpu' }}
-        run: dvc repro
+        run: |
+          dvc repro train_baseline train_distilbert      # bỏ qua RoBERTa: quá chậm trên CPU của runner
+          python -m docclass.champion && python -m docclass.fairness
       - name: Metrics
         run: |
           echo "## ${MODE} (${PARAMS_FILE})" >> "$GITHUB_STEP_SUMMARY"

@@ -20,15 +20,16 @@ def tiny_checkpoint(tmp_path_factory):
     return build(tmp_path_factory.mktemp("tiny") / "ckpt", texts, vocab_size=3000, dim=32, layers=1)
 
 
-@pytest.fixture
-def distil_ws(workspace, tiny_checkpoint, monkeypatch):
+@pytest.fixture(params=["distilbert", "roberta"])
+def distil_ws(request, workspace, tiny_checkpoint, monkeypatch):
+    """Hai model dùng chung code: distilbert chấm OOD bằng xác suất cực đại, roberta bằng Mahalanobis."""
     from docclass import champion, train_baseline, train_distilbert
     from docclass import params as params_mod
     real = params_mod.load_params
 
     def fake(section=None, path=None):
         p = real(section, path)
-        if section == "distilbert":
+        if section in ("distilbert", "roberta"):
             p.update(checkpoint=str(tiny_checkpoint), train_sample=1200, epochs=1, lr=5e-4, batch_size=32,
                      max_length=64)
         if section == "eval":
@@ -39,27 +40,34 @@ def distil_ws(workspace, tiny_checkpoint, monkeypatch):
     for mod in ("docclass.training", "docclass.train_distilbert", "docclass.champion", "docclass.retrain"):
         monkeypatch.setattr(f"{mod}.load_params", fake)
     train_baseline.run(sample=2000)
-    meta = train_distilbert.run()
+    meta = train_distilbert.run(name=request.param)
     info = champion.run()
     return workspace, meta, info
 
 
 def test_train_register_and_serve(distil_ws, monkeypatch):
-    from docclass.model_io import load_from_registry
+    from docclass.model_io import load_from_registry, load_registry_artifacts
+    from docclass.ood import predict_with_score
     from docclass.predictor import Predictor
     _, meta, info = distil_ws
-    assert meta["model_uri"] and set(info["versions"]) == {"baseline", "distilbert"}
-    assert (config.REPORTS_DIR / "metrics_distilbert.json").exists()
-    clf = load_from_registry(f"models:/{config.REGISTERED_MODEL_NAME}/{info['versions']['distilbert']}")
+    name = meta["model_name"]
+    mahalanobis = name == "roberta"
+    assert meta["model_uri"] and set(info["versions"]) == {"baseline", name}
+    assert (config.REPORTS_DIR / f"metrics_{name}.json").exists()
+    clf = load_from_registry(f"models:/{config.REGISTERED_MODEL_NAME}/{info['versions'][name]}")
     assert clf.predict_proba(["stocks fell"]).shape == (1, 4)
 
-    monkeypatch.setenv("MODEL_NAME", "distilbert")
+    monkeypatch.setenv("MODEL_NAME", name)
     pred = Predictor.load()
-    assert pred.name == "distilbert"
-    assert meta["ood_method"] == "mahalanobis" and pred.has_ood_scorer and clf.ood_scorer is not None
-    proba, score = pred.model.predict_proba_and_score(["the team won the game", "stocks fell"])
-    np.testing.assert_allclose(proba, pred.model.predict_proba(["the team won the game", "stocks fell"]), atol=1e-6)
+    assert pred.name == name
+    assert meta["ood_method"] == ("mahalanobis" if mahalanobis else "max_proba")
+    assert pred.has_ood_scorer == mahalanobis and (clf.ood_scorer is not None) == mahalanobis
+    texts = ["the team won the game", "stocks fell"]
+    proba, score = predict_with_score(pred.model, texts)
+    np.testing.assert_allclose(proba, pred.model.predict_proba(texts), atol=1e-6)
     assert ((score > 0) & (score <= 1)).all()
+    _, reg_meta, _ = load_registry_artifacts(f"models:/{config.REGISTERED_MODEL_NAME}/{info['versions'][name]}")
+    assert reg_meta["model_name"] == name
     r = pred.predict(["the team won the game"])[0]
     assert r["oov_ratio"] == 0.0 and r["label"] in pred.classes + ["unknown"]
     assert pred.explain("the team won the game", method="auto", num_samples=60)["method"] == "lime"
@@ -74,15 +82,16 @@ def test_only_all_caps_text_is_normalised():
 def test_pretrained_skips_training_and_keeps_weights(distil_ws, monkeypatch, tmp_path):
     from docclass import train_distilbert
     from docclass.transformer import TransformerClassifier
+    name = distil_ws[1]["model_name"]
     src = tmp_path / "from_colab"
-    clf = TransformerClassifier.load(config.MODELS_DIR / "distilbert")
+    clf = TransformerClassifier.load(config.MODELS_DIR / name)
     clf.ood_scorer = None                                     # model tải từ Colab chưa có scorer
     clf.save(src)
     assert not (src / "ood_scorer.npz").exists()
     monkeypatch.setattr(train_distilbert, "fine_tune", lambda *a, **k: pytest.fail("không được train lại"))
-    meta = train_distilbert.run(pretrained=src, log_model=False)
-    new = TransformerClassifier.load(config.MODELS_DIR / "distilbert")
-    assert new.ood_scorer is not None and "train_time_s" not in meta["metrics"]
+    meta = train_distilbert.run(pretrained=src, log_model=False, name=name)
+    new = TransformerClassifier.load(config.MODELS_DIR / name)
+    assert (new.ood_scorer is not None) == (name == "roberta") and "train_time_s" not in meta["metrics"]
     np.testing.assert_allclose(new.predict_logits(["stocks fell"]), clf.predict_logits(["stocks fell"]), atol=1e-5)
 
 
@@ -92,24 +101,25 @@ def test_retrain_distilbert_from_champion(distil_ws, monkeypatch):
     from docclass.retrain import run
     from docclass.training import eval_sets
     from docclass.transformer import TransformerClassifier, _encode_batch
-    tmp, _, info = distil_ws
-    write_champion({**info, "champion": "distilbert", "challenger": "baseline"})
+    tmp, meta0, info = distil_ws
+    name = meta0["model_name"]
+    write_champion({**info, "champion": name, "challenger": "baseline"})
     store = FeedbackStore(tmp / "fb.db")
     # Lấy feedback từ tập val (ngoài tập test chuẩn) để kiểm thử đúng luồng chống leakage test
     for _, row in eval_sets()[1].sample(30, random_state=0).iterrows():
         store.add(row["text"], row["label"], predicted_label="World")
     res = run(min_feedback=10, store=store, replay_sample=300, tolerance=1.0, trigger="drift",
               drift={"vocab_js": 0.3})
-    assert res["model_name"] == "distilbert" and res["status"] == "promoted", res
-    meta = json.loads((config.MODELS_DIR / "distilbert" / "metadata.json").read_text())
+    assert res["model_name"] == name and res["status"] == "promoted", res
+    meta = json.loads((config.MODELS_DIR / name / "metadata.json").read_text())
     assert meta["trigger"] == "drift" and meta["retrained_from"]
-    assert meta["ood_method"] == "mahalanobis" and (config.MODELS_DIR / "distilbert" / "ood_scorer.npz").exists()
+    assert (config.MODELS_DIR / name / "ood_scorer.npz").exists() == (name == "roberta")
     assert meta["base_checkpoint"] == "ckpt"                  # vẫn nhớ checkpoint gốc sau khi retrain
     assert "temperature" in meta
-    assert list((config.MODELS_DIR / "archive").glob("distilbert_v*"))
+    assert list((config.MODELS_DIR / "archive").glob(f"{name}_v*"))
 
     # Kiểm tra Head+Tail truncation giữ cả phần mở đầu và phần kết bài dài
-    clf = TransformerClassifier.load(config.MODELS_DIR / "distilbert")
+    clf = TransformerClassifier.load(config.MODELS_DIR / name)
     long_text = " ".join(["stocks"] * 40 + ["middle"] * 80 + ["market"] * 20)
     enc = _encode_batch(clf.tokenizer, [long_text], max_length=24, strategy="head_tail")
     assert enc["input_ids"].shape == (1, 24)

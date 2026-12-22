@@ -2,6 +2,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from docclass import config
 from docclass.ood import load_ood_samples
 
 
@@ -25,7 +26,7 @@ def test_model_info(client):
     r = client.get("/model/info").json()
     assert set(r["labels"]) == {"World", "Sports", "Business", "Sci/Tech"}
     assert r["routing"]["unknown"] == "human-review"
-    assert r["champion"] in ("baseline", "distilbert")
+    assert r["champion"] in config.MODEL_NAMES
 
 
 def test_predict_in_domain(client, clear_examples):

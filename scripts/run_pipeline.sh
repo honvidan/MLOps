@@ -3,6 +3,7 @@
 #   FORCE_TRAIN=1        train lại dù đã có @champion trong MLflow Registry hoặc models/champion.json
 #   SKIP_DISTILBERT=1    chỉ train baseline (demo nhanh)
 #   DISTILBERT_ARGS="--train-sample 8000"   ghi đè params.yaml cho DistilBERT
+#   TRAIN_ROBERTA=1      train thêm RoBERTa (rất chậm nếu không có GPU); ROBERTA_ARGS="--pretrained DIR" để dùng model sẵn
 set -e
 if [ "${FORCE_TRAIN:-0}" != "1" ]; then
   HAS_REGISTRY_CHAMPION=$(python - <<'PY'
@@ -32,6 +33,9 @@ python -m docclass.validation
 python -m docclass.train_baseline ${BASELINE_ARGS}
 if [ "${SKIP_DISTILBERT:-0}" != "1" ]; then
   python -m docclass.train_distilbert ${DISTILBERT_ARGS}
+fi
+if [ "${TRAIN_ROBERTA:-0}" = "1" ]; then
+  python -m docclass.train_roberta ${ROBERTA_ARGS}
 fi
 python -m docclass.champion
 python -m docclass.fairness

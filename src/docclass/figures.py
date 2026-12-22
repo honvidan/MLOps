@@ -23,9 +23,9 @@ from docclass import config
 
 log = logging.getLogger(__name__)
 
-# Bảng màu: slot 1 xanh dương cho baseline, slot 2 cam cho DistilBERT (cố định theo model, không theo thứ hạng).
-COLORS = {"baseline": "#257de0", "distilbert": "#f47230", "distilbert_cpu_8k": "#f47230"}
-LABELS = {"baseline": "TF-IDF + LogReg", "distilbert": "DistilBERT"}
+# Bảng màu: xanh dương cho baseline, cam cho DistilBERT, xanh lá cho RoBERTa (cố định theo model, không theo thứ hạng).
+COLORS = {"baseline": "#257de0", "distilbert": "#f47230", "distilbert_cpu_8k": "#f47230", "roberta": "#1d9e75"}
+LABELS = {"baseline": "TF-IDF + LogReg", "distilbert": "DistilBERT", "roberta": "RoBERTa"}
 TEXT, TEXT_2, GRID = "#191919", "#666666", "#e6e6e6"
 BLUE_RAMP = ["#ffffff", "#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
 
@@ -369,7 +369,7 @@ def main(argv: list[str] | None = None) -> list[Path]:
         in_texts = test["text"].sample(min(1000, len(test)), random_state=0).tolist()  # như evaluate_model
         ood = load_ood_groups()
         preds, thresholds, ood_res = {}, {}, {}
-        for name in ("baseline", "distilbert"):
+        for name in config.MODEL_NAMES:
             if not is_trained(name):
                 log.info("Bỏ qua %s: chưa có model trong %s", name, config.MODELS_DIR)
                 continue

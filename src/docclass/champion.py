@@ -7,7 +7,7 @@ Luật chọn (mục `select` của params.yaml):
    `max_latency_p95_ms_cuda` cho GPU), hoặc đo lại trực tiếp trên thiết bị phục vụ đích khi bật
    `rebenchmark_on_select: true`.
 3. Trong các model đạt `val_macro_f1 >= min_val_macro_f1` và đạt ngưỡng độ trễ, model có `metric`
-   (mặc định `val_macro_f1` trên toàn bộ tập validation) cao nhất là `champion`, còn lại là `challenger`.
+   (mặc định `val_macro_f1` trên toàn bộ tập validation) cao nhất là `champion`, tốt nhì là `challenger`.
 """
 from __future__ import annotations
 
@@ -61,7 +61,10 @@ def decide(candidates: dict[str, dict], metric: str = "val_macro_f1", max_latenc
     pool = eligible or list(candidates)
     ranked = sorted(pool, key=lambda n: candidates[n].get(metric, 0), reverse=True)
     champion = ranked[0]
-    challenger = next((n for n in candidates if n != champion), None)
+    # Challenger là model tốt nhất còn lại (ưu tiên model đủ điều kiện)
+    rest = sorted((n for n in candidates if n != champion),
+                  key=lambda n: (n in eligible, candidates[n].get(metric, 0)), reverse=True)
+    challenger = rest[0] if rest else None
     reasons["rule"] = (f"cao nhất {metric} trong các model đủ điều kiện (val_macro_f1 >= {min_val_macro_f1}, "
                        f"p95_cpu <= {max_latency_p95_ms}ms"
                        + (f", p95_cuda <= {max_latency_p95_ms_cuda}ms" if max_latency_p95_ms_cuda else "")
@@ -164,7 +167,7 @@ def write_comparison(info: dict) -> None:
     lines += ["| Model | Vai trò | Train rows | Device | " + " | ".join(COLS) + " |",
               "|---" * (len(COLS) + 4) + "|"]
     for n, m in info["metrics"].items():
-        role = "**champion**" if n == info["champion"] else "challenger"
+        role = "**champion**" if n == info["champion"] else "challenger" if n == info["challenger"] else ""
         tr = str(info.get("train_rows", {}).get(n, "-"))
         dev = str(info.get("latency_devices", {}).get(n, "cpu"))
 

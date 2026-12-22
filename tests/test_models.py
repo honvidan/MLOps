@@ -85,3 +85,12 @@ def test_select_stage_writes_champion(workspace):
     assert json.loads((config.MODELS_DIR / "champion.json").read_text())["champion"] == "distilbert"
     assert json.loads((config.MODELS_DIR / "reference_stats.json").read_text())["name"] == "distilbert"
     assert (config.REPORTS_DIR / "model_comparison.md").exists()
+
+
+def test_challenger_is_second_best_of_three():
+    c = {"baseline": {"val_macro_f1": 0.92, "latency_p95_ms": 1},
+         "distilbert": {"val_macro_f1": 0.945, "latency_p95_ms": 20},
+         "roberta": {"val_macro_f1": 0.949, "latency_p95_ms": 55}}
+    assert decide(c)[:2] == ("roberta", "distilbert")
+    c["roberta"]["latency_p95_ms"] = 900
+    assert decide(c)[:2] == ("distilbert", "baseline")
