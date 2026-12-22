@@ -189,6 +189,8 @@ class SemanticIndex:
         self.articles = articles.reset_index(drop=True)
         self.encoder = encoder
         self.meta = meta or {}
+        self.topics: dict[int, dict] = {}  # cụm chủ đề từ `make topics` (tuỳ chọn), xem docclass.topics
+        self.topic_ids: np.ndarray | None = None
 
     def __len__(self) -> int:
         return len(self.articles)
@@ -208,6 +210,13 @@ class SemanticIndex:
                 "splits": sorted(articles["split"].unique().tolist()) if "split" in articles else []}
         return cls(vectors, articles, enc, meta)
 
+    def topic_of(self, row: int) -> str | None:
+        """Tên cụm của một bài; None nếu chưa phân cụm hoặc bài không thuộc cụm nào."""
+        if self.topic_ids is None:
+            return None
+        topic = self.topics.get(int(self.topic_ids[row]))
+        return topic["name"] if topic else None
+
     def search(self, query: str, k: int = 5) -> list[dict]:
         if not str(query).strip():
             raise ValueError("query rỗng")
@@ -217,7 +226,8 @@ class SemanticIndex:
         top = np.argpartition(-scores, k - 1)[:k]
         top = top[np.argsort(-scores[top], kind="stable")]
         rows = self.articles.iloc[top]
-        return [{"rank": r + 1, "score": float(scores[i]), **{c: str(row[c]) for c in self.COLUMNS if c in row}}
+        return [{"rank": r + 1, "score": float(scores[i]), "topic": self.topic_of(i),
+                 **{c: str(row[c]) for c in self.COLUMNS if c in row}}
                 for r, (i, (_, row)) in enumerate(zip(top, rows.iterrows()))]
 
     def save(self, out_dir: Path | None = None) -> Path:
@@ -239,7 +249,12 @@ class SemanticIndex:
         encoder = enc_cls.load(d, meta)
         articles = pd.read_csv(d / "articles.csv", keep_default_na=False, dtype=str)
         vectors = np.load(d / "vectors.npy").astype(np.float32)
-        return cls(vectors, articles, encoder, meta)
+        idx = cls(vectors, articles, encoder, meta)
+        from docclass.topics import load_topics
+        loaded = load_topics(d, meta, len(idx))
+        if loaded:
+            idx.topics, idx.topic_ids = {t["id"]: t for t in loaded[0]["topics"]}, loaded[1]
+        return idx
 
 
 def articles_from_dataset(splits: tuple[str, ...] = ("train", "val", "test"), sample: int | None = None,
@@ -283,7 +298,8 @@ def main(argv: list[str] | None = None) -> None:
     else:
         idx = SemanticIndex.load(a.index)
         for hit in idx.search(a.text, k=a.k):
-            print(f"{hit['rank']}. [{hit['score']:.3f}] ({hit['label']}) {hit['text'][:160]}")
+            topic = f" | {hit['topic']}" if hit["topic"] else ""
+            print(f"{hit['rank']}. [{hit['score']:.3f}] ({hit['label']}{topic}) {hit['text'][:160]}")
 
 
 if __name__ == "__main__":

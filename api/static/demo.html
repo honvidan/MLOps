@@ -38,7 +38,7 @@
 
 <h3 style="margin-top:2.5rem">Tìm bài gần nghĩa (semantic search)</h3>
 <p class="muted">Nhập một câu hoặc vài từ khoá. Hệ thống mã hoá câu thành vector rồi trả về các bài AG News trong dữ liệu
-có cosine similarity cao nhất. Tính năng này độc lập với phân loại.</p>
+có cosine similarity cao nhất. Tính năng này độc lập với phân loại. Chữ trong ngoặc vuông là cụm chủ đề tự tìm (HDBSCAN).</p>
 <div>
   <input type="text" id="q" style="width:70%" value="war bomb Iran kill people">
   <select id="k"><option>3</option><option selected>5</option></select>
@@ -121,7 +121,8 @@ async function doSearch() {
   if (!r.ok) { document.getElementById('hits').innerHTML = '<div class="card">' + esc(JSON.stringify(d.detail || d)) + '</div>'; return; }
   let html = '<div class="card"><div class="muted">Encoder ' + esc(d.encoder) + ' · ' + d.index_size.toLocaleString() + ' bài trong chỉ mục</div>';
   for (const h of d.results) {
-    html += '<div class="hit"><span class="score">' + h.score.toFixed(3) + '</span> <b>' + esc(h.label) + '</b> · ' + esc(h.text) + '</div>';
+    html += '<div class="hit"><span class="score">' + h.score.toFixed(3) + '</span> <b>' + esc(h.label) + '</b>' +
+      (h.topic ? ' <span class="muted">[' + esc(h.topic) + ']</span>' : '') + ' · ' + esc(h.text) + '</div>';
   }
   document.getElementById('hits').innerHTML = html + '</div>';
 }

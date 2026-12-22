@@ -47,6 +47,7 @@ from api.schemas import (
     SubtopicCreate,
     SubtopicCreated,
     SubtopicList,
+    TopicList,
     VerifyFeedbackRequest,
 )
 from docclass import config
@@ -316,6 +317,18 @@ def search(req: SearchRequest):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return SearchResponse(query=req.query, encoder=str(idx.meta.get("encoder")), index_size=len(idx),
                           results=hits)
+
+
+@app.get("/topics", response_model=TopicList, tags=["semantic search"])
+def topics(label: str | None = None):
+    """Các cụm chủ đề tự tìm bằng HDBSCAN trên kho bài, cụm nhiều bài đứng trước (lọc theo nhãn nếu truyền `label`)."""
+    if label is not None and label not in config.LABELS:
+        raise HTTPException(status_code=422, detail=f"label phải thuộc {config.LABELS}")
+    found = _get_search_index().topics
+    if not found:
+        raise HTTPException(status_code=503, detail="Chưa có cụm chủ đề. Chạy `make topics` rồi khởi động lại API.")
+    items = [t for t in found.values() if label in (None, t["label"])]
+    return TopicList(n_topics=len(items), topics=sorted(items, key=lambda t: -t["n_articles"]))
 
 
 @app.get("/drift", tags=["ops"])

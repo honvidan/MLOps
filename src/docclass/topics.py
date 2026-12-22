@@ -1,0 +1,210 @@
+"""Phân cụm kho bài và đặt tên cụm (HDBSCAN), rồi gắn tên cụm vào kết quả semantic search.
+
+    python -m docclass.topics            # hoặc: make topics (cần chạy `make search-index` trước)
+
+Các bước:
+1. Lấy mẫu phân tầng 12.000 bài từ chỉ mục semantic search, dùng lại vector đã có (không mã hoá lại).
+2. t-SNE xuống 2 chiều rồi HDBSCAN. Số cụm do thuật toán tự tìm; bài không thuộc vùng dày nào là nhiễu.
+3. Đặt tên cụm bằng từ khoá: từ có TF-IDF trung bình trong cụm cao hơn hẳn phần còn lại của mẫu.
+4. Gán mọi bài trong chỉ mục về cụm có tâm gần nhất trong không gian vector gốc. Bài nằm xa tâm hơn 90% thành viên
+   của cụm thì không gán (-1), để không ép bài lạ vào một chủ đề.
+
+Phân cụm **không dùng nhãn và không train lại model phân loại**; nhãn chỉ dùng để đo độ thuần của cụm. t-SNE bóp méo
+khoảng cách và mật độ, nên số cụm và ranh giới cụm phụ thuộc tham số: dùng để khám phá và gợi ý, không phải nhãn chuẩn.
+
+Đầu ra: `topics.json` + `topic_ids.npy` trong thư mục chỉ mục (`/search` và `/topics` đọc), `reports/topics.md`,
+`reports/topics_summary.json` và `reports/figures/topics_hdbscan.png`.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from docclass import config
+
+log = logging.getLogger(__name__)
+
+NOISE = -1
+# Tên hãng tin và mảnh HTML còn sót: xuất hiện khắp nơi nên không giúp phân biệt cụm
+NEWS_STOPWORDS = {"reuters", "ap", "afp", "said", "says", "new", "quot", "lt", "gt", "http", "www", "com", "href",
+                  "fullquote", "year", "years", "ticker", "quote", "profile", "research"}
+
+
+def cluster_2d(xy: np.ndarray, min_cluster_size: int = 50, min_samples: int = 10) -> np.ndarray:
+    from sklearn.cluster import HDBSCAN
+
+    return HDBSCAN(min_cluster_size=min_cluster_size, min_samples=min_samples, copy=True).fit_predict(xy)
+
+
+def cluster_keywords(texts: list[str], ids: np.ndarray, top: int = 8, min_df: int = 3) -> dict[int, list[str]]:
+    """Từ khoá đặc trưng của từng cụm: TF-IDF trung bình trong cụm trừ trung bình ngoài cụm (kể cả bài nhiễu).
+
+    Lấy hiệu thay vì chỉ lấy TF-IDF cao nhất trong cụm, vì từ chung như "game" cao ở mọi cụm thể thao."""
+    from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
+
+    vec = TfidfVectorizer(stop_words=sorted(ENGLISH_STOP_WORDS | NEWS_STOPWORDS), min_df=min_df,
+                          token_pattern=r"(?u)\b[a-zA-Z]{3,}\b")
+    T = vec.fit_transform(texts)
+    words, total = vec.get_feature_names_out(), np.asarray(T.sum(0)).ravel()
+    out = {}
+    for c in sorted(set(ids.tolist()) - {NOISE}):
+        m = ids == c
+        inside = np.asarray(T[m].sum(0)).ravel()
+        diff = inside / m.sum() - (total - inside) / max(1, len(ids) - m.sum())
+        out[c] = [str(words[i]) for i in diff.argsort()[::-1][:top] if diff[i] > 0]
+    return out
+
+
+def topic_name(keywords: list[str], n: int = 3) -> str:
+    return " · ".join(keywords[:n]) or "(không rõ)"
+
+
+def assign_all(vectors: np.ndarray, sample_rows: np.ndarray, ids: np.ndarray, keep: float = 0.9) -> np.ndarray:
+    """Gán mọi vector (đã chuẩn hoá L2) về tâm cụm gần nhất; xa hơn `keep` phần thành viên của cụm thì là nhiễu."""
+    n_topics = int(ids.max()) + 1
+    out = np.full(len(vectors), NOISE, dtype=np.int16)
+    if n_topics == 0:
+        return out
+    X = vectors[sample_rows]
+    centers = np.stack([X[ids == c].mean(0) for c in range(n_topics)])
+    centers /= np.maximum(np.linalg.norm(centers, axis=1, keepdims=True), 1e-12)
+    floor = np.array([np.quantile(X[ids == c] @ centers[c], 1 - keep) for c in range(n_topics)])
+    sims = vectors @ centers.T
+    best = sims.argmax(1)
+    ok = sims[np.arange(len(vectors)), best] >= floor[best] - 1e-6  # sai số float32 ở đúng ngưỡng
+    out[ok] = best[ok]
+    return out
+
+
+def build_topics(index, n: int = 12_000, min_cluster_size: int = 50, min_samples: int = 10,
+                 seed: int = config.RANDOM_STATE) -> tuple[dict, np.ndarray, pd.DataFrame]:
+    """Trả về (thông tin các cụm, id cụm của mọi bài trong chỉ mục, bảng mẫu có toạ độ 2D để vẽ)."""
+    from docclass.data import stratified_sample
+    from docclass.projection import project_2d
+
+    sample = stratified_sample(index.articles.assign(row=np.arange(len(index))), n, seed)
+    rows = sample["row"].to_numpy()
+    xy = project_2d(index.vectors[rows], seed)
+    ids = cluster_2d(xy, min_cluster_size, min_samples)
+    keywords = cluster_keywords(sample["text"].tolist(), ids, min_df=min(3, max(1, len(sample) // 100)))
+    all_ids = assign_all(index.vectors, rows, ids)
+
+    topics = []
+    for c, kw in keywords.items():
+        members = sample["label"][ids == c]
+        share = members.value_counts(normalize=True)
+        topics.append({"id": int(c), "name": topic_name(kw), "keywords": kw, "label": str(share.index[0]),
+                       "label_share": float(share.iloc[0]), "n_sample": int(len(members)),
+                       "n_articles": int((all_ids == c).sum())})
+    clustered = ids != NOISE
+    agree = float((all_ids[rows][clustered] == ids[clustered]).mean()) if clustered.any() else 0.0
+    info = {"method": "t-SNE 2 chiều + HDBSCAN", "encoder": str(index.meta.get("encoder")),
+            "index_built_at": index.meta.get("built_at"),
+            "params": {"n_sample": len(sample), "min_cluster_size": min_cluster_size, "min_samples": min_samples,
+                       "seed": seed},
+            "n_topics": len(topics), "sample_noise_ratio": float((~clustered).mean()),
+            "mean_label_share": float(np.mean([t["label_share"] for t in topics])) if topics else None,
+            "assign_agreement": agree, "n_articles": len(index),
+            "assigned_ratio": float((all_ids != NOISE).mean()), "topics": topics}
+    return info, all_ids, sample.assign(x=xy[:, 0], y=xy[:, 1], topic=ids)
+
+
+# ---------------------------------------------------------------- lưu / nạp
+def save_topics(info: dict, all_ids: np.ndarray, out_dir: Path) -> None:
+    out = Path(out_dir)
+    np.save(out / "topic_ids.npy", all_ids)
+    (out / "topics.json").write_text(json.dumps(info, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def load_topics(index_dir: Path, meta: dict, n_articles: int) -> tuple[dict, np.ndarray] | None:
+    """None nếu chưa phân cụm, hoặc chỉ mục đã được dựng lại sau lần phân cụm cuối (id cụm không còn khớp bài)."""
+    d = Path(index_dir)
+    if not (d / "topics.json").exists() or not (d / "topic_ids.npy").exists():
+        return None
+    info, ids = json.loads((d / "topics.json").read_text(encoding="utf-8")), np.load(d / "topic_ids.npy")
+    if len(ids) != n_articles or info.get("index_built_at") != meta.get("built_at"):
+        log.warning("Cụm chủ đề ở %s thuộc chỉ mục cũ, bỏ qua. Chạy lại `make topics`.", d)
+        return None
+    return info, ids
+
+
+# ---------------------------------------------------------------- báo cáo
+def plot_topics(sample: pd.DataFrame, info: dict, out: Path, n_names: int = 24) -> Path:
+    from docclass.figures import _plt, _save
+    from docclass.projection import AXIS_NOTE, TOPIC_COLORS
+
+    plt = _plt()
+    fig, ax = plt.subplots(figsize=(12, 9))
+    noise = sample["topic"] == NOISE
+    ax.scatter(sample["x"][noise], sample["y"][noise], s=4, color="#d5d9de", linewidths=0, label="Nhiễu")
+    label_of = {t["id"]: t["label"] for t in info["topics"]}
+    main_label = sample["topic"].map(label_of)
+    for lab in config.LABELS:
+        m = main_label == lab
+        ax.scatter(sample["x"][m], sample["y"][m], s=5, alpha=0.6, color=TOPIC_COLORS[lab], linewidths=0,
+                   label=f"Cụm chủ yếu {lab}")
+    for t in sorted(info["topics"], key=lambda t: -t["n_sample"])[:n_names]:
+        m = sample["topic"] == t["id"]
+        ax.text(sample["x"][m].median(), sample["y"][m].median(), t["name"], fontsize=8, ha="center", va="center",
+                bbox={"boxstyle": "round,pad=0.2", "fc": "white", "ec": "none", "alpha": 0.75})
+    ax.set_title(f"HDBSCAN tìm ra {info['n_topics']} cụm trên {len(sample):,} bài".replace(",", ".")
+                 + f", {info['sample_noise_ratio']:.0%} là nhiễu")
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.grid(False)
+    ax.set_xlabel(AXIS_NOTE, fontsize=9)
+    ax.legend(markerscale=4, loc="upper center", bbox_to_anchor=(0.5, -0.04), ncol=5)
+    return _save(fig, out)
+
+
+def to_markdown(info: dict) -> str:
+    p = info["params"]
+    lines = ["# Cụm chủ đề (HDBSCAN)", "",
+             (f"Sinh bởi `make topics`: {info['method']} trên {p['n_sample']} bài, encoder `{info['encoder']}`, "
+              f"`min_cluster_size={p['min_cluster_size']}`, `min_samples={p['min_samples']}`."), "",
+             f"- Số cụm: **{info['n_topics']}**. Bài nhiễu trong mẫu: **{info['sample_noise_ratio']:.1%}**.",
+             f"- Gán được **{info['assigned_ratio']:.1%}** trong {info['n_articles']} bài của chỉ mục về một cụm.",
+             (f"- Bước gán theo tâm cụm trả lại đúng cụm HDBSCAN cho **{info['assign_agreement']:.1%}** số bài "
+              "đã thuộc cụm trong mẫu."), "",
+             "Tên cụm là 3 từ khoá đặc trưng nhất, do máy ghép. Tỉ lệ là phần bài trong cụm mang nhãn chính đó.", "",
+             "| Cụm | Tên | Từ khoá | Số bài | Nhãn chính | Tỉ lệ |", "|---|---|---|---|---|---|"]
+    for t in sorted(info["topics"], key=lambda t: (config.LABELS.index(t["label"]), -t["n_articles"])):
+        lines.append(f"| {t['id']} | {t['name']} | {', '.join(t['keywords'])} | {t['n_articles']} | {t['label']} | "
+                     f"{t['label_share']:.0%} |")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str] | None = None) -> dict:
+    from docclass.search import SemanticIndex, index_dir
+
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--n", type=int, default=12_000, help="Số bài lấy mẫu để tìm cụm (mặc định 12000)")
+    ap.add_argument("--min-cluster-size", type=int, default=50, help="Lớn hơn thì ít cụm hơn, cụm rộng hơn")
+    ap.add_argument("--min-samples", type=int, default=10)
+    ap.add_argument("--index", type=Path, default=None)
+    ap.add_argument("--reports", type=Path, default=config.REPORTS_DIR)
+    a = ap.parse_args(argv)
+
+    d = Path(a.index or index_dir())
+    info, ids, sample = build_topics(SemanticIndex.load(d), a.n, a.min_cluster_size, a.min_samples)
+    save_topics(info, ids, d)
+    a.reports.mkdir(parents=True, exist_ok=True)
+    (a.reports / "topics.md").write_text(to_markdown(info), encoding="utf-8")
+    (a.reports / "topics_summary.json").write_text(json.dumps(info, indent=2, ensure_ascii=False), encoding="utf-8")
+    try:
+        plot_topics(sample, info, a.reports / "figures" / "topics_hdbscan.png")
+    except ModuleNotFoundError as exc:  # image Docker không có matplotlib (chỉ nằm trong requirements-dev.txt)
+        log.warning("Bỏ qua hình (%s); cụm và báo cáo vẫn được lưu.", exc)
+    print(f"{info['n_topics']} cụm, nhiễu {info['sample_noise_ratio']:.1%}, gán {info['assigned_ratio']:.1%} "
+          f"trong {len(ids)} bài -> {d}")
+    return info
+
+
+if __name__ == "__main__":
+    main()

@@ -51,6 +51,7 @@ flowchart LR
 | Continuous training | Cổng duyệt `verified` + lọc spam/bỏ phiếu đa số (`min_consensus_ratio=0.67`), cách ly mẫu trùng `test` (giữ `test` bất biến), Replay phân tầng đa chiều + bộ nhớ feedback lịch sử, siết dung sai theo phương sai `fb_hold`, tính lại `reference_stats.json` & đồng bộ `dvc commit` | `src/docclass/feedback.py`, `scheduler.py`, `retrain.py` |
 | Fairness | Theo chủ đề, nguồn tin, counterfactual giới tính và quốc gia | `src/docclass/fairness.py` |
 | Semantic search | Chỉ mục vector cho toàn bộ bài AG News (không train lại), `POST /search` trả bài gần nhất theo cosine similarity | `src/docclass/search.py`, `api/main.py` |
+| Cụm chủ đề | t-SNE + HDBSCAN trên vector của chỉ mục tìm kiếm, tên cụm từ từ khoá; `GET /topics`, trường `topic` của `/search` | `src/docclass/topics.py`, `api/main.py` |
 | Chủ đề con | Cột `sub_label` và bảng `subtopics` trong SQLite feedback, `GET/POST /feedback/subtopics`; chỉ lưu, không đưa vào train | `src/docclass/feedback.py`, `api/main.py` |
 | Hình chiếu 2D | t-SNE của TF-IDF (SVD 50 chiều) và `[CLS]` DistilBERT, silhouette trên không gian gốc | `src/docclass/projection.py` |
 
@@ -112,6 +113,20 @@ POST /search {query, k}
 ### 3.6 Chủ đề con trong feedback
 
 `POST /feedback` nhận thêm `sub_label` tuỳ chọn. Bảng `subtopics (parent_label, name)` giữ danh sách cho ô thả xuống; nút "+" gọi `POST /feedback/subtopics`. Tên trùng (không phân biệt hoa thường, kể cả chữ có dấu) được gộp về tên đã có. DB cũ tự được `ALTER TABLE` thêm cột `sub_label` khi mở. Retrain chỉ đọc `text` và `correct_label`, nên model vẫn học 4 nhãn; muốn tự phân loại chủ đề con phải gom đủ nhãn rồi train model mới. `/feedback/stats` có `by_sub_label` để theo dõi đã gom được bao nhiêu.
+
+### 3.7 Cụm chủ đề (HDBSCAN)
+
+`python -m docclass.topics` (`make topics`) dùng lại vector của chỉ mục tìm kiếm, không mã hoá hay train lại gì:
+
+1. Lấy mẫu phân tầng 12.000 bài, t-SNE xuống 2 chiều, chạy HDBSCAN (`min_cluster_size=50`, `min_samples=10`). Số cụm do thuật toán tự tìm, bài nằm giữa các vùng dày là nhiễu.
+2. Đặt tên cụm bằng 3 từ có TF-IDF trong cụm cao hơn phần còn lại nhiều nhất. Lấy hiệu thay vì lấy TF-IDF cao nhất, vì từ như *game* cao ở mọi cụm thể thao.
+3. Gán mọi bài trong chỉ mục về tâm cụm gần nhất trong không gian 384 chiều; xa hơn 90% thành viên của cụm thì để trống.
+
+Kết quả hiện tại nằm ở [reports/topics.md](reports/topics.md).
+
+- **Vì sao HDBSCAN thay vì K-means:** không phải chọn trước số cụm, và không ép bài lạ vào cụm.
+- **Hạn chế:** t-SNE bóp méo mật độ nên số cụm phụ thuộc tham số và cỡ mẫu (thử trên 12.000 bài: từ 35 đến 136 cụm khi `min_cluster_size` đi từ 80 xuống 15). Tên cụm do máy ghép. Vì vậy cụm chỉ để khám phá và chú thích kết quả tìm kiếm, không phải nhãn, và không tự thêm vào danh sách chủ đề con của feedback.
+- Dựng lại chỉ mục thì phải chạy lại `make topics`; cụm của chỉ mục cũ bị bỏ qua khi nạp.
 
 ## 4. Lựa chọn công nghệ
 

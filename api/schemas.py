@@ -125,6 +125,8 @@ class SearchHit(BaseModel):
     title: str
     text: str
     label: str = Field(..., description="Chủ đề gốc của bài trong AG News")
+    topic: str | None = Field(None, description="Tên cụm chủ đề (HDBSCAN, từ khoá do máy ghép); null nếu bài không "
+                                                "thuộc cụm nào hoặc chưa chạy `make topics`")
 
 
 class SearchResponse(BaseModel):
@@ -132,6 +134,20 @@ class SearchResponse(BaseModel):
     encoder: str = Field(..., description="Encoder đã dùng để dựng chỉ mục (minilm hoặc tfidf)")
     index_size: int
     results: list[SearchHit]
+
+
+class Topic(BaseModel):
+    id: int
+    name: str = Field(..., description="3 từ khoá đặc trưng nhất của cụm")
+    keywords: list[str]
+    label: str = Field(..., description="Nhãn AG News chiếm nhiều nhất trong cụm")
+    label_share: float
+    n_articles: int
+
+
+class TopicList(BaseModel):
+    n_topics: int
+    topics: list[Topic]
 
 
 class ModelInfo(BaseModel):

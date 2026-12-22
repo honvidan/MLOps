@@ -5,7 +5,7 @@ MLFLOW_URI ?= sqlite:///mlflow.db
 export MLFLOW_TRACKING_URI ?= $(MLFLOW_URI)
 
 .PHONY: help install install-cpu-torch setup repro data validate train-baseline train-distilbert select fairness \
-        experiments figures projection search-index tiny-distilbert ci-pipeline retrain schedule test test-fast lint serve mlflow-ui up up-fast down logs \
+        experiments figures projection search-index topics tiny-distilbert ci-pipeline retrain schedule test test-fast lint serve mlflow-ui up up-fast down logs \
         simulate simulate-ood simulate-drift simulate-feedback dashboard
 
 help:                ## Liệt kê các lệnh
@@ -54,6 +54,9 @@ projection:          ## Hình chiếu 2D TF-IDF và DistilBERT (t-SNE) -> report
 
 search-index:        ## Chỉ mục vector cho semantic search -> models/search_index (MiniLM, không có thì TF-IDF)
 	$(PY) -m docclass.search build
+
+topics:              ## Phân cụm kho bài (HDBSCAN), đặt tên cụm cho /search -> reports/topics.md (chạy sau search-index)
+	$(PY) -m docclass.topics
 
 tiny-distilbert:     ## Checkpoint DistilBERT tí hon để chạy thử pipeline không cần tải model
 	$(PY) scripts/make_tiny_distilbert.py --out .cache/tiny-distilbert
