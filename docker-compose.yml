@@ -36,6 +36,8 @@ services:
       FORCE_TRAIN: ${FORCE_TRAIN:-0}
       SKIP_DISTILBERT: ${SKIP_DISTILBERT:-0}
       DISTILBERT_ARGS: ${DISTILBERT_ARGS:-}
+      TRAIN_ROBERTA: ${TRAIN_ROBERTA:-0}
+      ROBERTA_ARGS: ${ROBERTA_ARGS:-}
     volumes:
       - ./models:/app/models
       - ./data:/app/data

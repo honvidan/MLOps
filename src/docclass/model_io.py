@@ -1,4 +1,4 @@
-"""Nạp/lưu model theo tên (baseline | distilbert), đọc champion.json và đồng bộ trực tiếp từ MLflow Registry."""
+"""Nạp/lưu model theo tên (baseline | distilbert | roberta), đọc champion.json và đồng bộ từ MLflow Registry."""
 from __future__ import annotations
 
 import json
@@ -46,14 +46,14 @@ def write_champion(info: dict, models_dir: Path | None = None) -> None:
 
 
 def champion_name(models_dir: Path | None = None) -> str:
-    """MODEL_NAME (env) > champion.json > model đã train (ưu tiên distilbert)."""
+    """MODEL_NAME (env) > champion.json > model đã train (ưu tiên roberta, rồi distilbert)."""
     forced = os.getenv("MODEL_NAME")
     if forced:
         return forced
     info = read_champion(models_dir)
     if info and is_trained(info["champion"], models_dir):
         return info["champion"]
-    for name in ("distilbert", "baseline"):
+    for name in ("roberta", "distilbert", "baseline"):
         if is_trained(name, models_dir):
             return name
     raise FileNotFoundError(f"Chưa có model nào trong {models_dir or config.MODELS_DIR}. Chạy `dvc repro` trước.")
@@ -105,6 +105,8 @@ def load_registry_artifacts(uri: str) -> tuple[object, dict, dict | None]:
                 mv = client.get_model_version(reg_name, ver)
             meta["version"] = str(mv.version)
             run_id = mv.run_id
+            if mv.tags and mv.tags.get("model_name"):          # phân biệt distilbert và roberta
+                meta["model_name"] = mv.tags["model_name"]
             if mv.tags and "ood_threshold" in mv.tags:
                 meta["ood_threshold"] = float(mv.tags["ood_threshold"])
         elif uri.startswith("runs:/"):

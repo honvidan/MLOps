@@ -59,15 +59,15 @@ flowchart LR
 
 ### 3.1 Pipeline DVC
 
-`dvc repro` chạy 7 stage theo DAG. Mỗi stage khai báo `deps`, `params`, `outs`, `metrics`; DVC băm nội dung để chỉ chạy lại phần thay đổi và ghi `dvc.lock`. Dữ liệu và model lớn (`data/raw`, `data/processed`, `models/baseline`, `models/distilbert`) nằm trong DVC cache và remote, không vào git; báo cáo và `models/champion.json` (`cache: false`) được commit để đọc trên GitHub.
+`dvc repro` chạy 8 stage theo DAG. Mỗi stage khai báo `deps`, `params`, `outs`, `metrics`; DVC băm nội dung để chỉ chạy lại phần thay đổi và ghi `dvc.lock`. Dữ liệu và model lớn (`data/raw`, `data/processed`, `models/baseline`, `models/distilbert`, `models/roberta`) nằm trong DVC cache và remote, không vào git; báo cáo và `models/champion.json` (`cache: false`) được commit để đọc trên GitHub.
 
-Hai stage train phụ thuộc `reports/data_quality.json`, nên dữ liệu không qua kiểm tra thì không có model nào được train.
+Ba stage train phụ thuộc `reports/data_quality.json`, nên dữ liệu không qua kiểm tra thì không có model nào được train.
 
 ### 3.2 Chọn champion
 
 1. Mỗi stage train log params, metrics, classification report, confusion matrix và model lên MLflow (baseline: flavor sklearn; DistilBERT: pyfunc chứa checkpoint HF).
 2. `select` đọc metrics, loại model không đạt ngưỡng (val macro-F1, p95 độ trễ), chọn model có val macro-F1 cao nhất.
-3. Đăng ký cả hai vào `agnews-classifier`, gán alias `champion` / `challenger`; ghi version vào `models/champion.json` (không sửa thư mục model vì đó là output của stage train).
+3. Đăng ký hai model tốt nhất vào `agnews-classifier`, gán alias `champion` / `challenger`; ghi version vào `models/champion.json` (không sửa thư mục model vì đó là output của stage train).
 4. Sao chép `reference_stats.json` của champion làm mốc so drift.
 
 ### 3.3 Phục vụ một request

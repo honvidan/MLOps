@@ -30,12 +30,26 @@ baseline:                # TF-IDF + Logistic Regression
   C: 8.0
   max_iter: 1000
 
-distilbert:              # model Transformer chính (tên mục giữ nguyên để không đổi stage và thư mục models/distilbert)
-  checkpoint: roberta-base   # chính xác nhất trong 8 model đã so (test macro-F1 0,949; DistilBERT 0,944)
+distilbert:              # model Transformer nhẹ hơn, giữ lại để so sánh và dự phòng
+  checkpoint: distilbert-base-uncased
   train_sample: null     # đối xứng 100% dữ liệu train với baseline (dùng params.cpu.yaml nếu chạy thử trên CPU)
   epochs: 2
   batch_size: 32          # khớp lần fine-tune đầy đủ trên Colab T4 (reports/model_comparison.md)
-  lr: 2.0e-5              # như lần train RoBERTa trên Colab T4 ngày 22/12
+  lr: 5.0e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  max_length: 256        # bao phủ 100% độ dài AG News (max ~200 tokens); dynamic padding không gây chậm câu ngắn
+  truncation_strategy: head_tail  # với văn bản/email dài > 256 token: giữ 75% đầu + 25% cuối, tránh mất kết luận
+  calibrate_temperature: true     # hậu hiệu chỉnh Temperature Scaling trên tập val để khử overconfidence
+  device: auto           # auto | cpu | cuda | mps
+  fp16: true             # bật AMP GradScaler trên cuda
+
+roberta:                 # model chính, chính xác nhất trong 8 model đã so (test macro-F1 0,949; DistilBERT 0,944)
+  checkpoint: roberta-base
+  train_sample: null     # cùng 107.640 bài với hai model kia
+  epochs: 2
+  batch_size: 32          # như lần train trên Colab T4 ngày 22/12
+  lr: 2.0e-5
   weight_decay: 0.01
   warmup_ratio: 0.1
   max_length: 256        # bao phủ 100% độ dài AG News (max ~200 tokens); dynamic padding không gây chậm câu ngắn

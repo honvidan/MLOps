@@ -155,7 +155,7 @@ def train_challenger(name: str, meta: dict, train: pd.DataFrame, val: pd.DataFra
         return model, params, aug
 
     from docclass.transformer import fine_tune
-    params = {**load_params("distilbert"), **(meta.get("params") or {})}
+    params = {**load_params(name), **(meta.get("params") or {})}
     mode = str(p.get("distilbert_mode", "incremental"))
     if mode == "from_scratch":
         base_df = train[["text", "label"]]
