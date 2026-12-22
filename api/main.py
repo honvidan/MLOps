@@ -44,6 +44,9 @@ from api.schemas import (
     Prediction,
     SearchRequest,
     SearchResponse,
+    SubtopicCreate,
+    SubtopicCreated,
+    SubtopicList,
     VerifyFeedbackRequest,
 )
 from docclass import config
@@ -130,8 +133,8 @@ app = FastAPI(
     title="AG News Classification API",
     description=("Phân loại tin tức theo 4 chủ đề AG News (World, Sports, Business, Sci/Tech) bằng DistilBERT "
                  "(champion) hoặc TF-IDF + LogReg (baseline). Phát hiện văn bản ngoài miền (trả `unknown`, "
-                 "chuyển human-review), giải thích bằng LIME, thu nhãn sửa có kiểm duyệt để retrain tự động, "
-                 "và tìm bài gần nghĩa trong dữ liệu (semantic search)."),
+                 "chuyển human-review), giải thích bằng LIME, thu nhãn sửa có kiểm duyệt (kèm chủ đề con tuỳ chọn) để "
+                 "retrain tự động, và tìm bài gần nghĩa trong dữ liệu (semantic search)."),
     version="1.1.0",
     lifespan=lifespan,
 )
@@ -243,12 +246,34 @@ def feedback(req: FeedbackRequest):
     default_verified = os.getenv("FEEDBACK_DEFAULT_VERIFIED", "1") == "1"
     is_verified = default_verified if req.verified is None else bool(req.verified)
     store: FeedbackStore = state["feedback"]
-    fid = store.add(text, req.correct_label, predicted_label=predicted,
-                    confidence=(cached or {}).get("confidence"), request_id=req.request_id,
-                    model_version=str(snap.predictor.metadata.get("version")),
-                    verified=is_verified, reviewer_id=req.reviewer_id)
+    try:
+        fid = store.add(text, req.correct_label, predicted_label=predicted,
+                        confidence=(cached or {}).get("confidence"), request_id=req.request_id,
+                        model_version=str(snap.predictor.metadata.get("version")),
+                        verified=is_verified, reviewer_id=req.reviewer_id, sub_label=req.sub_label)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     FEEDBACK.labels(kind="corrected" if predicted and predicted != req.correct_label else "confirmed").inc()
-    return FeedbackResponse(feedback_id=fid, verified=is_verified, total_unused=store.stats()["unused"])
+    return FeedbackResponse(feedback_id=fid, verified=is_verified, sub_label=store.get(fid).get("sub_label"),
+                            total_unused=store.stats()["unused"])
+
+
+@app.get("/feedback/subtopics", response_model=SubtopicList, tags=["continuous learning"])
+def list_subtopics(label: str | None = None):
+    """Danh sách chủ đề con cho ô thả xuống (lọc theo một nhãn chính nếu truyền `label`)."""
+    if label is not None and label not in config.LABELS:
+        raise HTTPException(status_code=422, detail=f"label phải thuộc {config.LABELS}")
+    return SubtopicList(subtopics=state["feedback"].list_subtopics(label))
+
+
+@app.post("/feedback/subtopics", response_model=SubtopicCreated, tags=["continuous learning"])
+def create_subtopic(req: SubtopicCreate):
+    """Nút "+": thêm chủ đề con mới dưới một nhãn chính. Chỉ để lưu nhãn, model vẫn phân loại 4 nhãn."""
+    try:
+        name, created = state["feedback"].add_subtopic(req.label, req.name)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return SubtopicCreated(label=req.label, name=name, created=created)
 
 
 @app.post("/admin/feedback/verify", tags=["continuous learning"], dependencies=[Depends(require_admin)])

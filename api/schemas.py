@@ -78,6 +78,24 @@ class FeedbackRequest(BaseModel):
     predicted_label: str | None = None
     reviewer_id: str | None = Field(None, description="Định danh người duyệt nhãn (human-in-the-loop)")
     verified: bool | None = Field(None, description="Trạng thái xác thực nhãn; mặc định theo cấu hình hệ thống")
+    sub_label: str | None = Field(None, max_length=60,
+                                  description="Chủ đề con tuỳ chọn thuộc `correct_label` (ví dụ Sports → Football). "
+                                              "Chỉ được lưu lại, model vẫn học 4 nhãn")
+
+
+class SubtopicCreate(BaseModel):
+    label: LabelName = Field(..., description="Một trong 4 nhãn chính")
+    name: str = Field(..., min_length=1, max_length=60, description="Tên chủ đề con mới (nút \"+\" trên /demo)")
+
+
+class SubtopicCreated(BaseModel):
+    label: str
+    name: str = Field(..., description="Tên đã lưu (trùng tên cũ, không phân biệt hoa thường, thì giữ tên cũ)")
+    created: bool
+
+
+class SubtopicList(BaseModel):
+    subtopics: dict[str, list[str]] = Field(..., description="{nhãn chính: [chủ đề con, ...]}")
 
 
 class VerifyFeedbackRequest(BaseModel):
@@ -89,6 +107,7 @@ class FeedbackResponse(BaseModel):
     feedback_id: int
     stored_text_masked: bool = True
     verified: bool = True
+    sub_label: str | None = None
     total_unused: int
 
 

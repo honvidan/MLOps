@@ -51,6 +51,7 @@ flowchart LR
 | Continuous training | Cổng duyệt `verified` + lọc spam/bỏ phiếu đa số (`min_consensus_ratio=0.67`), cách ly mẫu trùng `test` (giữ `test` bất biến), Replay phân tầng đa chiều + bộ nhớ feedback lịch sử, siết dung sai theo phương sai `fb_hold`, tính lại `reference_stats.json` & đồng bộ `dvc commit` | `src/docclass/feedback.py`, `scheduler.py`, `retrain.py` |
 | Fairness | Theo chủ đề, nguồn tin, counterfactual giới tính và quốc gia | `src/docclass/fairness.py` |
 | Semantic search | Chỉ mục vector cho toàn bộ bài AG News (không train lại), `POST /search` trả bài gần nhất theo cosine similarity | `src/docclass/search.py`, `api/main.py` |
+| Chủ đề con | Cột `sub_label` và bảng `subtopics` trong SQLite feedback, `GET/POST /feedback/subtopics`; chỉ lưu, không đưa vào train | `src/docclass/feedback.py`, `api/main.py` |
 | Hình chiếu 2D | t-SNE của TF-IDF (SVD 50 chiều) và `[CLS]` DistilBERT, silhouette trên không gian gốc | `src/docclass/projection.py` |
 
 ## 3. Luồng dữ liệu
@@ -107,6 +108,10 @@ POST /search {query, k}
 - **Quy mô:** 127.200 bài. Với MiniLM, vector 127.200 × 384 float16 khoảng 100 MB. Bản TF-IDF đo trên máy 4 nhân: dựng chỉ mục 52 giây, cả thư mục 150 MB, mỗi truy vấn khoảng 11 ms (tìm tuần tự bằng numpy, chưa cần FAISS). Thêm bài mới thì dựng lại chỉ mục.
 - **Hạn chế của bản dự phòng:** TF-IDF chỉ khớp theo từ. Khi thử, câu "new smartphone with better camera" trả về các bài Sci/Tech chỉ trùng những từ chung như *new*, *tool*, dù dữ liệu có bài về điện thoại thông minh. MiniLM được chọn làm mặc định để xử lý kiểu câu này.
 - Biến môi trường: `SEARCH_INDEX_DIR`, `SEARCH_ENCODER`, `SEARCH_CHECKPOINT`, `SEARCH_DEVICE`.
+
+### 3.6 Chủ đề con trong feedback
+
+`POST /feedback` nhận thêm `sub_label` tuỳ chọn. Bảng `subtopics (parent_label, name)` giữ danh sách cho ô thả xuống; nút "+" gọi `POST /feedback/subtopics`. Tên trùng (không phân biệt hoa thường, kể cả chữ có dấu) được gộp về tên đã có. DB cũ tự được `ALTER TABLE` thêm cột `sub_label` khi mở. Retrain chỉ đọc `text` và `correct_label`, nên model vẫn học 4 nhãn; muốn tự phân loại chủ đề con phải gom đủ nhãn rồi train model mới. `/feedback/stats` có `by_sub_label` để theo dõi đã gom được bao nhiêu.
 
 ## 4. Lựa chọn công nghệ
 

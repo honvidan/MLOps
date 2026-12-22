@@ -96,6 +96,28 @@ def test_feedback_requires_text_or_request(client):
     assert r.status_code == 200
 
 
+def test_feedback_with_subtopic_and_plus_button(client, clear_examples):
+    assert client.get("/feedback/subtopics").json()["subtopics"].keys() == {"World", "Sports", "Business", "Sci/Tech"}
+    r = client.post("/feedback/subtopics", json={"label": "Sports", "name": "Football"})
+    assert r.status_code == 200 and r.json() == {"label": "Sports", "name": "Football", "created": True}
+    assert client.post("/feedback/subtopics", json={"label": "Sports", "name": "football"}).json()["created"] is False
+    listed = client.get("/feedback/subtopics", params={"label": "Sports"}).json()
+    assert listed == {"subtopics": {"Sports": ["Football"]}}
+    assert client.get("/feedback/subtopics", params={"label": "Politics"}).status_code == 422
+    assert client.post("/feedback/subtopics", json={"label": "Politics", "name": "x"}).status_code == 422
+
+    pred = client.post("/predict", json={"text": clear_examples["Sports"]}).json()
+    r = client.post("/feedback", json={"request_id": pred["request_id"], "correct_label": "Sports",
+                                       "sub_label": "FOOTBALL"})
+    assert r.status_code == 200 and r.json()["sub_label"] == "Football"
+    r = client.post("/feedback", json={"text": "Rate cut", "correct_label": "Business", "sub_label": "Central banks"})
+    assert r.json()["sub_label"] == "Central banks"
+    assert "Central banks" in client.get("/feedback/subtopics").json()["subtopics"]["Business"]
+    assert client.get("/feedback/stats").json()["by_sub_label"]["Sports"]["Football"] >= 1
+    too_long = {"text": "x", "correct_label": "World", "sub_label": "y" * 61}
+    assert client.post("/feedback", json=too_long).status_code == 422
+
+
 def test_drift_endpoint_and_metrics(client, test_df):
     docs = [{"text": t} for t in test_df["text"].head(150)]
     client.post("/predict/batch", json={"documents": docs})
