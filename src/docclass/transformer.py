@@ -19,9 +19,11 @@ import pandas as pd
 
 from docclass import config
 from docclass.evaluate import expected_calibration_error, fit_temperature, softmax_with_temperature
+from docclass.ood import MahalanobisScorer
 from docclass.text import mask_pii
 
 log = logging.getLogger(__name__)
+OOD_FILE = "ood_scorer.npz"
 DEFAULT_CHECKPOINT = "distilbert-base-uncased"
 
 
@@ -70,41 +72,81 @@ def _encode_batch(tokenizer, texts: list[str], max_length: int,
     return {"input_ids": input_ids, "attention_mask": attention_mask}
 
 
+def _is_shouting(text: str) -> bool:
+    """Văn bản viết gần như toàn chữ in hoa (từ 10 chữ cái trở lên, trên 80% là hoa)."""
+    letters = [c for c in text if c.isalpha()]
+    return len(letters) >= 10 and sum(c.isupper() for c in letters) > 0.8 * len(letters)
+
+
 class TransformerClassifier:
     """Model HuggingFace + tokenizer, giao diện `classes_`, `predict_proba`, `predict` như sklearn."""
 
     def __init__(self, model, tokenizer, classes: list[str], max_length: int = 256,
                  device: str | None = None, temperature: float = 1.0,
-                 truncation_strategy: str = "head_tail"):
+                 truncation_strategy: str = "head_tail", ood_scorer: MahalanobisScorer | None = None):
         self.model, self.tokenizer = model, tokenizer
+        self.ood_scorer = ood_scorer
         self.classes_ = np.array(classes)
         self.max_length = int(max_length)
         self.temperature = max(float(temperature), 1e-3)
         self.truncation_strategy = truncation_strategy
+        # Tokenizer phân biệt hoa/thường (vd. RoBERTa) tách chữ in hoa thành các mảnh lạ nên đoán sai bài viết toàn hoa
+        self.cased = tokenizer.tokenize("NEWS") != tokenizer.tokenize("news")
         self.device = resolve_device(device or "auto")
         self.model.to(self.device).eval()
 
     def predict_logits(self, texts, batch_size: int = 64) -> np.ndarray:
+        return self._forward(texts, batch_size)[0]
+
+    def _forward(self, texts, batch_size: int = 64, vectors: bool = False) -> tuple[np.ndarray, np.ndarray | None]:
+        """Logit và (nếu `vectors`) vector của token đầu ở lớp cuối, trong cùng một lần chạy model."""
         import torch
 
         texts = [mask_pii(str(t)) for t in texts]
+        if self.cased:
+            texts = [t.lower() if _is_shouting(t) else t for t in texts]
         if not texts:
-            return np.zeros((0, len(self.classes_)), dtype=np.float32)
-        out = []
+            dim = self.model.config.hidden_size
+            return (np.zeros((0, len(self.classes_)), dtype=np.float32),
+                    np.zeros((0, dim), dtype=np.float32) if vectors else None)
+        out, vecs = [], []
         with torch.inference_mode():
             for i in range(0, len(texts), batch_size):
                 enc = _encode_batch(self.tokenizer, texts[i:i + batch_size], self.max_length,
                                     self.truncation_strategy)
                 enc = {k: v.to(self.device) for k, v in enc.items()}
-                logits = self.model(**enc).logits.float()
-                out.append(logits.cpu().numpy())
-        return np.concatenate(out)
+                res = self.model(**enc, output_hidden_states=vectors)
+                out.append(res.logits.float().cpu().numpy())
+                if vectors:
+                    vecs.append(res.hidden_states[-1][:, 0].float().cpu().numpy())
+        return np.concatenate(out), np.concatenate(vecs) if vectors else None
 
     def predict_proba(self, texts, batch_size: int = 64) -> np.ndarray:
         logits = self.predict_logits(texts, batch_size=batch_size)
         if len(logits) == 0:
             return np.zeros((0, len(self.classes_)))
         return softmax_with_temperature(logits, self.temperature)
+
+    def predict_proba_and_score(self, texts, batch_size: int = 64) -> tuple[np.ndarray, np.ndarray]:
+        """Xác suất và điểm trong miền của `ood_scorer` từ một lần chạy model."""
+        logits, vecs = self._forward(texts, batch_size, vectors=True)
+        if len(logits) == 0:
+            return np.zeros((0, len(self.classes_))), np.zeros(0)
+        return softmax_with_temperature(logits, self.temperature), self.ood_scorer.score(vecs)
+
+    def fit_ood(self, train_texts: list[str], train_labels: list[str], val_texts: list[str],
+                coverage: float = config.OOD_TARGET_COVERAGE, sample: int = 4000,
+                seed: int = config.RANDOM_STATE, batch_size: int = 64) -> None:
+        """Học `ood_scorer` từ mẫu bài train và đặt thang điểm trên validation. Không dùng văn bản ngoài miền."""
+        rng = np.random.default_rng(seed)
+
+        def pick(n: int) -> np.ndarray:
+            return np.sort(rng.choice(n, sample, replace=False)) if n > sample else np.arange(n)
+        tr = pick(len(train_texts))
+        va = pick(len(val_texts))
+        _, v_train = self._forward([train_texts[i] for i in tr], batch_size, vectors=True)
+        _, v_val = self._forward([val_texts[i] for i in va], batch_size, vectors=True)
+        self.ood_scorer = MahalanobisScorer.fit(v_train, [train_labels[i] for i in tr], v_val, coverage)
 
     def calibrate(self, val_texts: list[str], val_labels: list[str], batch_size: int = 64) -> dict:
         """Hiệu chỉnh nhiệt độ `self.temperature` trên tập validation để giảm ECE / overconfidence."""
@@ -135,12 +177,17 @@ class TransformerClassifier:
             "temperature": round(float(self.temperature), 4),
             "truncation_strategy": self.truncation_strategy,
         }))
+        if self.ood_scorer is not None:
+            self.ood_scorer.save(path / OOD_FILE)
+        else:
+            (path / OOD_FILE).unlink(missing_ok=True)
 
     @classmethod
     def load(cls, path: Path, device: str | None = None) -> TransformerClassifier:
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
         info = json.loads((Path(path) / "labels.json").read_text())
+        scorer = Path(path) / OOD_FILE
         return cls(
             AutoModelForSequenceClassification.from_pretrained(path),
             AutoTokenizer.from_pretrained(path),
@@ -149,6 +196,7 @@ class TransformerClassifier:
             device,
             temperature=float(info.get("temperature", 1.0)),
             truncation_strategy=str(info.get("truncation_strategy", "head_tail")),
+            ood_scorer=MahalanobisScorer.load(scorer) if scorer.exists() else None,
         )
 
 

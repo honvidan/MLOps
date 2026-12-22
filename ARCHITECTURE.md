@@ -77,7 +77,8 @@ POST /predict {text}
   → Predictor.predict: predict_proba (đo docclass_model_inference_seconds) → OODDetector.decide
        ├─ rỗng sau khi làm sạch          → unknown (empty_text)
        ├─ > 75% từ ngoài từ điển         → unknown (high_oov_ratio, chỉ baseline)
-       ├─ max proba < ngưỡng             → unknown (low_confidence)
+       ├─ điểm trong miền < ngưỡng       → unknown (low_confidence nếu dùng max proba,
+       │                                            far_from_topics nếu dùng Mahalanobis)
        └─ còn lại                        → nhãn, route_to
   → metrics (nhãn, OOD, độ tự tin, độ dài), thêm vào cửa sổ drift
   → lưu (văn bản đã che PII, nhãn) theo request_id để nhận feedback

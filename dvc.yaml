@@ -62,6 +62,7 @@ stages:
       - data/processed
       - reports/data_quality.json
       - src/docclass/transformer.py
+      - src/docclass/ood.py
       - src/docclass/train_distilbert.py
       - src/docclass/training.py
       - src/docclass/evaluate.py

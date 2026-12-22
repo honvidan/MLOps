@@ -247,16 +247,16 @@ def load_ood_groups() -> list[tuple[str, str]]:
 def ood_scores(model, threshold: float, in_texts: list[str], ood: list[tuple[str, str]]) -> dict:
     """Điểm trong miền như `evaluate_ood` (cùng AUROC/FPR@95), kèm văn bản OOD nào bị gắn `unknown` ở ngưỡng phục vụ."""
     from docclass.models import unigram_vocab
-    from docclass.ood import OODDetector, in_domain_score
+    from docclass.ood import OODDetector, in_domain_score, predict_with_score
 
     det = OODDetector(threshold=threshold, vocabulary=unigram_vocab(model))
     ood_texts = [t for _, t in ood]
-    p_in = np.asarray(model.predict_proba(in_texts))
-    p_out = np.asarray(model.predict_proba(ood_texts))
+    p_in, raw_in = predict_with_score(model, in_texts)
+    p_out, raw_out = predict_with_score(model, ood_texts)
     return {
-        "s_in": in_domain_score(in_texts, p_in, det.vocabulary, det.max_oov_ratio),
-        "s_out": in_domain_score(ood_texts, p_out, det.vocabulary, det.max_oov_ratio),
-        "flag_out": np.array([d[0] for d in det.decide(ood_texts, p_out)]),
+        "s_in": in_domain_score(in_texts, p_in, det.vocabulary, det.max_oov_ratio, raw_in),
+        "s_out": in_domain_score(ood_texts, p_out, det.vocabulary, det.max_oov_ratio, raw_out),
+        "flag_out": np.array([d[0] for d in det.decide(ood_texts, p_out, raw_out)]),
         "groups": [g for g, _ in ood],
     }
 
@@ -376,7 +376,8 @@ def main(argv: list[str] | None = None) -> list[Path]:
             model, meta = load_model(name)
             proba = np.asarray(model.predict_proba(test["text"].tolist()))
             preds[name] = (test["label"].to_numpy(), proba, model.classes_)
-            thresholds[name] = meta.get("ood_threshold")
+            # Ngưỡng Mahalanobis không cùng thang với xác suất cực đại nên không vẽ lên đường coverage
+            thresholds[name] = None if getattr(model, "ood_scorer", None) is not None else meta.get("ood_threshold")
             out.append(plot_confusion(name, test["label"], proba, model.classes_, args.out))
             ood_res[name] = ood_scores(model, float(meta.get("ood_threshold") or config.DEFAULT_OOD_THRESHOLD),
                                        in_texts, ood)

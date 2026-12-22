@@ -13,7 +13,7 @@ from docclass.drift import load_reference
 from docclass.explain import TextExplainer
 from docclass.model_io import champion_name, load_model, load_registry_artifacts, read_metadata
 from docclass.models import unigram_vocab
-from docclass.ood import OODDetector
+from docclass.ood import OODDetector, predict_with_score
 
 log = logging.getLogger(__name__)
 
@@ -29,6 +29,7 @@ class Predictor:
             threshold=float(os.getenv("OOD_THRESHOLD", self.metadata.get("ood_threshold",
                                                                          config.DEFAULT_OOD_THRESHOLD))),
             max_oov_ratio=config.MAX_OOV_RATIO, vocabulary=unigram_vocab(model))
+        self.has_ood_scorer = getattr(model, "ood_scorer", None) is not None
         self.explainer = TextExplainer(model, self.classes)
         self.last_inference_s = 0.0
 
@@ -57,9 +58,9 @@ class Predictor:
 
     def predict(self, texts: list[str], top_k: int = 3) -> list[dict]:
         t0 = time.perf_counter()
-        proba = np.asarray(self.model.predict_proba(list(texts)))
+        proba, score = predict_with_score(self.model, list(texts))
         self.last_inference_s = time.perf_counter() - t0
-        decisions = self.ood.decide(list(texts), proba)
+        decisions = self.ood.decide(list(texts), proba, score if self.has_ood_scorer else None)
         out = []
         for p, (is_ood, reason, oov) in zip(proba, decisions):
             order = np.argsort(p)[::-1]

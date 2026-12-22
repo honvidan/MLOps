@@ -123,6 +123,16 @@ Không có mạng tới HuggingFace? `make ci-pipeline` chạy toàn bộ pipeli
 
 Đặt `agnews-mlops.zip` và [notebooks/train_distilbert_colab.ipynb](notebooks/train_distilbert_colab.ipynb) vào `My Drive/agnews-mlops/`, mở notebook bằng Colab (Runtime → GPU T4) và Run all; kết quả lưu về `My Drive/agnews-mlops/results/`. Hoặc trên máy có GPU:
 
+Đã có sẵn model fine-tune trên cùng tập train (vd. `roberta_base/model` do notebook so sánh 8 model lưu trên Drive) thì không cần train lại:
+
+```bash
+python -m docclass.train_distilbert --pretrained <thư mục model>   # hiệu chỉnh, học ngưỡng ngoài miền, chấm lại
+python -m docclass.champion && python -m docclass.fairness        # chọn champion
+python -m pytest tests/test_model_validation.py                   # bộ kiểm tra trước deploy
+dvc commit -f                                                     # ghi nhận, để `dvc repro` không train lại
+```
+
+
 ```bash
 python -m docclass.train_distilbert --train-sample 0 --epochs 2 --batch-size 32   # 0 = toàn bộ 108k bài
 ```

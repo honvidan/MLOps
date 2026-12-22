@@ -1,7 +1,14 @@
 """Unit test: phát hiện ngoài miền."""
 import numpy as np
 
-from docclass.ood import OODDetector, choose_threshold, in_domain_score, load_ood_samples, oov_ratio
+from docclass.ood import (
+    MahalanobisScorer,
+    OODDetector,
+    choose_threshold,
+    in_domain_score,
+    load_ood_samples,
+    oov_ratio,
+)
 
 
 def test_choose_threshold_keeps_coverage():
@@ -37,3 +44,31 @@ def test_in_domain_score_penalizes_oov_and_empty():
     assert scores[0] == 0.9
     assert scores[1] == 0.0
     assert scores[2] == 0.0
+
+
+def _clusters(rng, n=400, dim=8):
+    centers = np.eye(4, dim) * 10
+    y = rng.integers(0, 4, n)
+    return centers[y] + rng.normal(size=(n, dim)), np.array(["World", "Sports", "Business", "Sci/Tech"])[y]
+
+
+def test_mahalanobis_keeps_coverage_and_flags_far_vectors(tmp_path):
+    rng = np.random.default_rng(0)
+    x, y = _clusters(rng)
+    val, _ = _clusters(rng, 1000)
+    scorer = MahalanobisScorer.fit(x, y, val, coverage=0.95)
+    s_val = scorer.score(val)
+    assert abs((s_val >= 0.5).mean() - 0.95) < 0.01          # thang điểm đặt để ngưỡng luôn quanh 0,5
+    assert abs(choose_threshold(s_val, 0.95) - 0.5) < 0.01
+    assert (scorer.score(rng.normal(size=(50, 8)) - 10) < 0.5).all()
+
+    scorer.save(tmp_path / "s.npz")
+    np.testing.assert_allclose(MahalanobisScorer.load(tmp_path / "s.npz").score(val), s_val)
+
+
+def test_decide_uses_separate_score_over_confidence():
+    det = OODDetector(threshold=0.5)
+    proba = np.array([[0.99, 0.01], [0.55, 0.45]])
+    res = det.decide(["xin chao cac ban", "oil price rises"], proba, np.array([0.1, 0.9]))
+    assert res[0][:2] == (True, "far_from_topics")            # model rất tự tin nhưng bài ở xa mọi chủ đề
+    assert res[1][:2] == (False, None)

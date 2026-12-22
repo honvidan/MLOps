@@ -144,6 +144,7 @@ def run(models_dir: Path | None = None, use_registry: bool = True) -> dict:
         "train_rows": train_rows,
         "latency_devices": devices,
         "reasons": reasons,
+        "base_checkpoints": {n: metas[n]["base_checkpoint"] for n in names if metas[n].get("base_checkpoint")},
         "decided_at": datetime.now(timezone.utc).isoformat(),
         "metrics": {n: {c: metas[n]["metrics"].get(c) for c in COLS} for n in names},
     }
@@ -170,7 +171,9 @@ def write_comparison(info: dict) -> None:
         def fmt(v):
             return "-" if v is None else (f"{v:.4f}" if abs(v) < 10 else f"{v:.1f}")
 
-        lines.append(f"| {n} | {role} | {tr} | {dev} | " + " | ".join(fmt(m.get(c)) for c in COLS) + " |")
+        base = info.get("base_checkpoints", {}).get(n)
+        shown = f"{n} ({base})" if base and base != n else n
+        lines.append(f"| {shown} | {role} | {tr} | {dev} | " + " | ".join(fmt(m.get(c)) for c in COLS) + " |")
     lines += ["", "Điều kiện từng model: " + "; ".join(f"{k}: {v}" for k, v in info["reasons"].items()
                                                        if k not in ("rule", "data_symmetry"))]
     config.REPORTS_DIR.mkdir(parents=True, exist_ok=True)
