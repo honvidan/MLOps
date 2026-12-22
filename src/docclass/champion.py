@@ -7,7 +7,7 @@ Luật chọn (mục `select` của params.yaml):
    `max_latency_p95_ms_cuda` cho GPU), hoặc đo lại trực tiếp trên thiết bị phục vụ đích khi bật
    `rebenchmark_on_select: true`.
 3. Trong các model đạt `val_macro_f1 >= min_val_macro_f1` và đạt ngưỡng độ trễ, model có `metric`
-   (mặc định `val_macro_f1` trên toàn bộ tập validation) cao nhất là `champion`, còn lại là `challenger`.
+   (mặc định `val_macro_f1` trên toàn bộ tập validation) cao nhất là `champion`, tốt nhì là `challenger`.
 """
 from __future__ import annotations
 
@@ -61,7 +61,10 @@ def decide(candidates: dict[str, dict], metric: str = "val_macro_f1", max_latenc
     pool = eligible or list(candidates)
     ranked = sorted(pool, key=lambda n: candidates[n].get(metric, 0), reverse=True)
     champion = ranked[0]
-    challenger = next((n for n in candidates if n != champion), None)
+    # Challenger là model tốt nhất còn lại (ưu tiên model đủ điều kiện)
+    rest = sorted((n for n in candidates if n != champion),
+                  key=lambda n: (n in eligible, candidates[n].get(metric, 0)), reverse=True)
+    challenger = rest[0] if rest else None
     reasons["rule"] = (f"cao nhất {metric} trong các model đủ điều kiện (val_macro_f1 >= {min_val_macro_f1}, "
                        f"p95_cpu <= {max_latency_p95_ms}ms"
                        + (f", p95_cuda <= {max_latency_p95_ms_cuda}ms" if max_latency_p95_ms_cuda else "")
@@ -144,6 +147,7 @@ def run(models_dir: Path | None = None, use_registry: bool = True) -> dict:
         "train_rows": train_rows,
         "latency_devices": devices,
         "reasons": reasons,
+        "base_checkpoints": {n: metas[n]["base_checkpoint"] for n in names if metas[n].get("base_checkpoint")},
         "decided_at": datetime.now(timezone.utc).isoformat(),
         "metrics": {n: {c: metas[n]["metrics"].get(c) for c in COLS} for n in names},
     }
@@ -163,14 +167,16 @@ def write_comparison(info: dict) -> None:
     lines += ["| Model | Vai trò | Train rows | Device | " + " | ".join(COLS) + " |",
               "|---" * (len(COLS) + 4) + "|"]
     for n, m in info["metrics"].items():
-        role = "**champion**" if n == info["champion"] else "challenger"
+        role = "**champion**" if n == info["champion"] else "challenger" if n == info["challenger"] else ""
         tr = str(info.get("train_rows", {}).get(n, "-"))
         dev = str(info.get("latency_devices", {}).get(n, "cpu"))
 
         def fmt(v):
             return "-" if v is None else (f"{v:.4f}" if abs(v) < 10 else f"{v:.1f}")
 
-        lines.append(f"| {n} | {role} | {tr} | {dev} | " + " | ".join(fmt(m.get(c)) for c in COLS) + " |")
+        base = info.get("base_checkpoints", {}).get(n)
+        shown = f"{n} ({base})" if base and base != n else n
+        lines.append(f"| {shown} | {role} | {tr} | {dev} | " + " | ".join(fmt(m.get(c)) for c in COLS) + " |")
     lines += ["", "Điều kiện từng model: " + "; ".join(f"{k}: {v}" for k, v in info["reasons"].items()
                                                        if k not in ("rule", "data_symmetry"))]
     config.REPORTS_DIR.mkdir(parents=True, exist_ok=True)

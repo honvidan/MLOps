@@ -4,7 +4,7 @@ import pytest
 
 from docclass.evaluate import classification_metrics, latency_ms
 from docclass.fairness import counterfactual
-from docclass.ood import evaluate_ood, load_ood_samples
+from docclass.ood import evaluate_ood, load_ood_samples, predict_with_score
 from docclass.params import load_params
 
 MIN_ACCURACY = 0.85
@@ -13,7 +13,13 @@ MIN_CLASS_F1 = 0.80
 
 @pytest.fixture(scope="module")
 def test_proba(predictor, test_df):
-    return predictor.model.predict_proba(test_df["text"].tolist())
+    return predict_with_score(predictor.model, test_df["text"].tolist())[0]
+
+
+@pytest.fixture(scope="module")
+def test_score(predictor, test_df):
+    """Điểm mà hệ thống thật sự so với ngưỡng OOD (xác suất cực đại hoặc Mahalanobis)."""
+    return predict_with_score(predictor.model, test_df["text"].tolist())[1]
 
 
 def test_accuracy_and_macro_f1(predictor, test_df, test_proba):
@@ -39,8 +45,8 @@ def test_ood_detection(predictor, test_df):
     assert r["in_domain_rejection_rate"] <= 0.12
 
 
-def test_selective_accuracy_higher_than_overall(predictor, test_df, test_proba):
-    m = classification_metrics(test_df["label"], test_proba, predictor.classes, predictor.ood.threshold)
+def test_selective_accuracy_higher_than_overall(predictor, test_df, test_proba, test_score):
+    m = classification_metrics(test_df["label"], test_proba, predictor.classes, predictor.ood.threshold, test_score)
     assert m["selective_accuracy"] > m["accuracy"]
     assert m["coverage"] >= 0.85
 

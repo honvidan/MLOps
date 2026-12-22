@@ -23,9 +23,9 @@ from docclass import config
 
 log = logging.getLogger(__name__)
 
-# Bảng màu: slot 1 xanh dương cho baseline, slot 2 cam cho DistilBERT (cố định theo model, không theo thứ hạng).
-COLORS = {"baseline": "#257de0", "distilbert": "#f47230", "distilbert_cpu_8k": "#f47230"}
-LABELS = {"baseline": "TF-IDF + LogReg", "distilbert": "DistilBERT"}
+# Bảng màu: xanh dương cho baseline, cam cho DistilBERT, xanh lá cho RoBERTa (cố định theo model, không theo thứ hạng).
+COLORS = {"baseline": "#257de0", "distilbert": "#f47230", "distilbert_cpu_8k": "#f47230", "roberta": "#1d9e75"}
+LABELS = {"baseline": "TF-IDF + LogReg", "distilbert": "DistilBERT", "roberta": "RoBERTa"}
 TEXT, TEXT_2, GRID = "#191919", "#666666", "#e6e6e6"
 BLUE_RAMP = ["#ffffff", "#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
 
@@ -247,16 +247,16 @@ def load_ood_groups() -> list[tuple[str, str]]:
 def ood_scores(model, threshold: float, in_texts: list[str], ood: list[tuple[str, str]]) -> dict:
     """Điểm trong miền như `evaluate_ood` (cùng AUROC/FPR@95), kèm văn bản OOD nào bị gắn `unknown` ở ngưỡng phục vụ."""
     from docclass.models import unigram_vocab
-    from docclass.ood import OODDetector, in_domain_score
+    from docclass.ood import OODDetector, in_domain_score, predict_with_score
 
     det = OODDetector(threshold=threshold, vocabulary=unigram_vocab(model))
     ood_texts = [t for _, t in ood]
-    p_in = np.asarray(model.predict_proba(in_texts))
-    p_out = np.asarray(model.predict_proba(ood_texts))
+    p_in, raw_in = predict_with_score(model, in_texts)
+    p_out, raw_out = predict_with_score(model, ood_texts)
     return {
-        "s_in": in_domain_score(in_texts, p_in, det.vocabulary, det.max_oov_ratio),
-        "s_out": in_domain_score(ood_texts, p_out, det.vocabulary, det.max_oov_ratio),
-        "flag_out": np.array([d[0] for d in det.decide(ood_texts, p_out)]),
+        "s_in": in_domain_score(in_texts, p_in, det.vocabulary, det.max_oov_ratio, raw_in),
+        "s_out": in_domain_score(ood_texts, p_out, det.vocabulary, det.max_oov_ratio, raw_out),
+        "flag_out": np.array([d[0] for d in det.decide(ood_texts, p_out, raw_out)]),
         "groups": [g for g, _ in ood],
     }
 
@@ -369,14 +369,15 @@ def main(argv: list[str] | None = None) -> list[Path]:
         in_texts = test["text"].sample(min(1000, len(test)), random_state=0).tolist()  # như evaluate_model
         ood = load_ood_groups()
         preds, thresholds, ood_res = {}, {}, {}
-        for name in ("baseline", "distilbert"):
+        for name in config.MODEL_NAMES:
             if not is_trained(name):
                 log.info("Bỏ qua %s: chưa có model trong %s", name, config.MODELS_DIR)
                 continue
             model, meta = load_model(name)
             proba = np.asarray(model.predict_proba(test["text"].tolist()))
             preds[name] = (test["label"].to_numpy(), proba, model.classes_)
-            thresholds[name] = meta.get("ood_threshold")
+            # Ngưỡng Mahalanobis không cùng thang với xác suất cực đại nên không vẽ lên đường coverage
+            thresholds[name] = None if getattr(model, "ood_scorer", None) is not None else meta.get("ood_threshold")
             out.append(plot_confusion(name, test["label"], proba, model.classes_, args.out))
             ood_res[name] = ood_scores(model, float(meta.get("ood_threshold") or config.DEFAULT_OOD_THRESHOLD),
                                        in_texts, ood)

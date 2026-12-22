@@ -43,6 +43,21 @@ distilbert:
   device: auto
   fp16: true
 
+roberta:
+  checkpoint: .cache/tiny-distilbert
+  train_sample: 4000
+  epochs: 2
+  batch_size: 32
+  lr: 5.0e-4
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  max_length: 128
+  truncation_strategy: head_tail
+  calibrate_temperature: true
+  ood_method: mahalanobis
+  device: auto
+  fp16: true
+
 select:
   metric: val_macro_f1
   max_latency_p95_ms: 300

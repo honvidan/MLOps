@@ -62,6 +62,7 @@ stages:
       - data/processed
       - reports/data_quality.json
       - src/docclass/transformer.py
+      - src/docclass/ood.py
       - src/docclass/train_distilbert.py
       - src/docclass/training.py
       - src/docclass/evaluate.py
@@ -74,11 +75,32 @@ stages:
       - reports/metrics_distilbert.json:
           cache: false
 
+  train_roberta:
+    cmd: python -m docclass.train_roberta
+    deps:
+      - data/processed
+      - reports/data_quality.json
+      - src/docclass/transformer.py
+      - src/docclass/ood.py
+      - src/docclass/train_distilbert.py
+      - src/docclass/train_roberta.py
+      - src/docclass/training.py
+      - src/docclass/evaluate.py
+    params:
+      - roberta
+      - eval
+    outs:
+      - models/roberta
+    metrics:
+      - reports/metrics_roberta.json:
+          cache: false
+
   select:
     cmd: python -m docclass.champion
     deps:
       - models/baseline
       - models/distilbert
+      - models/roberta
       - src/docclass/champion.py
     params:
       - select

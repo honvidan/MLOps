@@ -12,8 +12,8 @@ FEEDBACK_DB = Path(os.getenv("FEEDBACK_DB", DATA_DIR / "feedback" / "feedback.db
 MODELS_DIR = Path(os.getenv("MODELS_DIR", ROOT / "models"))
 REPORTS_DIR = Path(os.getenv("REPORTS_DIR", ROOT / "reports"))
 PARAMS_FILE = Path(os.getenv("PARAMS_FILE", ROOT / "params.yaml"))
-# Trong MODELS_DIR: baseline/ (TF-IDF + LogReg), distilbert/ (HF checkpoint), champion.json (model đang phục vụ),
-# reference_stats.json (thống kê tham chiếu cho drift), archive/ (bản cũ sau retrain)
+# Trong MODELS_DIR: baseline/ (TF-IDF + LogReg), distilbert/ và roberta/ (HF checkpoint),
+# champion.json (model đang phục vụ), reference_stats.json (mốc so drift), archive/ (bản cũ sau retrain)
 
 
 MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", f"sqlite:///{ROOT / 'mlflow.db'}")
@@ -42,7 +42,7 @@ ROUTING = {
 }
 
 UNKNOWN_LABEL = "unknown"
-MODEL_NAMES = ("baseline", "distilbert")
+MODEL_NAMES = ("baseline", "distilbert", "roberta")
 # Ngưỡng mặc định nếu metadata chưa có (train sẽ tự chọn ngưỡng trên tập validation)
 DEFAULT_OOD_THRESHOLD = float(os.getenv("OOD_THRESHOLD", 0.5))
 # Văn bản có tỉ lệ từ ngoài từ điển cao hơn mức này cũng bị coi là ngoài miền

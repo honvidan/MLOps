@@ -4,7 +4,7 @@ export MLFLOW_DISABLE_AGENT_HINT := 1
 MLFLOW_URI ?= sqlite:///mlflow.db
 export MLFLOW_TRACKING_URI ?= $(MLFLOW_URI)
 
-.PHONY: help install install-cpu-torch setup repro data validate train-baseline train-distilbert select fairness \
+.PHONY: help install install-cpu-torch setup repro data validate train-baseline train-distilbert train-roberta select fairness \
         experiments figures projection search-index topics tiny-distilbert ci-pipeline retrain schedule test test-fast lint serve mlflow-ui up up-fast down logs \
         simulate simulate-ood simulate-drift simulate-feedback dashboard
 
@@ -36,6 +36,9 @@ train-baseline:      ## TF-IDF + LogReg
 
 train-distilbert:    ## DistilBERT (tham số ở params.yaml, mục distilbert)
 	dvc repro train_distilbert
+
+train-roberta:       ## RoBERTa (mục roberta), cần GPU; có model sẵn thì: python -m docclass.train_roberta --pretrained DIR
+	dvc repro train_roberta
 
 select:              ## Champion / challenger + MLflow Model Registry
 	dvc repro select

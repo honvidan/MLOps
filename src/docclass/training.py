@@ -16,7 +16,7 @@ from docclass.data import load_dataset, stratified_sample
 from docclass.drift import build_reference, save_reference
 from docclass.evaluate import classification_metrics, latency_context, latency_ms, report
 from docclass.models import unigram_vocab
-from docclass.ood import OODDetector, choose_threshold, evaluate_ood, load_ood_samples
+from docclass.ood import OODDetector, choose_threshold, evaluate_ood, load_ood_samples, predict_with_score
 from docclass.params import load_params
 
 
@@ -38,12 +38,13 @@ def evaluate_model(model, val: pd.DataFrame, test: pd.DataFrame,
     """Metric val + test, ngưỡng OOD chọn không giám sát trên ID val, kiểm định độc lập trên OOD benchmark."""
     coverage = load_params("eval").get("ood_target_coverage", config.OOD_TARGET_COVERAGE)
     classes = model.classes_
-    p_val = np.asarray(model.predict_proba(val["text"].tolist()))
-    threshold = choose_threshold(p_val.max(1), coverage)
-    p_test = np.asarray(model.predict_proba(test["text"].tolist()))
+    p_val, s_val = predict_with_score(model, val["text"].tolist())
+    threshold = choose_threshold(s_val, coverage)
+    p_test, s_test = predict_with_score(model, test["text"].tolist())
     m = {f"val_{k}": v for k, v in classification_metrics(val["label"], p_val, classes).items()
          if k in ("accuracy", "macro_f1", "ece", "log_loss")}
-    m.update({f"test_{k}": v for k, v in classification_metrics(test["label"], p_test, classes, threshold).items()})
+    m_test = classification_metrics(test["label"], p_test, classes, threshold, s_test)
+    m.update({f"test_{k}": v for k, v in m_test.items()})
     det = OODDetector(threshold=threshold, vocabulary=unigram_vocab(model))
     in_dom = test["text"].sample(min(1000, len(test)), random_state=0).tolist()
     m.update(evaluate_ood(model, in_dom, load_ood_samples(), det))
@@ -82,6 +83,7 @@ def save_model_metadata(model_dir: Path, model, name: str, run_id: str | None, m
         "model_uri": model_uri,
         "ood_threshold": threshold,
         "ood_protocol": "unsupervised_id_val_quantile_zero_shot_ood_eval",
+        "ood_method": "mahalanobis" if getattr(model, "ood_scorer", None) is not None else "max_proba",
         "temperature": float(getattr(model, "temperature", 1.0)),
         "labels": list(map(str, model.classes_)),
         "metrics": metrics,

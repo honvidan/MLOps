@@ -127,6 +127,15 @@ Không có mạng tới HuggingFace? `make ci-pipeline` chạy toàn bộ pipeli
 python -m docclass.train_distilbert --train-sample 0 --epochs 2 --batch-size 32   # 0 = toàn bộ 108k bài
 ```
 
+Đã có sẵn model fine-tune trên cùng tập train (vd. `roberta_base/model` do notebook so sánh 8 model lưu trên Drive) thì không cần train lại:
+
+```bash
+python -m docclass.train_roberta --pretrained <thư mục model>      # hiệu chỉnh, học ngưỡng ngoài miền, chấm lại
+python -m docclass.champion && python -m docclass.fairness        # chọn champion
+python -m pytest tests/test_model_validation.py                   # bộ kiểm tra trước deploy
+dvc commit -f                                                     # ghi nhận, để `dvc repro` không train lại
+```
+
 Trên GPU code tự dùng `cuda` và fp16 (`distilbert.device: auto`, `fp16: true`). Để kết quả GPU đi vào pipeline DVC, đặt các giá trị đó trong `params.yaml` (vd. `train_sample: null`, `epochs: 2`, `batch_size: 32`) rồi chạy `dvc repro` trên máy GPU, hoặc tải `models/distilbert/` về và chạy `dvc commit train_distilbert && dvc repro select`.
 
 ### 4.3 Docker Compose (chạy cả hệ thống)
