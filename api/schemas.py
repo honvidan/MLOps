@@ -92,6 +92,29 @@ class FeedbackResponse(BaseModel):
     total_unused: int
 
 
+class SearchRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=1000, description="Một câu hoặc vài từ khoá")
+    k: int = Field(5, ge=1, le=10, description="Số bài gần nhất cần trả về (gợi ý 3 đến 5)")
+
+    model_config = {"json_schema_extra": {"examples": [{"query": "war bomb Iran kill people", "k": 5}]}}
+
+
+class SearchHit(BaseModel):
+    rank: int
+    score: float = Field(..., description="Cosine similarity giữa câu tìm và bài (càng gần 1 càng giống)")
+    article_id: str
+    title: str
+    text: str
+    label: str = Field(..., description="Chủ đề gốc của bài trong AG News")
+
+
+class SearchResponse(BaseModel):
+    query: str
+    encoder: str = Field(..., description="Encoder đã dùng để dựng chỉ mục (minilm hoặc tfidf)")
+    index_size: int
+    results: list[SearchHit]
+
+
 class ModelInfo(BaseModel):
     model_name: str | None
     version: str | None

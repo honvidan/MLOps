@@ -50,6 +50,7 @@ flowchart LR
 | Drift | PSI độ dài, JS từ vựng, OOV, PSI nhãn dự đoán, PSI độ tự tin (bộ đệm RAM đã che PII) | `src/docclass/drift.py`, `api/monitoring.py` |
 | Continuous training | Cổng duyệt `verified` + lọc spam/bỏ phiếu đa số (`min_consensus_ratio=0.67`), cách ly mẫu trùng `test` (giữ `test` bất biến), Replay phân tầng đa chiều + bộ nhớ feedback lịch sử, siết dung sai theo phương sai `fb_hold`, tính lại `reference_stats.json` & đồng bộ `dvc commit` | `src/docclass/feedback.py`, `scheduler.py`, `retrain.py` |
 | Fairness | Theo chủ đề, nguồn tin, counterfactual giới tính và quốc gia | `src/docclass/fairness.py` |
+| Semantic search | Chỉ mục vector cho toàn bộ bài AG News (không train lại), `POST /search` trả bài gần nhất theo cosine similarity | `src/docclass/search.py`, `api/main.py` |
 | Hình chiếu 2D | t-SNE của TF-IDF (SVD 50 chiều) và `[CLS]` DistilBERT, silhouette trên không gian gốc | `src/docclass/projection.py` |
 
 ## 3. Luồng dữ liệu
@@ -90,6 +91,22 @@ POST /predict {text}
    - **DistilBERT:** chế độ `incremental` (fine-tune tiếp từ champion với `lr = 2e-5` trên `feedback mới + feedback lịch sử (1x) + 4.000 mẫu gốc lấy phân tầng đa chiều (label × source × độ dài)`, sau đó hiệu chỉnh lại **Temperature Scaling** trên tập `val`) hoặc chế độ `from_scratch` (đồng bộ 100% dữ liệu tích lũy như Baseline).
 5. **Luật Promote có kiểm soát phương sai:** Chấm trên **toàn bộ tập `test` chuẩn bất biến (7.600 mẫu)** và tập `fb_hold`. Nếu `len(fb_hold) < 30` (phương sai cao), hệ thống tự động siết `effective_tolerance <= 0,0005` (không cho phép đánh đổi F1 tập test chuẩn lấy nhiễu của vài mẫu holdout), đồng thời không lớp nào được giảm quá `0,02` F1.
 6. **Đồng bộ trạng thái sau Promote:** Bản cũ vào `models/archive/`, tính lại `reference_stats.json` trên dữ liệu đã kết hợp feedback mới (để cảnh báo drift không kêu oan sau khi model đã thích nghi), log `model_meta/` lên MLflow Registry với alias `@champion`, tự động `dvc commit` nếu chạy trên repo DVC, và gọi `POST /admin/reload` (hoán đổi nguyên tử `RuntimeBundle` + thu hồi VRAM).
+
+### 3.5 Semantic search
+
+Mô hình phân loại chỉ lưu trọng số, không lưu bài báo, nên muốn tìm bài phải so với chính bộ dữ liệu. `python -m docclass.search build` (`make search-index`) mã hoá trước mọi bài trong `data/processed` (train + val + test, khoảng 127 nghìn bài) và ghi `models/search_index/`: `vectors.npy` (float16, đã chuẩn hoá L2), `articles.csv`, `meta.json` (encoder, checkpoint, số chiều). Khi có truy vấn:
+
+```
+POST /search {query, k}
+  → nạp chỉ mục lần đầu có người gọi (không làm chậm lúc khởi động; chưa có chỉ mục thì 503)
+  → mã hoá câu bằng đúng encoder trong meta.json → tích vô hướng với mọi vector (= cosine) → top-k
+```
+
+- **Encoder:** `sentence-transformers/all-MiniLM-L6-v2` qua `transformers` (không thêm thư viện), 384 chiều, mean pooling, chạy được trên CPU. Model này được train để so độ giống nhau giữa các câu. Không dùng `[CLS]` của DistilBERT đã fine-tune vì vector đó dồn bài về 4 chủ đề, hai bài cùng chủ đề nhưng khác nội dung vẫn nằm sát nhau.
+- **Dự phòng:** `SEARCH_ENCODER=auto` (mặc định) thử MiniLM, lỗi (không có mạng tới HuggingFace, không có torch) thì dùng TF-IDF 1-2 gram + TruncatedSVD 256 chiều. Bản dự phòng khớp chủ yếu theo từ khoá. Ép một loại bằng `--encoder minilm|tfidf`.
+- **Quy mô:** 127.200 bài. Với MiniLM, vector 127.200 × 384 float16 khoảng 100 MB. Bản TF-IDF đo trên máy 4 nhân: dựng chỉ mục 52 giây, cả thư mục 150 MB, mỗi truy vấn khoảng 11 ms (tìm tuần tự bằng numpy, chưa cần FAISS). Thêm bài mới thì dựng lại chỉ mục.
+- **Hạn chế của bản dự phòng:** TF-IDF chỉ khớp theo từ. Khi thử, câu "new smartphone with better camera" trả về các bài Sci/Tech chỉ trùng những từ chung như *new*, *tool*, dù dữ liệu có bài về điện thoại thông minh. MiniLM được chọn làm mặc định để xử lý kiểu câu này.
+- Biến môi trường: `SEARCH_INDEX_DIR`, `SEARCH_ENCODER`, `SEARCH_CHECKPOINT`, `SEARCH_DEVICE`.
 
 ## 4. Lựa chọn công nghệ
 

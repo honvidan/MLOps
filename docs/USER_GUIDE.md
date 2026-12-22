@@ -28,6 +28,8 @@ Thứ tự khởi động: `mlflow` (healthy) → `trainer` (chạy `scripts/run
 | `ADMIN_TOKEN` | rỗng | bật xác thực header `X-Admin-Token` cho `/admin/reload` (scheduler tự gửi) |
 | `DRIFT_WINDOW`, `DRIFT_EVERY` | 500, 50 | kích thước cửa sổ drift và tần suất tính lại |
 | `GRAFANA_PASSWORD` | `admin` | mật khẩu admin Grafana |
+| `SEARCH_INDEX_DIR` | `models/search_index` | chỉ mục cho `/search`; dựng bằng `docker compose run --rm trainer python -m docclass.search build` (hoặc `make search-index` khi chạy local) |
+| `SEARCH_ENCODER` | `auto` | `minilm`, `tfidf` hoặc `auto` (thử MiniLM, lỗi thì TF-IDF) |
 
 Trên Linux, API chạy với user uid 1000 và cần ghi `data/feedback/`. Nếu gặp lỗi quyền: `mkdir -p data/feedback && sudo chown -R 1000 data/feedback`.
 

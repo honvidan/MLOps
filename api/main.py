@@ -42,6 +42,8 @@ from api.schemas import (
     FeedbackResponse,
     ModelInfo,
     Prediction,
+    SearchRequest,
+    SearchResponse,
     VerifyFeedbackRequest,
 )
 from docclass import config
@@ -65,6 +67,7 @@ class RuntimeBundle:
 
 state: dict = {}
 _reload_lock = threading.Lock()
+_search_lock = threading.Lock()
 _async_reload_lock = asyncio.Lock()
 CACHE_SIZE = int(os.getenv("PREDICTION_CACHE_SIZE", 10_000))
 
@@ -127,7 +130,8 @@ app = FastAPI(
     title="AG News Classification API",
     description=("Phân loại tin tức theo 4 chủ đề AG News (World, Sports, Business, Sci/Tech) bằng DistilBERT "
                  "(champion) hoặc TF-IDF + LogReg (baseline). Phát hiện văn bản ngoài miền (trả `unknown`, "
-                 "chuyển human-review), giải thích bằng LIME, thu nhãn sửa có kiểm duyệt để retrain tự động."),
+                 "chuyển human-review), giải thích bằng LIME, thu nhãn sửa có kiểm duyệt để retrain tự động, "
+                 "và tìm bài gần nghĩa trong dữ liệu (semantic search)."),
     version="1.1.0",
     lifespan=lifespan,
 )
@@ -258,6 +262,35 @@ def verify_feedback(req: VerifyFeedbackRequest):
 @app.get("/feedback/stats", tags=["continuous learning"])
 def feedback_stats():
     return state["feedback"].stats()
+
+
+def _get_search_index():
+    """Nạp chỉ mục semantic search lần đầu có người gọi `/search` (không làm chậm lúc khởi động API)."""
+    idx = state.get("search")
+    if idx is not None:
+        return idx
+    from docclass.search import SemanticIndex, index_dir
+
+    with _search_lock:
+        if state.get("search") is None:
+            try:
+                state["search"] = SemanticIndex.load(index_dir())
+            except FileNotFoundError as exc:
+                raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return state["search"]
+
+
+@app.post("/search", response_model=SearchResponse, tags=["semantic search"])
+def search(req: SearchRequest):
+    """Tìm các bài AG News trong dữ liệu của hệ thống gần nghĩa nhất với câu / từ khoá (cosine similarity).
+    Độc lập với phân loại, không train lại model. Cần dựng chỉ mục trước bằng `make search-index`."""
+    idx = _get_search_index()
+    try:
+        hits = idx.search(req.query, k=req.k)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return SearchResponse(query=req.query, encoder=str(idx.meta.get("encoder")), index_size=len(idx),
+                          results=hits)
 
 
 @app.get("/drift", tags=["ops"])

@@ -47,7 +47,7 @@ Bối cảnh doanh nghiệp, use case, yêu cầu chức năng / phi chức năn
                               ▼                                            ▼
                         MLflow tracking ─────────────────────► Model Registry "agnews-classifier"
                                                                 @champion   @challenger
- Client ─► FastAPI /predict /explain /feedback /drift /metrics  ◄── nạp champion
+ Client ─► FastAPI /predict /explain /feedback /search /drift /metrics  ◄── nạp champion
               │                              │
               ▼                              ▼
          Prometheus ─► Alertmanager    SQLite feedback (che PII)
@@ -75,6 +75,7 @@ Chi tiết thiết kế và trade-off: [ARCHITECTURE.md](ARCHITECTURE.md).
 │   ├── experiments.py        #   9 cấu hình baseline + learning curve, log MLflow
 │   ├── figures.py            #   biểu đồ đánh giá -> reports/figures/
 │   ├── projection.py         #   hình chiếu 2D TF-IDF và DistilBERT (t-SNE) cho slide
+│   ├── search.py             #   semantic search: chỉ mục vector + tìm bài gần nhất (cosine)
 │   ├── retrain.py            #   continuous training: challenger vs champion, promote có điều kiện
 │   ├── scheduler.py          #   retrain tự động khi có drift / đủ feedback
 │   ├── drift.py              #   PSI độ dài, JS từ vựng, PSI nhãn, PSI độ tự tin
@@ -194,6 +195,10 @@ Thí nghiệm chọn cấu hình (9 run baseline, log MLflow), learning curve v�
 ![Learning curve](reports/figures/learning_curve.png)
 
 Hình chiếu dữ liệu xuống 2 chiều (cho slide phần dữ liệu): `make projection` vẽ `reports/figures/projection_tfidf.png`, `projection_distilbert.png` và hình gộp hai bên `projection_2d.png` (t-SNE trên 1.500 bài test). TF-IDF cho các chủ đề dính thành cụm, chồng lấn nhiều; DistilBERT tách rõ hơn. Số trên trục chỉ là toạ độ sau phép chiếu nên đã ẩn đi. Hình DistilBERT cần checkpoint trong `models/distilbert` (không có thì chỉ vẽ TF-IDF và ghi lý do vào `reports/projection_summary.json`).
+
+### Tìm kiếm theo ngữ nghĩa
+
+- **Semantic search** (`src/docclass/search.py`, `POST /search`): nhập một câu hoặc vài từ khoá, nhận 3 đến 5 bài AG News gần nghĩa nhất trong dữ liệu của hệ thống. Không train lại gì: `make search-index` mã hoá sẵn khoảng 127 nghìn bài (train + val + test đã làm sạch) và lưu vector kèm bài ở `models/search_index/`; mỗi truy vấn chỉ mã hoá câu nhập rồi lấy cosine similarity cao nhất. Encoder mặc định là `all-MiniLM-L6-v2` (chạy được trên CPU); không tải được thì tự dùng TF-IDF + SVD. Chi tiết ở [ARCHITECTURE.md](ARCHITECTURE.md#35-semantic-search).
 
 ## 7. Retrain tự động và drift
 

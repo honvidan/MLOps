@@ -15,6 +15,9 @@
   .hl { line-height: 1.9; font-size: 15px; }
   .muted { color: #59636e; font-size: 13px; }
   .samples button { font-size: 12px; }
+  input[type=text] { font-size: 14px; padding: .4rem; }
+  .hit { margin: .6rem 0; }
+  .score { display: inline-block; min-width: 3.2rem; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -32,6 +35,16 @@
   <button onclick="run('explain')">Explain (LIME)</button>
 </div>
 <div id="out"></div>
+
+<h3 style="margin-top:2.5rem">Tìm bài gần nghĩa (semantic search)</h3>
+<p class="muted">Nhập một câu hoặc vài từ khoá. Hệ thống mã hoá câu thành vector rồi trả về các bài AG News trong dữ liệu
+có cosine similarity cao nhất. Tính năng này độc lập với phân loại.</p>
+<div>
+  <input type="text" id="q" style="width:70%" value="war bomb Iran kill people">
+  <select id="k"><option>3</option><option selected>5</option></select>
+  <button onclick="doSearch()">Tìm</button>
+</div>
+<div id="hits"></div>
 <script>
 const SAMPLES = [
   "Manchester United came from behind to beat Chelsea 2-1 in the Premier League on Sunday.",
@@ -67,6 +80,18 @@ async function sendFeedback() {
     body: JSON.stringify({request_id: last.request_id, correct_label: document.getElementById('fix').value, text: document.getElementById('text').value})});
   const d = await r.json();
   document.getElementById('fbres').textContent = r.ok ? 'Đã lưu (#' + d.feedback_id + ', ' + d.total_unused + ' feedback chờ retrain)' : JSON.stringify(d);
+}
+async function doSearch() {
+  const query = document.getElementById('q').value;
+  const r = await fetch('/search', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({query, k: parseInt(document.getElementById('k').value)})});
+  const d = await r.json();
+  if (!r.ok) { document.getElementById('hits').innerHTML = '<div class="card">' + esc(JSON.stringify(d.detail || d)) + '</div>'; return; }
+  let html = '<div class="card"><div class="muted">Encoder ' + esc(d.encoder) + ' · ' + d.index_size.toLocaleString() + ' bài trong chỉ mục</div>';
+  for (const h of d.results) {
+    html += '<div class="hit"><span class="score">' + h.score.toFixed(3) + '</span> <b>' + esc(h.label) + '</b> · ' + esc(h.text) + '</div>';
+  }
+  document.getElementById('hits').innerHTML = html + '</div>';
 }
 </script>
 </body>
