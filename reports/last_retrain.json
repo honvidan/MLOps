@@ -1,0 +1,40 @@
+{
+  "status": "rejected",
+  "trigger": "feedback",
+  "model_name": "distilbert",
+  "test_rows_immutable": 7600,
+  "feedback_used": 42,
+  "feedback_holdout": 11,
+  "historical_feedback_replayed": 0,
+  "curation": {
+    "raw_rows": 53,
+    "unique_clean": 53,
+    "duplicates_collapsed": 0,
+    "quarantined_conflicts": 0,
+    "excluded_test_overlap": 0
+  },
+  "effective_tolerance": 0.0005,
+  "champion": {
+    "test_accuracy": 0.9427631578947369,
+    "test_macro_f1": 0.942795391123308,
+    "test_ece": 0.006946552948767115,
+    "feedback_accuracy": 0.36363636363636365,
+    "f1_world": 0.9517497348886532,
+    "f1_sports": 0.9858118759852864,
+    "f1_business": 0.9150395778364117,
+    "f1_sci_tech": 0.918580375782881
+  },
+  "challenger": {
+    "test_accuracy": 0.9401315789473684,
+    "test_macro_f1": 0.940020521010672,
+    "test_ece": 0.009797915249948814,
+    "feedback_accuracy": 0.45454545454545453,
+    "f1_world": 0.9496706192358366,
+    "f1_sports": 0.9845428346869269,
+    "f1_business": 0.9089439655172413,
+    "f1_sci_tech": 0.9169246646026832
+  },
+  "drift": {},
+  "rule": "immutable_test(7600 rows): macro_f1 >= champion - 0.0005, m\u1ecdi l\u1edbp kh\u00f4ng gi\u1ea3m qu\u00e1 0.020, v\u00e0 feedback_accuracy kh\u00f4ng gi\u1ea3m",
+  "at": "2026-12-22T11:59:48.845355+00:00"
+}
