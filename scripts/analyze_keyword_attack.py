@@ -129,12 +129,13 @@ def plot(data: dict, out: Path) -> Path:
     first, last = data["examples"][0], data["examples"][-1]
     ax.annotate("", xy=last["xy"], xytext=first["xy"],
                 arrowprops={"arrowstyle": "->", "color": "#191919", "lw": 1.6, "shrinkA": 7, "shrinkB": 7})
-    for e, mark, dy in ((first, "o", 16), (last, "D", -26)):
+    for e, mark, dxy in ((first, "o", (-75, 50)), (last, "D", (14, -108))):  # nhãn đặt ở vùng trống, không đè lên điểm
         ax.scatter(*e["xy"], s=90, marker=mark, color="white", edgecolors="#191919", linewidths=2, zorder=5)
-        ax.annotate(f"{e['name']} → {e['label']}", e["xy"], xytext=(0, dy), textcoords="offset points", ha="center",
-                    fontsize=11, fontweight="bold", zorder=6,
+        ax.annotate(f"{e['name']} → {e['label']}", e["xy"], xytext=dxy, textcoords="offset points", ha="center",
+                    fontsize=10, fontweight="bold", zorder=4,
+                    arrowprops={"arrowstyle": "-", "color": "#666666", "lw": 1, "shrinkB": 6},
                     bbox={"boxstyle": "round,pad=0.25", "fc": "white", "ec": "#cccccc", "alpha": 0.92})
-    ax.set_title(f"RoBERTa xếp {len(labels)} bài test, và câu Apple trước và sau khi thêm từ")
+    ax.set_title(f"RoBERTa xếp {len(labels):,} bài test theo 4 chủ đề".replace(",", "."))
     ax.set_xticks([])
     ax.set_yticks([])
     ax.grid(False)
