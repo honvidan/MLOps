@@ -11,74 +11,87 @@ Yêu cầu của đề: trình bày 15–20 phút, cộng 10 phút hỏi đáp; 
 
 ## 1. Chuẩn bị (30 phút trước giờ trình bày)
 
-1. Tải `agnews_results.zip` (kết quả Colab ngày 20/12: `models/`, `reports/`, `mlflow.db`, `mlruns/`) và giải nén vào thư mục repo. Nhờ đó champion là DistilBERT đã train sẵn, không phải train lại trên CPU.
-2. Dựng stack. Service `trainer` thấy `models/champion.json` đã có nên bỏ qua bước train:
+1. Đặt model RoBERTa đã train vào `models/roberta/` (model không nằm trong git, không train lại trên CPU được).
+2. Dựng stack với RoBERTa, **không bật `scheduler`**: nếu đủ feedback, nó sẽ fine-tune RoBERTa trên CPU ngay giữa buổi demo.
 
    ```bash
-   docker compose up -d --build
-   docker compose ps                    # các service có healthcheck đều "healthy"
-   curl localhost:8000/model/info       # champion = distilbert
+   MODEL_NAME=roberta docker compose up -d mlflow trainer api prometheus alertmanager grafana
+   curl localhost:8000/model/info       # model đang phục vụ = roberta
    ```
 
-3. Tạo số liệu nền cho Grafana:
+   Tắt sau buổi demo: `docker compose stop` (không dùng `-v`).
+3. Mở MLflow có RoBERTa ở cổng 5002, chạy trong thư mục repo. Không dùng MLflow trong Docker (cổng 5001 trên máy demo), vì bản đó chưa có RoBERTa:
 
    ```bash
-   export PYTHONPATH=src:.              # Windows PowerShell: $env:PYTHONPATH="src;."
-   make simulate                        # 300 request bình thường
+   .venv/bin/mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5002
    ```
 
-4. Gửi thử 1 tin trên `/demo` để model "nóng" lên (lần gọi đầu sau khởi động chậm hơn hẳn các lần sau).
+   Đóng khung trợ lý bên phải trước khi chiếu.
+4. Chạy `make simulate` (300 request bình thường, khoảng 30 giây) để Grafana có số liệu nền và model "nóng" lên. Bước này cũng giúp tỉ lệ `unknown` ổn định: khi ít request, vài câu ngoài miền là đủ bật cảnh báo.
 5. Mở sẵn các tab theo thứ tự dùng:
 
 | Tab | Địa chỉ | Dùng ở bước |
 |---|---|---|
 | Trang demo | http://localhost:8000/demo | 3 |
 | Swagger | http://localhost:8000/docs | 3, 4 |
-| MLflow | http://localhost:5000 | 2, 4 |
+| MLflow | http://localhost:5002 | 2 |
 | Grafana (folder *AG News MLOps*) | http://localhost:3000 | 6, 7 |
 | Prometheus, tab Alerts | http://localhost:9090/alerts | 6, 7 |
 | GitHub Actions | https://github.com/honvidan/MLOps/actions | 5 |
 
+**Nếu tập dượt ngay trước buổi thật:** xong ít nhất 10 phút trước giờ demo, rồi `docker compose restart api` để xoá cửa sổ drift. Prometheus tính trên 5 phút gần nhất nên cảnh báo cũ không tắt ngay.
+
 ## 2. Phân bổ thời gian
 
-Mỗi người trình bày **một khối liền nhau**: slide của mình rồi demo phần mình ngay sau đó, không chen ngang người khác. 20 slide, khoảng 13 phút 30 giây nói và 6 phút 30 giây demo.
+Mỗi người trình bày **một khối liền nhau**: slide của mình rồi demo phần mình ngay sau đó, không chen ngang người khác. 24 slide, khoảng 13 phút 30 giây nói và 6 phút 30 giây demo.
 
 | Thời gian | Người trình bày | Slide | Nội dung chính | Demo cuối khối | Phần đề |
 |---|---|---|---|---|---|
 | 0:00–4:30 | Lê Dũng Ngọc | 1–5 | Giới thiệu; bối cảnh 5.000 tin/ngày, use case, chỉ số 3 cấp; DataOps (loại 400 bài lỗi, pandera chặn pipeline) | Bước 1 | A, C |
-| 4:30–9:30 | Hớn Vĩ Dân | 6–10 | Kiến trúc 4 luồng, lựa chọn công nghệ, trade-off; DistilBERT 0,943 so với baseline 0,919, luật champion; 9 thí nghiệm chọn cấu hình và learning curve | Bước 2 | B, C |
-| 9:30–15:00 | Minh Trường | 11–15 | Đường đi của 1 request, continuous training; 112 test, CI/CD 3 job; bản đồ tài liệu | Bước 3, 4, 5 | C, D, F |
-| 15:00–20:00 | Thắng Lợi | 16–20 | 11 cảnh báo, 4 nhóm metric; fairness, LIME, PII, đạo đức; hạn chế đã đo; kết quả; mời hỏi đáp | Bước 6, 7 | C, E |
+| 4:30–9:30 | Hớn Vĩ Dân | 6–12 | Kiến trúc 4 luồng, công nghệ, trade-off; RoBERTa 0,949 so với DistilBERT 0,943 và baseline 0,919, luật champion; thí nghiệm, so sánh 8 model, ma trận nhầm lẫn | Bước 2 | B, C |
+| 9:30–15:00 | Minh Trường | 13–17 | Đường đi của 1 request; semantic search và 98 cụm chủ đề; continuous training; 120 test, CI/CD | Bước 3, 4, 5 | C, D, F |
+| 15:00–20:00 | Thắng Lợi | 18–24 | 11 cảnh báo, 4 nhóm metric; fairness, LIME, PII, đạo đức; hạn chế đã đo; kết quả; mời hỏi đáp | Bước 6, 7 | C, E |
 
-**Nếu bị chậm giờ:** slide 3 và 7 mỗi slide chỉ nói 20 giây; slide 15 lướt qua; bỏ demo bước 5.
+**Nếu bị chậm giờ:** slide 3, 7 và 10 mỗi slide chỉ nói 20 giây; bỏ qua slide 22 (ảnh demo dự phòng); bỏ demo bước 5.
 
 ## 3. Demo trực tiếp (khoảng 6 phút 30 giây, chia vào cuối từng khối)
 
 | # | Người làm | Thao tác | Điều cần chỉ ra | Thời gian |
 |---|---|---|---|---|
-| 1 | Lê Dũng Ngọc | `dvc dag`, mở `reports/data_quality.md` | 7 stage; các check pandera PASS; số bài bị loại | 0:45 |
-| 2 | Hớn Vĩ Dân | MLflow: so sánh 2 run baseline và DistilBERT; Models → `agnews-classifier` | Params, metrics, alias `@champion` và `@challenger` | 1:00 |
-| 3 | Minh Trường | `/demo`: dán tin bóng đá → Predict → Explain; dán công thức nấu ăn | `Sports`, `sports-desk`; từ tô xanh/đỏ; văn bản lạ ra `unknown`, `human-review` | 1:00 |
-| 4 | Minh Trường | Xem kết quả retrain đã khởi chạy ở đầu khối (xem lưu ý bên dưới) | Log quyết định retrain; `/model/info` có version mới nếu được promote, hoặc `rejected` kèm lý do | 0:45 |
+| 1 | Lê Dũng Ngọc | `dvc dag`, mở `reports/data_quality.md` | 8 stage; các check pandera PASS; số bài bị loại | 0:45 |
+| 2 | Hớn Vĩ Dân | MLflow (cổng 5002): Models → `agnews-classifier` | RoBERTa `@champion`, DistilBERT `@challenger`, baseline; metric của từng version. Độ trễ ghi ở đây đo trên GPU máy Mac, số CPU ở slide 9 | 1:00 |
+| 3 | Minh Trường | `/demo`: dán câu a → Predict → Explain; dán câu b hoặc bấm "Ví dụ ngoài miền" (câu mẫu ở dưới) | `Sports`, `sports-desk`; từ tô xanh/đỏ; văn bản lạ ra `unknown`, `human-review` | 1:00 |
+| 4 | Minh Trường | Mở `reports/last_retrain.json`, kết quả retrain đã chạy trước | DistilBERT học thêm 42 feedback, macro-F1 giảm từ 0,9428 xuống 0,9400 nên bị từ chối: quality gate hoạt động đúng | 0:45 |
 | 5 | Minh Trường | GitHub Actions: lần chạy CI gần nhất | 3 job xanh: lint, pipeline + test, Docker smoke test | 0:30 |
-| 6 | Thắng Lợi | `make simulate-ood`, mở Grafana và Prometheus Alerts | Tỉ lệ `unknown` tăng; `HighOutOfDomainRate` bật sau khoảng 1 phút | 1:15 |
-| 7 | Thắng Lợi | `make simulate-drift`, rồi `curl localhost:8000/drift` | `drift_detected: true`, các chỉ số PSI vượt 0,25; alert `DriftDetected` | 1:15 |
+| 6 | Thắng Lợi | `make simulate-ood`, mở Grafana và Prometheus Alerts | Tỉ lệ `unknown` tăng; `HighOutOfDomainRate` bật sau hơn 1 phút | 1:15 |
+| 7 | Thắng Lợi | `make simulate-drift`, rồi `curl localhost:8000/drift` | `drift_detected: true`, PSI độ dài, nhãn, độ tự tin vượt 0,25; alert `PredictedLabelShift` bật sau hơn 1 phút | 1:15 |
 
-**Lưu ý cho bước 4:** retrain mất vài phút, nên Minh Trường chạy `make simulate-feedback` rồi `python -m docclass.scheduler --api-url http://localhost:8000 --once` **ngay khi bắt đầu khối của mình**, trình bày slide 11–15 trong lúc chờ, cuối khối mới mở kết quả. Kết quả có thể là `rejected` nếu challenger không tốt hơn trên tập test cố định; đây là quality gate hoạt động đúng, không phải lỗi.
+**Câu mẫu cho bước 3** (đã thử với RoBERTa trên Docker ngày 23/12):
 
-**Lưu ý cho bước 6:** Thắng Lợi chạy `make simulate-ood` ngay khi bắt đầu khối, vì alert cần khoảng 1 phút mới bật.
+| Câu | Kết quả |
+|---|---|
+| a. `Real Madrid beat Barcelona 3-1 in the Spanish league on Saturday.` | `Sports`, 99,4%, `sports-desk` |
+| b. `SELECT * FROM users WHERE id = 1;` | `unknown`, `human-review` |
+| c. `Preheat the oven to 180 degrees, whisk two eggs with sugar and fold in the flour gently.` | `unknown`, `human-review` |
+| d. `Oil prices climbed to a record high as investors worried about supply.` | `Business`, 95,7%, `business-desk` |
+
+Ô "Tìm bài gần nghĩa" trên `/demo` chỉ chạy khi có chỉ mục ở `models/search_index/`; chưa có thì báo lỗi, đừng bấm.
+
+**Lưu ý cho bước 4:** không chạy `make simulate-feedback` hay `docclass.scheduler --once` trong buổi demo, vì sẽ fine-tune RoBERTa trên CPU.
+
+**Lưu ý cho bước 6 và 7:** Thắng Lợi chạy `make simulate-ood` (khoảng 20 giây) ngay khi bắt đầu khối, rồi `make simulate-drift` (khoảng 1 phút) trước khi demo hơn 1 phút, vì cảnh báo cần thời gian mới bật. `DriftDetected` thường bật ngay từ bước 6, do câu ngoài miền cũng làm lệch độ dài và độ tự tin. `SlowModelInference` có thể bật theo ở bước 7 vì văn bản dài; đây là cảnh báo thật, không phải lỗi demo.
 
 ## 4. Phương án dự phòng
 
 | Sự cố | Xử lý |
 |---|---|
-| Stack không lên hoặc mạng lỗi | Chạy local: `make serve` và `make mlflow-ui` (dùng `mlflow.db` đã giải nén); hoặc chỉ dùng slide 9, 10 và 12 (số liệu đã chạy thật) |
-| Retrain chưa xong khi hết giờ | Nói kết quả lần chạy thử ở slide 12 (challenger 0,8967 so với 0,8958, promote lên version 3) |
+| Stack không lên hoặc mạng lỗi | Dùng slide 22 (ảnh chụp `/demo`, Grafana, MLflow), slide 9 và 11 (số liệu đã chạy thật) |
+| Bị hỏi về lần retrain được promote | Nói kết quả lần chạy thử với baseline ở slide 15 (challenger 0,8967 so với 0,8958, promote lên version 3) |
 | Alert chưa bật | Mở panel drift/OOD trên Grafana để chỉ chỉ số đang tăng; Prometheus đánh giá luật theo chu kỳ nên alert bật chậm vài chục giây |
-| DistilBERT chậm trên máy demo | Chạy API với `MODEL_NAME=baseline` để ép dùng baseline; luật champion có ngưỡng độ trễ chính vì trường hợp này |
+| RoBERTa chậm trên máy demo | Chạy API với `MODEL_NAME=distilbert` hoặc `MODEL_NAME=baseline`; luật champion có ngưỡng độ trễ chính vì trường hợp này |
 | `/admin/*` báo 401 | Thêm header `X-Admin-Token: $ADMIN_TOKEN` |
 
-**Sau buổi tập:** nếu đã promote, kiểm tra lại `GET /model/info` trước buổi thật để demo bắt đầu từ cùng trạng thái (giải nén lại `agnews_results.zip` nếu cần).
+**Sau buổi tập:** kiểm tra lại `GET /model/info` trước buổi thật, model đang phục vụ phải là `roberta`.
 
 ## 5. Câu hỏi hỏi đáp thường gặp
 
@@ -88,13 +101,13 @@ Mọi thành viên phải trả lời được câu hỏi về mọi phần; c�
 |---|---|---|
 | Vì sao cần ML, không dùng luật từ khoá? | Một hãng tin đưa mọi chủ đề; từ khoá trùng giữa chủ đề ("Apple" ở Business và Sci/Tech); có sẵn 120.000 bài gán nhãn | Lê Dũng Ngọc |
 | Làm sao biết không có rò rỉ train/test? | Loại 32 bài train trùng test; pandera kiểm tra leakage = 0; tập test 7.600 bài giữ nguyên | Lê Dũng Ngọc |
-| Vì sao DistilBERT mà không phải BERT/RoBERTa? | Nhỏ hơn BERT 40%, nhanh hơn 60%; đã thử RoBERTa nhưng mới đo 300 mẫu; luật champion quyết định bằng số đo | Hớn Vĩ Dân |
-| DistilBERT chính xác hơn nhưng OOD kém hơn, xử lý sao? | Nêu rõ là hạn chế; hướng: energy score, Mahalanobis trên embedding; baseline vẫn là challenger | Hớn Vĩ Dân |
-| OOD làm thế nào khi không có dữ liệu OOD lúc train? | Ngưỡng độ tự tin chọn trên tập val để giữ 95% tin trong miền, cộng luật tỉ lệ từ lạ và văn bản rỗng | Hớn Vĩ Dân |
+| Vì sao chọn RoBERTa khi chậm hơn DistilBERT? | Bài toán ưu tiên độ chính xác; F1 0,949 so với 0,943; p95 39 ms trên CPU vẫn xa ngưỡng 300 ms; luật champion quyết định bằng số đo | Hớn Vĩ Dân |
+| RoBERTa còn để lọt văn bản ngoài miền nào? | Bắt 50/58 câu; yếu nhất là mã nguồn và log, chỉ bắt 2/6, nên câu SQL trong demo ra `unknown` không có nghĩa là mã nào cũng bắt được | Hớn Vĩ Dân |
+| OOD làm thế nào khi không có dữ liệu OOD lúc train? | RoBERTa đo khoảng cách Mahalanobis tới 4 chủ đề, ngưỡng chọn trên tập val để giữ 95% tin trong miền; cộng luật văn bản rỗng. DistilBERT và baseline dùng độ tự tin | Hớn Vĩ Dân |
 | Retrain có làm model tệ đi không? | Promote có điều kiện trên tập test cố định, không lớp nào tụt quá 2% F1; bản cũ lưu ở `models/archive/` và MLflow | Minh Trường |
 | Feedback bị đầu độc thì sao? | 4 lớp: cổng `verified`, đồng thuận ≥ 0,67 và gộp spam, cách ly mẫu trùng test, gate trước khi promote | Minh Trường |
 | Có drift nhưng không có nhãn thì sao? | Chỉ cảnh báo, không retrain, vì retrain không có nhãn mới không sửa được model | Thắng Lợi |
 | Scale thế nào? | API gần như không trạng thái; nhiều replica cần PostgreSQL cho feedback và Redis cho cache, drift | Minh Trường |
-| CI/CD kiểm tra gì? | Lint; DVC pipeline với DistilBERT tí hon + 112 test; build image, train baseline trong container, smoke test; đẩy image lên GHCR | Minh Trường |
-| Công bằng gì với bài toán tin tức? | Chất lượng không đều giữa lớp và nguồn tin; baseline học lối tắt "AFP", DistilBERT giảm lệch AFP còn 0,3 điểm; counterfactual giới tính 0,6% | Thắng Lợi |
+| CI/CD kiểm tra gì? | Lint; DVC pipeline với DistilBERT tí hon + 120 test; build image, train baseline trong container, smoke test; đẩy image lên GHCR | Minh Trường |
+| Công bằng gì với bài toán tin tức? | Chất lượng không đều giữa lớp và nguồn tin; baseline học lối tắt "AFP", RoBERTa gần như không lệch AFP; đổi giới tính trong câu làm 0,2% tin đổi nhãn (baseline 0,6%) | Thắng Lợi |
 | Bảo vệ dữ liệu cá nhân thế nào? | Che email, số điện thoại, URL, số thẻ từ bước prepare; không log nội dung; còn thiếu NER cho tên riêng | Thắng Lợi |
