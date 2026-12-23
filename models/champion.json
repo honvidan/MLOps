@@ -1,30 +1,30 @@
 {
-  "champion": "distilbert",
-  "challenger": "baseline",
+  "champion": "roberta",
+  "challenger": "distilbert",
   "registered_model": "agnews-classifier",
-  "versions": {
-    "distilbert": "1",
-    "baseline": "2"
-  },
-  "model_uris": {
-    "baseline": "models:/m-b8f871f1ae2543f0b9078f1d2b701898",
-    "distilbert": "models:/m-4564f29c0dd8442cb0f679238c34d193"
-  },
+  "versions": {},
+  "model_uris": {},
   "train_rows": {
     "baseline": 107640,
-    "distilbert": 107640
+    "distilbert": 107640,
+    "roberta": 107640
   },
   "latency_devices": {
     "baseline": "cpu",
-    "distilbert": "cpu"
+    "distilbert": "cpu",
+    "roberta": "cpu"
   },
   "reasons": {
     "baseline": "đủ điều kiện (device=cpu, budget<=300ms)",
     "distilbert": "đủ điều kiện (device=cpu, budget<=300ms)",
+    "roberta": "đủ điều kiện (device=cpu, budget<=300ms)",
     "data_symmetry": "đối xứng (107640 bài train)",
     "rule": "cao nhất val_macro_f1 trong các model đủ điều kiện (val_macro_f1 >= 0.8, p95_cpu <= 300ms, p95_cuda <= 50ms)"
   },
-  "decided_at": "2026-12-20T16:38:15.020327+00:00",
+  "base_checkpoints": {
+    "roberta": "roberta-base"
+  },
+  "decided_at": "2026-12-23T01:21:51.179286+00:00",
   "metrics": {
     "baseline": {
       "val_macro_f1": 0.921523433536576,
@@ -36,9 +36,9 @@
       "ood_fpr95": 0.3275862068965517,
       "test_coverage": 0.9496052631578947,
       "test_selective_accuracy": 0.9404184564223361,
-      "latency_p50_ms": 0.235186998907011,
-      "latency_p95_ms": 0.3410206525586545,
-      "throughput_docs_per_s": 18949.628018401352,
+      "latency_p50_ms": 0.2352914998482447,
+      "latency_p95_ms": 0.3413872002965945,
+      "throughput_docs_per_s": 19476.324239291556,
       "train_time_s": 75.56259322166443,
       "model_size_mb": 21.91646
     },
@@ -52,11 +52,27 @@
       "ood_fpr95": 0.46551724137931033,
       "test_coverage": 0.954078947368421,
       "test_selective_accuracy": 0.9622121086746656,
-      "latency_p50_ms": 10.905312505201437,
-      "latency_p95_ms": 20.602137505920833,
-      "throughput_docs_per_s": 69.49561164390957,
+      "latency_p50_ms": 10.591812500024389,
+      "latency_p95_ms": 19.873804349754206,
+      "throughput_docs_per_s": 66.63027161600867,
       "train_time_s": 644.0508887767792,
       "model_size_mb": 268.551686
+    },
+    "roberta": {
+      "val_macro_f1": 0.9493834623506394,
+      "test_accuracy": 0.9492105263157895,
+      "test_macro_f1": 0.9492107673308601,
+      "test_ece": 0.007496605284225537,
+      "temperature": 1.2363,
+      "ood_auroc": 0.9754827586206897,
+      "ood_fpr95": 0.1206896551724138,
+      "test_coverage": 0.9498684210526316,
+      "test_selective_accuracy": 0.9594126610333841,
+      "latency_p50_ms": 21.353688000999682,
+      "latency_p95_ms": 39.010256100755214,
+      "throughput_docs_per_s": 36.48717619963375,
+      "train_time_s": null,
+      "model_size_mb": 506.762527
     }
   }
 }

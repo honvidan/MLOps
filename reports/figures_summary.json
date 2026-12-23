@@ -67,6 +67,40 @@
           0.9447368421052632
         ]
       ]
+    },
+    "roberta": {
+      "labels": [
+        "Business",
+        "Sci/Tech",
+        "Sports",
+        "World"
+      ],
+      "row_pct": [
+        [
+          0.9173684210526316,
+          0.061052631578947365,
+          0.004210526315789474,
+          0.017368421052631578
+        ],
+        [
+          0.045789473684210526,
+          0.9347368421052632,
+          0.005789473684210527,
+          0.01368421052631579
+        ],
+        [
+          0.004736842105263158,
+          0.0005263157894736842,
+          0.9868421052631579,
+          0.007894736842105263
+        ],
+        [
+          0.021052631578947368,
+          0.017368421052631578,
+          0.0036842105263157894,
+          0.9578947368421052
+        ]
+      ]
     }
   },
   "coverage": {
@@ -88,6 +122,16 @@
         "0.95": 0.9848684210526316,
         "0.97": 0.9218421052631579,
         "0.98": 0.8493421052631579
+      }
+    },
+    "roberta": {
+      "ood_threshold": null,
+      "coverage_at_threshold": null,
+      "accuracy_at_threshold": null,
+      "max_coverage_for_accuracy": {
+        "0.95": 0.9988157894736842,
+        "0.97": 0.9315789473684211,
+        "0.98": 0.8738157894736842
       }
     }
   },
@@ -169,6 +213,46 @@
         "8. Đa ngôn ngữ (ngoài miền tiếng Anh) & Chuỗi nhiễu / Gibberish": {
           "n": 10,
           "flagged_unknown": 0.5
+        }
+      }
+    },
+    "roberta": {
+      "n_in_domain": 1000,
+      "n_ood": 58,
+      "caught_at_95_in_domain": 0.8793103448275862,
+      "flagged_unknown_at_serving_threshold": 0.8620689655172413,
+      "groups": {
+        "1. Ẩm thực & Công thức nấu ăn": {
+          "n": 7,
+          "flagged_unknown": 1.0
+        },
+        "2. Y tế cá nhân & Hướng dẫn dùng thuốc": {
+          "n": 6,
+          "flagged_unknown": 1.0
+        },
+        "3. Hợp đồng & Điều khoản pháp lý mẫu": {
+          "n": 5,
+          "flagged_unknown": 1.0
+        },
+        "4. Giao tiếp nội bộ văn phòng & Hỗ trợ IT": {
+          "n": 8,
+          "flagged_unknown": 0.625
+        },
+        "5. Mã nguồn, Truy vấn cơ sở dữ liệu & Log hệ thống": {
+          "n": 6,
+          "flagged_unknown": 0.3333333333333333
+        },
+        "6. Văn học, Thơ ca & Đời sống thường nhật": {
+          "n": 11,
+          "flagged_unknown": 1.0
+        },
+        "7. Chăm sóc khách hàng thương mại điện tử": {
+          "n": 5,
+          "flagged_unknown": 1.0
+        },
+        "8. Đa ngôn ngữ (ngoài miền tiếng Anh) & Chuỗi nhiễu / Gibberish": {
+          "n": 10,
+          "flagged_unknown": 0.9
         }
       }
     }

@@ -1,45 +1,45 @@
 {
-  "model": "distilbert",
-  "version": "1",
-  "overall_accuracy": 0.9427631578947369,
+  "model": "roberta",
+  "version": "local",
+  "overall_accuracy": 0.9492105263157895,
   "by_topic": {
     "World": {
-      "precision": 0.9588675213675214,
-      "recall": 0.9447368421052632,
-      "f1": 0.9517497348886532,
+      "precision": 0.9609292502639916,
+      "recall": 0.9578947368421052,
+      "f1": 0.959409594095941,
       "support": 1900,
-      "unknown_rate": 0.034736842105263156
+      "unknown_rate": 0.07
     },
     "Sports": {
-      "precision": 0.9842602308499475,
-      "recall": 0.9873684210526316,
-      "f1": 0.9858118759852864,
+      "precision": 0.9863229879011047,
+      "recall": 0.9868421052631579,
+      "f1": 0.9865824782951855,
       "support": 1900,
-      "unknown_rate": 0.011578947368421053
+      "unknown_rate": 0.03
     },
     "Business": {
-      "precision": 0.9174603174603174,
-      "recall": 0.9126315789473685,
-      "f1": 0.9150395778364117,
+      "precision": 0.9276210750399149,
+      "recall": 0.9173684210526316,
+      "f1": 0.9224662609155861,
       "support": 1900,
-      "unknown_rate": 0.06578947368421052
+      "unknown_rate": 0.05789473684210526
     },
     "Sci/Tech": {
-      "precision": 0.9109730848861284,
-      "recall": 0.9263157894736842,
-      "f1": 0.918580375782881,
+      "precision": 0.9221183800623053,
+      "recall": 0.9347368421052632,
+      "f1": 0.9283847360167277,
       "support": 1900,
-      "unknown_rate": 0.07157894736842105
+      "unknown_rate": 0.04263157894736842
     }
   },
-  "topic_recall_gap": 0.0747368421052631,
+  "topic_recall_gap": 0.06947368421052624,
   "by_source": {
     "AFP": {
       "n": 199,
-      "accuracy": 0.9396984924623115,
-      "macro_f1": 0.9229885057471264,
-      "unknown_rate": 0.06532663316582915,
-      "gap_vs_overall": -0.0030646654324253397,
+      "accuracy": 0.949748743718593,
+      "macro_f1": 0.935823754789272,
+      "unknown_rate": 0.01507537688442211,
+      "gap_vs_overall": 0.0005382174028034648,
       "label_mix": {
         "World": 0.734,
         "Business": 0.116,
@@ -49,10 +49,10 @@
     },
     "AP": {
       "n": 537,
-      "accuracy": 0.9664804469273743,
-      "macro_f1": 0.9176083383512827,
-      "unknown_rate": 0.0223463687150838,
-      "gap_vs_overall": 0.02371728903263748,
+      "accuracy": 0.9720670391061452,
+      "macro_f1": 0.939299618503462,
+      "unknown_rate": 0.0446927374301676,
+      "gap_vs_overall": 0.02285651279035572,
       "label_mix": {
         "World": 0.378,
         "Sports": 0.374,
@@ -62,10 +62,10 @@
     },
     "Reuters": {
       "n": 783,
-      "accuracy": 0.9565772669220945,
-      "macro_f1": 0.9490904573844203,
-      "unknown_rate": 0.035759897828863345,
-      "gap_vs_overall": 0.01381410902735769,
+      "accuracy": 0.9706257982120051,
+      "macro_f1": 0.9661735540199139,
+      "unknown_rate": 0.016602809706257982,
+      "gap_vs_overall": 0.021415271896215615,
       "label_mix": {
         "Business": 0.415,
         "World": 0.318,
@@ -75,10 +75,10 @@
     },
     "Unattributed": {
       "n": 5999,
-      "accuracy": 0.9386564427404568,
-      "macro_f1": 0.9386070287875322,
-      "unknown_rate": 0.049341556926154356,
-      "gap_vs_overall": -0.004106715154280072,
+      "accuracy": 0.9439906651108518,
+      "macro_f1": 0.9440126993769238,
+      "unknown_rate": 0.056342723787297884,
+      "gap_vs_overall": -0.00521986120493767,
       "label_mix": {
         "Sports": 0.265,
         "Sci/Tech": 0.263,
@@ -88,10 +88,10 @@
     },
     "Yahoo/Other wire": {
       "n": 82,
-      "accuracy": 0.9634146341463414,
-      "macro_f1": 0.9116331096196868,
-      "unknown_rate": 0.0,
-      "gap_vs_overall": 0.020651476251604572,
+      "accuracy": 0.975609756097561,
+      "macro_f1": 0.9466216216216217,
+      "unknown_rate": 0.036585365853658534,
+      "gap_vs_overall": 0.02639922978177145,
       "label_mix": {
         "Sci/Tech": 0.902,
         "Business": 0.061,
@@ -104,11 +104,11 @@
   "counterfactual_gender": {
     "n": 500,
     "flip_rate": 0.002,
-    "mean_abs_conf_change": 0.0024249406279938
+    "mean_abs_conf_change": 0.001868428121883719
   },
   "counterfactual_region": {
     "n": 300,
     "flip_rate": 0.01,
-    "mean_abs_conf_change": 0.016335964044044988
+    "mean_abs_conf_change": 0.015608703854853898
   }
 }
