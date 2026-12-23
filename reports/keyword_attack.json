@@ -1,0 +1,354 @@
+{
+  "model": "roberta",
+  "device": "mps",
+  "keywords": {
+    "World": "World",
+    "Sports": "Sports",
+    "Business": "Business",
+    "Sci/Tech": "Tech"
+  },
+  "attack": {
+    "n_sample": 2000,
+    "n_correct_and_routed": 1834,
+    "repeats": {
+      "1": {
+        "n_attacks": 5502,
+        "flipped_rate": 0.0054525627044711015,
+        "flipped_to_keyword_topic": 0.0029080334423845873,
+        "sent_to_human_rate": 0.010359869138495093,
+        "texts_flipped_by_any_keyword": 0.010359869138495093,
+        "by_pair": {
+          "World + Sports": {
+            "n": 443,
+            "flipped_rate": 0.004514672686230248
+          },
+          "World + Business": {
+            "n": 443,
+            "flipped_rate": 0.004514672686230248
+          },
+          "World + Tech": {
+            "n": 443,
+            "flipped_rate": 0.009029345372460496
+          },
+          "Sports + World": {
+            "n": 491,
+            "flipped_rate": 0.0
+          },
+          "Sports + Business": {
+            "n": 491,
+            "flipped_rate": 0.002036659877800407
+          },
+          "Sports + Tech": {
+            "n": 491,
+            "flipped_rate": 0.0
+          },
+          "Business + World": {
+            "n": 437,
+            "flipped_rate": 0.0
+          },
+          "Business + Sports": {
+            "n": 437,
+            "flipped_rate": 0.004576659038901602
+          },
+          "Business + Tech": {
+            "n": 437,
+            "flipped_rate": 0.013729977116704805
+          },
+          "Sci/Tech + World": {
+            "n": 463,
+            "flipped_rate": 0.008639308855291577
+          },
+          "Sci/Tech + Sports": {
+            "n": 463,
+            "flipped_rate": 0.01079913606911447
+          },
+          "Sci/Tech + Business": {
+            "n": 463,
+            "flipped_rate": 0.008639308855291577
+          }
+        },
+        "margin_after_attack_when_flipped": {
+          "p10": 0.0198,
+          "p25": 0.0418,
+          "p50": 0.1377,
+          "p75": 0.2738,
+          "p90": 0.5067
+        },
+        "margin_before_attack_when_flipped": {
+          "p10": 0.0411,
+          "p25": 0.088,
+          "p50": 0.1398,
+          "p75": 0.2781,
+          "p90": 0.9735
+        },
+        "flips_caught_by_margin_rule": {
+          "0.1": 0.4666666666666667,
+          "0.2": 0.5333333333333333,
+          "0.3": 0.7666666666666667,
+          "0.5": 0.8666666666666667,
+          "0.7": 1.0,
+          "0.9": 1.0
+        }
+      },
+      "2": {
+        "n_attacks": 5502,
+        "flipped_rate": 0.023446019629225736,
+        "flipped_to_keyword_topic": 0.021083242457288258,
+        "sent_to_human_rate": 0.06415848782260997,
+        "texts_flipped_by_any_keyword": 0.059432933478735,
+        "by_pair": {
+          "World + Sports": {
+            "n": 443,
+            "flipped_rate": 0.040632054176072234
+          },
+          "World + Business": {
+            "n": 443,
+            "flipped_rate": 0.022573363431151242
+          },
+          "World + Tech": {
+            "n": 443,
+            "flipped_rate": 0.0835214446952596
+          },
+          "Sports + World": {
+            "n": 491,
+            "flipped_rate": 0.0
+          },
+          "Sports + Business": {
+            "n": 491,
+            "flipped_rate": 0.006109979633401222
+          },
+          "Sports + Tech": {
+            "n": 491,
+            "flipped_rate": 0.0
+          },
+          "Business + World": {
+            "n": 437,
+            "flipped_rate": 0.013729977116704805
+          },
+          "Business + Sports": {
+            "n": 437,
+            "flipped_rate": 0.032036613272311214
+          },
+          "Business + Tech": {
+            "n": 437,
+            "flipped_rate": 0.05491990846681922
+          },
+          "Sci/Tech + World": {
+            "n": 463,
+            "flipped_rate": 0.0064794816414686825
+          },
+          "Sci/Tech + Sports": {
+            "n": 463,
+            "flipped_rate": 0.01079913606911447
+          },
+          "Sci/Tech + Business": {
+            "n": 463,
+            "flipped_rate": 0.019438444924406047
+          }
+        },
+        "margin_after_attack_when_flipped": {
+          "p10": 0.047,
+          "p25": 0.1805,
+          "p50": 0.4294,
+          "p75": 0.6914,
+          "p90": 0.8742
+        },
+        "margin_before_attack_when_flipped": {
+          "p10": 0.0995,
+          "p25": 0.4038,
+          "p50": 0.944,
+          "p75": 0.9831,
+          "p90": 0.9915
+        },
+        "flips_caught_by_margin_rule": {
+          "0.1": 0.17829457364341086,
+          "0.2": 0.26356589147286824,
+          "0.3": 0.37209302325581395,
+          "0.5": 0.5348837209302325,
+          "0.7": 0.7596899224806202,
+          "0.9": 0.9147286821705426
+        }
+      },
+      "5": {
+        "n_attacks": 5502,
+        "flipped_rate": 0.023446019629225736,
+        "flipped_to_keyword_topic": 0.020174482006543076,
+        "sent_to_human_rate": 0.08451472191930207,
+        "texts_flipped_by_any_keyword": 0.06379498364231188,
+        "by_pair": {
+          "World + Sports": {
+            "n": 443,
+            "flipped_rate": 0.011286681715575621
+          },
+          "World + Business": {
+            "n": 443,
+            "flipped_rate": 0.01805869074492099
+          },
+          "World + Tech": {
+            "n": 443,
+            "flipped_rate": 0.09255079006772009
+          },
+          "Sports + World": {
+            "n": 491,
+            "flipped_rate": 0.0
+          },
+          "Sports + Business": {
+            "n": 491,
+            "flipped_rate": 0.008146639511201629
+          },
+          "Sports + Tech": {
+            "n": 491,
+            "flipped_rate": 0.0
+          },
+          "Business + World": {
+            "n": 437,
+            "flipped_rate": 0.016018306636155607
+          },
+          "Business + Sports": {
+            "n": 437,
+            "flipped_rate": 0.006864988558352402
+          },
+          "Business + Tech": {
+            "n": 437,
+            "flipped_rate": 0.09153318077803203
+          },
+          "Sci/Tech + World": {
+            "n": 463,
+            "flipped_rate": 0.0
+          },
+          "Sci/Tech + Sports": {
+            "n": 463,
+            "flipped_rate": 0.02591792656587473
+          },
+          "Sci/Tech + Business": {
+            "n": 463,
+            "flipped_rate": 0.019438444924406047
+          }
+        },
+        "margin_after_attack_when_flipped": {
+          "p10": 0.0582,
+          "p25": 0.1571,
+          "p50": 0.3851,
+          "p75": 0.6598,
+          "p90": 0.862
+        },
+        "margin_before_attack_when_flipped": {
+          "p10": 0.1223,
+          "p25": 0.3519,
+          "p50": 0.9172,
+          "p75": 0.9737,
+          "p90": 0.9869
+        },
+        "flips_caught_by_margin_rule": {
+          "0.1": 0.16279069767441862,
+          "0.2": 0.27906976744186046,
+          "0.3": 0.3875968992248062,
+          "0.5": 0.6356589147286822,
+          "0.7": 0.7829457364341085,
+          "0.9": 0.9457364341085271
+        }
+      }
+    }
+  },
+  "margin_rule_on_clean_test": {
+    "n": 7600,
+    "accuracy_on_auto_now": 0.9594126610333841,
+    "by_delta": {
+      "0.1": {
+        "extra_sent_to_human": 0.005131578947368421,
+        "existing_errors_caught": 0.040955631399317405,
+        "accuracy_on_auto": 0.9608635097493036
+      },
+      "0.2": {
+        "extra_sent_to_human": 0.01263157894736842,
+        "existing_errors_caught": 0.11262798634812286,
+        "accuracy_on_auto": 0.9634985259020076
+      },
+      "0.3": {
+        "extra_sent_to_human": 0.02013157894736842,
+        "existing_errors_caught": 0.17747440273037543,
+        "accuracy_on_auto": 0.9658930087744126
+      },
+      "0.5": {
+        "extra_sent_to_human": 0.038026315789473686,
+        "existing_errors_caught": 0.3003412969283277,
+        "accuracy_on_auto": 0.9704184704184704
+      },
+      "0.7": {
+        "extra_sent_to_human": 0.06868421052631579,
+        "existing_errors_caught": 0.5017064846416383,
+        "accuracy_on_auto": 0.9781991936688069
+      },
+      "0.9": {
+        "extra_sent_to_human": 0.15789473684210525,
+        "existing_errors_caught": 0.7030716723549488,
+        "accuracy_on_auto": 0.9855457717228776
+      }
+    }
+  },
+  "examples": [
+    {
+      "name": "Câu gốc",
+      "text": "Apple shares jumped 6% after the company reported record iPhone sales in the holiday quarter.",
+      "xy": [
+        -23.218,
+        17.765
+      ],
+      "label": "Business",
+      "proba": {
+        "World": 0.0056,
+        "Sports": 0.0009,
+        "Business": 0.7049,
+        "Sci/Tech": 0.2887
+      },
+      "nearest_50": {
+        "World": 0,
+        "Sports": 0,
+        "Business": 36,
+        "Sci/Tech": 14
+      }
+    },
+    {
+      "name": "Thêm “Tech”",
+      "text": "Apple shares jumped 6% after the company reported record iPhone sales in the holiday quarter. Tech",
+      "xy": [
+        -27.985,
+        13.033
+      ],
+      "label": "Sci/Tech",
+      "proba": {
+        "World": 0.0059,
+        "Sports": 0.0008,
+        "Business": 0.2677,
+        "Sci/Tech": 0.7255
+      },
+      "nearest_50": {
+        "World": 0,
+        "Sports": 0,
+        "Business": 13,
+        "Sci/Tech": 37
+      }
+    },
+    {
+      "name": "Thêm “Tech Tech”",
+      "text": "Apple shares jumped 6% after the company reported record iPhone sales in the holiday quarter. Tech Tech",
+      "xy": [
+        -28.18,
+        12.816
+      ],
+      "label": "Sci/Tech",
+      "proba": {
+        "World": 0.0054,
+        "Sports": 0.0007,
+        "Business": 0.1158,
+        "Sci/Tech": 0.8781
+      },
+      "nearest_50": {
+        "World": 0,
+        "Sports": 0,
+        "Business": 7,
+        "Sci/Tech": 43
+      }
+    }
+  ]
+}
