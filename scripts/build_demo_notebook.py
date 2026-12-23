@@ -278,8 +278,7 @@ show = lambda rs: pd.DataFrame([{"văn bản": t[:70], "nhãn": r["label"], "t�
                                  "lý do unknown": r["ood_reason"]} for t, r in rs])
 display(show(zip(samples, pred.predict(samples))))"""),
     md("""**Giới hạn đã biết:** chèn từ khoá chủ đề vào một văn bản ngoài miền là đủ lừa mô hình, vì mô hình chỉ học
-"chọn 1 trong 4 chủ đề", chưa từng học "đây không phải tin tức". Hướng sửa: cổng YES/NO
-(`docs/superpowers/specs/2026-12-21-distilbert-freeze-yesno-gate-design.md`)."""),
+"chọn 1 trong 4 chủ đề", chưa từng học "đây không phải tin tức"."""),
     code("""recipe = samples[3]
 attacks = [recipe, recipe + " tech", recipe + " tech tech tech", recipe + " yes tech tech tech tech tech tech",
            recipe + " sport sport sport sport sport sport"]

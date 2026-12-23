@@ -169,8 +169,7 @@ ood_tbl.style.format({c: "{:.0%}" for c in ood_tbl.columns if c != "n"})"""),
     md("""**Đọc kết quả.** Baseline bắt văn bản ngoài miền tốt hơn: từ lạ không có trong từ điển
 TF-IDF làm độ tin cậy tụt rõ, còn DistilBERT vẫn tự tin với văn bản lạ. DistilBERT để lọt toàn bộ
 nhóm mã nguồn/log và phần lớn chăm sóc khách hàng. Mỗi nhóm chỉ 5–11 câu nên tỉ lệ theo nhóm dao
-động lớn; xem như dấu hiệu, không phải số đo chính xác. Đây là động lực của thiết kế cổng YES/NO
-trong `docs/superpowers/specs/2026-12-21-distilbert-freeze-yesno-gate-design.md`."""),
+động lớn; xem như dấu hiệu, không phải số đo chính xác."""),
     md("""## 9. Công bằng theo chủ đề và nguồn tin (DistilBERT, test)"""),
     code("""fair = load("fairness.json")
 display(Markdown(f"Accuracy tổng: **{fair['overall_accuracy']:.4f}**, chênh recall lớn nhất giữa các lớp: "
