@@ -1,0 +1,41 @@
+name: Learning curve (DistilBERT, RoBERTa)
+
+# Bấm tay: train hai model Transformer trên 2k, 8k, 20k, 50k bài, cùng cấu hình params.yaml (2 epoch) với bản đủ dữ liệu.
+# Chạy trên CPU của runner nên 50k bài mất vài giờ; mỗi ô là một job riêng, chạy song song.
+on:
+  workflow_dispatch:
+
+env:
+  PYTHONPATH: src:.
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+  TOKENIZERS_PARALLELISM: "false"
+
+jobs:
+  train:
+    name: ${{ matrix.model }} ${{ matrix.rows }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [distilbert, roberta]
+        rows: [2000, 8000, 20000, 50000]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-dev.txt
+      - run: python -m docclass.data download && python -m docclass.data prepare
+      - name: Train
+        run: |
+          python -m docclass.learning_curve --model ${{ matrix.model }} --rows ${{ matrix.rows }} | tee out.log
+          echo "::notice title=learning-curve::$(tail -n 1 out.log)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: learning-curve-${{ matrix.model }}-${{ matrix.rows }}
+          path: reports/learning_curve/
