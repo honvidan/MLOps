@@ -92,6 +92,8 @@ RoBERTa ở ngưỡng đang dùng tự định tuyến **95,0% tin với độ c
 
 Đo trên bộ độc lập `ood_samples.txt` (8 nhóm, 58 câu) so với 1.000 bài test trong miền; bộ này không dùng để train hay chọn ngưỡng. Khi giữ 95% tin trong miền, RoBERTa bắt được 88% văn bản ngoài miền, baseline 67%, DistilBERT 53%. Ở ngưỡng API đang dùng, tỉ lệ bị gắn `unknown` là 86% (50/58 câu), 66% và 53%. RoBERTa bắt hết 5 nhóm; còn yếu ở mã nguồn/log (2/6 câu) và văn phòng/IT (5/8 câu). Theo nhóm, DistilBERT bắt hết công thức nấu ăn nhưng **để lọt toàn bộ nhóm mã nguồn/log** (baseline bắt 50%), và hai model này chỉ bắt 20% nhóm chăm sóc khách hàng. Mỗi nhóm chỉ 5–11 câu nên tỉ lệ theo nhóm dao động lớn; xem như dấu hiệu chứ không phải số đo chính xác. Số liệu: `reports/figures_summary.json`.
 
+Các số trên chỉ tính điểm của model. Khi phục vụ, API dùng thêm từ điển tin tức (42.254 từ của tập train, `src/docclass/resources/news_vocab.txt`): văn bản có hơn 75% từ lạ bị chuyển người duyệt. Luật này chặn chuỗi gõ bừa mà Transformer không nhận ra; trên cùng bộ 58 câu, RoBERTa tăng từ 50 lên 51 câu, DistilBERT từ 31 lên 34, và không loại thêm bài nào trong 7.600 bài test.
+
 ## 6. Thiết lập chi tiết
 
 ### Dữ liệu
@@ -113,7 +115,7 @@ RoBERTa ở ngưỡng đang dùng tự định tuyến **95,0% tin với độ c
 | Huấn luyện | – | 2 epoch, batch 32, AdamW lr 5e-5, weight decay 0,01, warmup 10%, fp16 | 2 epoch, batch 32, AdamW lr 2e-5, weight decay 0,01, warmup 10%, fp16 |
 | Độ dài đầu vào | – | `max_length` 256, cắt head + tail (75% / 25%) | như DistilBERT |
 | Hậu xử lý | – | Temperature Scaling trên validation | Temperature Scaling trên validation |
-| Phát hiện ngoài miền | Độ tự tin, tỉ lệ từ lạ | Độ tự tin | Khoảng cách Mahalanobis tới 4 chủ đề |
+| Phát hiện ngoài miền | Độ tự tin, tỉ lệ từ lạ | Độ tự tin, tỉ lệ từ lạ (khi phục vụ) | Khoảng cách Mahalanobis tới 4 chủ đề, tỉ lệ từ lạ (khi phục vụ) |
 | Seed | 42 | 42 | 42 |
 
 ### Môi trường

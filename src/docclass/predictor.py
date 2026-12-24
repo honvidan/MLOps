@@ -4,6 +4,8 @@ from __future__ import annotations
 import logging
 import os
 import time
+from functools import lru_cache
+from importlib import resources
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +20,15 @@ from docclass.ood import OODDetector, predict_with_score
 log = logging.getLogger(__name__)
 
 
+@lru_cache(maxsize=1)
+def news_vocab() -> frozenset[str]:
+    """Từ điển của tập train (sinh bởi `scripts/build_news_vocab.py`) cho model không có vectorizer.
+
+    Transformer cắt mọi chuỗi thành subword nên không tự biết từ lạ; thiếu từ điển thì chuỗi gõ bừa có thể lọt qua."""
+    return frozenset(resources.files("docclass.resources").joinpath("news_vocab.txt")
+                     .read_text(encoding="utf-8").split())
+
+
 class Predictor:
     def __init__(self, model, metadata: dict | None = None, reference_stats: dict | None = None):
         self.model = model
@@ -28,7 +39,7 @@ class Predictor:
         self.ood = OODDetector(
             threshold=float(os.getenv("OOD_THRESHOLD", self.metadata.get("ood_threshold",
                                                                          config.DEFAULT_OOD_THRESHOLD))),
-            max_oov_ratio=config.MAX_OOV_RATIO, vocabulary=unigram_vocab(model))
+            max_oov_ratio=config.MAX_OOV_RATIO, vocabulary=unigram_vocab(model) or news_vocab())
         self.has_ood_scorer = getattr(model, "ood_scorer", None) is not None
         self.explainer = TextExplainer(model, self.classes)
         self.last_inference_s = 0.0

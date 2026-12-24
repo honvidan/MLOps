@@ -74,7 +74,7 @@ Xây dựng hệ thống **tự động phân loại tin tức tiếng Anh vào 
 |---|---|---|
 | FR-01 | Phân loại một văn bản tiếng Anh vào World, Sports, Business, Sci/Tech, trả về nhãn, độ tự tin, top-3 xác suất và bàn nhận tin | UC1 |
 | FR-02 | Hỗ trợ phân loại theo lô tối đa 256 văn bản | UC2 |
-| FR-03 | Trả `unknown` và chuyển `human-review` khi văn bản rỗng, có tỉ lệ từ ngoài từ điển > 75% (chỉ baseline) hoặc điểm trong miền dưới ngưỡng (RoBERTa: khoảng cách Mahalanobis; DistilBERT, baseline: độ tự tin) | UC3 |
+| FR-03 | Trả `unknown` và chuyển `human-review` khi văn bản rỗng, có tỉ lệ từ ngoài từ điển > 75% hoặc điểm trong miền dưới ngưỡng (RoBERTa: khoảng cách Mahalanobis; DistilBERT, baseline: độ tự tin) | UC3 |
 | FR-04 | Giải thích dự đoán bằng LIME hoặc trọng số tuyến tính | UC4 |
 | FR-05 | Nhận feedback sửa nhãn, che PII trước khi lưu | UC5 |
 | FR-06 | Chỉ dùng feedback đã xác thực và đạt đồng thuận để train lại | UC6, UC8 |

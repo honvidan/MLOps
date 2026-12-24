@@ -38,7 +38,7 @@ Khi một văn bản bị đánh dấu `unknown`, hệ thống bật `is_out_of_
    * `len(clean_text(text)) < 3` ký tự (`MIN_TEXT_CHARS = 3`).
 2. **Tỉ lệ từ lạ ngoài từ điển quá cao (`ood_reason = "high_oov_ratio"`)**:
    * `oov_ratio > 0.75` (trên 75% số từ unigram không có trong từ điển huấn luyện, `MAX_OOV_RATIO = 0.75`).
-   * Áp dụng cho model có từ điển unigram như `baseline` (TF-IDF).
+   * `baseline` dùng từ điển TF-IDF của nó; model Transformer dùng từ điển tin tức `news_vocab.txt` (từ có trong ít nhất 2 bài train).
 3. **Độ tự tin thấp hơn ngưỡng OOD (`ood_reason = "low_confidence"`)**:
    * `max(predict_proba) < ood_threshold`.
    * Ngưỡng hiện tại của model `baseline v1` là **`0.5714` (`57.14%`)** (lưu trong `models/baseline/metadata.json`).

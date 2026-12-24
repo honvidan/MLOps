@@ -78,7 +78,7 @@ Ba stage train phụ thuộc `reports/data_quality.json`, nên dữ liệu khôn
 POST /predict {text}
   → Predictor.predict: predict_proba (đo docclass_model_inference_seconds) → OODDetector.decide
        ├─ rỗng sau khi làm sạch          → unknown (empty_text)
-       ├─ > 75% từ ngoài từ điển         → unknown (high_oov_ratio, chỉ baseline)
+       ├─ > 75% từ ngoài từ điển         → unknown (high_oov_ratio)
        ├─ điểm trong miền < ngưỡng       → unknown (low_confidence nếu dùng max proba,
        │                                            far_from_topics nếu dùng Mahalanobis)
        └─ còn lại                        → nhãn, route_to

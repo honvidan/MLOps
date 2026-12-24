@@ -72,3 +72,23 @@ def test_decide_uses_separate_score_over_confidence():
     res = det.decide(["xin chao cac ban", "oil price rises"], proba, np.array([0.1, 0.9]))
     assert res[0][:2] == (True, "far_from_topics")            # model rất tự tin nhưng bài ở xa mọi chủ đề
     assert res[1][:2] == (False, None)
+
+
+class _ConfidentModel:
+    """Giống Transformer: không có vectorizer nên không có từ điển riêng, và rất tự tin với mọi đầu vào."""
+    classes_ = np.array(["Business", "Sci/Tech"])
+
+    def predict_proba(self, texts):
+        return np.tile([0.01, 0.99], (len(texts), 1))
+
+
+def test_model_without_vocabulary_still_rejects_gibberish():
+    from docclass.predictor import Predictor
+    pred = Predictor(_ConfidentModel(), {"ood_threshold": 0.5})
+    gibberish, news, rare_name = pred.predict([
+        "asdkj qwpeoi zmxncb vbnmlk poiuyt",
+        "Oil prices rose to a record high on Tuesday",
+        "Zxqwv shares rose after the company reported record sales"])  # một tên lạ không đủ để bị loại
+    assert (gibberish["label"], gibberish["ood_reason"]) == ("unknown", "high_oov_ratio")
+    assert news["label"] == rare_name["label"] == "Sci/Tech"
+    assert news["oov_ratio"] == 0.0 < rare_name["oov_ratio"]
