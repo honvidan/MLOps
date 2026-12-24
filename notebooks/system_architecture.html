@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>AG News MLOps — System Architecture</title>
+<style>
+  :root {
+    --paper: #f5f5f5;
+    --ink: #2d3142;
+    --muted: #6b7280;
+    --accent: #bf4520;
+    --card: #ffffff;
+    --border: #d1d5db;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px 20px;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+  }
+  .frame {
+    max-width: 1080px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px 28px 20px;
+  }
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  h1 {
+    font-size: 22px;
+    margin: 0 0 6px;
+    font-weight: 700;
+  }
+  .subtitle {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 0 0 18px;
+  }
+  svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+  .legend {
+    display: flex;
+    gap: 20px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="eyebrow">AG NEWS CLASSIFICATION · END-TO-END MLOPS</div>
+  <h1>Kiến trúc hệ thống (DataOps → Training → Serving → Continuous Retrain)</h1>
+  <p class="subtitle">Editorial skin (shipped default: paper #f5f5f5, ink #2d3142, accent #bf4520) · 8 thành phần cốt lõi</p>
+
+  <svg viewBox="0 0 1020 460" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#2d3142" />
+      </marker>
+      <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#bf4520" />
+      </marker>
+    </defs>
+
+    <!-- Zone: DataOps & Training -->
+    <rect x="16" y="16" width="988" height="190" rx="8" fill="#f9fafb" stroke="#d1d5db" stroke-dasharray="5 4" />
+    <text x="30" y="38" font-size="11" font-weight="700" fill="#6b7280" letter-spacing="1">OFFLINE PIPELINE (DVC + MLFLOW)</text>
+
+    <!-- Node 1: DataOps -->
+    <rect x="36" y="60" width="205" height="118" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.6" />
+    <text x="50" y="84" font-size="11" font-weight="700" fill="#6b7280">1. DATAOPS</text>
+    <text x="50" y="106" font-size="15" font-weight="700" fill="#2d3142">AG News Pipeline</text>
+    <text x="50" y="128" font-size="12" fill="#4b5563">• download &amp; prepare</text>
+    <text x="50" y="146" font-size="12" fill="#4b5563">• mask_pii &amp; anti-leak</text>
+    <text x="50" y="164" font-size="12" fill="#4b5563">• pandera validate</text>
+
+    <!-- Node 2: Feature & Train -->
+    <rect x="290" y="60" width="225" height="118" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.6" />
+    <text x="304" y="84" font-size="11" font-weight="700" fill="#6b7280">2. TRAINING &amp; FEATURES</text>
+    <text x="304" y="106" font-size="15" font-weight="700" fill="#2d3142">Baseline &amp; Transformers</text>
+    <text x="304" y="128" font-size="12" fill="#4b5563">• TF-IDF (1-2g) + LogReg</text>
+    <text x="304" y="146" font-size="12" fill="#4b5563">• DistilBERT / RoBERTa</text>
+    <text x="304" y="164" font-size="12" fill="#4b5563">• Temp Scaling &amp; OOD</text>
+
+    <!-- Node 3: Champion Selection (Focal) -->
+    <rect x="565" y="60" width="205" height="118" rx="8" fill="#fff7f5" stroke="#bf4520" stroke-width="2.2" />
+    <text x="579" y="84" font-size="11" font-weight="700" fill="#bf4520">3. QUALITY GATE</text>
+    <text x="579" y="106" font-size="15" font-weight="700" fill="#2d3142">Champion / Challenger</text>
+    <text x="579" y="128" font-size="12" fill="#4b5563">• val_macro_f1 &amp; p95</text>
+    <text x="579" y="146" font-size="12" fill="#4b5563">• fairness &amp; significance</text>
+    <text x="579" y="164" font-size="12" fill="#4b5563">• @champion alias</text>
+
+    <!-- Node 4: MLflow Registry -->
+    <rect x="818" y="60" width="168" height="118" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.6" />
+    <text x="832" y="84" font-size="11" font-weight="700" fill="#6b7280">4. REGISTRY</text>
+    <text x="832" y="106" font-size="15" font-weight="700" fill="#2d3142">MLflow Tracking</text>
+    <text x="832" y="128" font-size="12" fill="#4b5563">• agnews-classifier</text>
+    <text x="832" y="146" font-size="12" fill="#4b5563">• metrics &amp; artifacts</text>
+    <text x="832" y="164" font-size="12" fill="#4b5563">• SQLite backend</text>
+
+    <!-- Zone: Online Serving & Continuous Learning -->
+    <rect x="16" y="230" width="988" height="210" rx="8" fill="#f9fafb" stroke="#d1d5db" stroke-dasharray="5 4" />
+    <text x="30" y="252" font-size="11" font-weight="700" fill="#6b7280" letter-spacing="1">ONLINE SERVING, MONITORING &amp; CONTINUOUS LEARNING</text>
+
+    <!-- Node 5: FastAPI Serving (Focal) -->
+    <rect x="36" y="274" width="235" height="142" rx="8" fill="#fff7f5" stroke="#bf4520" stroke-width="2.2" />
+    <text x="50" y="298" font-size="11" font-weight="700" fill="#bf4520">5. SERVING &amp; WEB UI</text>
+    <text x="50" y="320" font-size="15" font-weight="700" fill="#2d3142">FastAPI (:8000)</text>
+    <text x="50" y="342" font-size="12" fill="#4b5563">• /demo (UI) &amp; /docs</text>
+    <text x="50" y="360" font-size="12" fill="#4b5563">• /predict &amp; /explain (LIME)</text>
+    <text x="50" y="378" font-size="12" fill="#4b5563">• OOD → unknown (review)</text>
+    <text x="50" y="396" font-size="12" fill="#4b5563">• /admin/reload (atomic)</text>
+
+    <!-- Node 6: Feedback Store -->
+    <rect x="320" y="274" width="205" height="142" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.6" />
+    <text x="334" y="298" font-size="11" font-weight="700" fill="#6b7280">6. HUMAN-IN-THE-LOOP</text>
+    <text x="334" y="320" font-size="15" font-weight="700" fill="#2d3142">Feedback Store</text>
+    <text x="334" y="342" font-size="12" fill="#4b5563">• POST /feedback</text>
+    <text x="334" y="360" font-size="12" fill="#4b5563">• SQLite (mask_pii)</text>
+    <text x="334" y="378" font-size="12" fill="#4b5563">• verified &amp; quarantine</text>
+    <text x="334" y="396" font-size="12" fill="#4b5563">• used_in_training=0</text>
+
+    <!-- Node 7: Drift & Monitoring -->
+    <rect x="570" y="274" width="205" height="142" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.6" />
+    <text x="584" y="298" font-size="11" font-weight="700" fill="#6b7280">7. OBSERVABILITY</text>
+    <text x="584" y="320" font-size="15" font-weight="700" fill="#2d3142">Prometheus &amp; Grafana</text>
+    <text x="584" y="342" font-size="12" fill="#4b5563">• /metrics &amp; /drift</text>
+    <text x="584" y="360" font-size="12" fill="#4b5563">• PSI &amp; JS divergence</text>
+    <text x="584" y="378" font-size="12" fill="#4b5563">• Alertmanager rules</text>
+    <text x="584" y="396" font-size="12" fill="#4b5563">• Grafana (:3000)</text>
+
+    <!-- Node 8: Scheduler & Retrain -->
+    <rect x="818" y="274" width="168" height="142" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.6" />
+    <text x="832" y="298" font-size="11" font-weight="700" fill="#6b7280">8. AUTO-RETRAIN</text>
+    <text x="832" y="320" font-size="15" font-weight="700" fill="#2d3142">Scheduler</text>
+    <text x="832" y="342" font-size="12" fill="#4b5563">• check drift/feedback</text>
+    <text x="832" y="360" font-size="12" fill="#4b5563">• retrain challenger</text>
+    <text x="832" y="378" font-size="12" fill="#4b5563">• promote if better</text>
+    <text x="832" y="396" font-size="12" fill="#4b5563">• trigger /reload</text>
+
+    <!-- Arrows -->
+    <line x1="241" y1="119" x2="288" y2="119" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arrow)" />
+    <line x1="515" y1="119" x2="563" y2="119" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arrow)" />
+    <line x1="770" y1="119" x2="816" y2="119" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arrow)" />
+
+    <!-- Champion -> FastAPI -->
+    <path d="M 667 178 L 667 215 L 153 215 L 153 272" fill="none" stroke="#bf4520" stroke-width="1.8" marker-end="url(#arrow-accent)" />
+
+    <!-- FastAPI -> Feedback & Monitoring -->
+    <line x1="271" y1="345" x2="318" y2="345" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arrow)" />
+    <line x1="525" y1="345" x2="568" y2="345" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arrow)" />
+    <line x1="775" y1="345" x2="816" y2="345" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arrow)" />
+
+    <!-- Scheduler -> Registry -->
+    <line x1="902" y1="274" x2="902" y2="180" stroke="#bf4520" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arrow-accent)" />
+  </svg>
+
+  <div class="legend">
+    <span><span class="dot" style="background:#bf4520;"></span>Thành phần trọng tâm (Quality Gate &amp; Serving)</span>
+    <span><span class="dot" style="background:#2d3142;"></span>Thành phần hỗ trợ (DataOps, Registry, Feedback, Monitoring, Scheduler)</span>
+  </div>
+</div>
+</body>
+</html>
