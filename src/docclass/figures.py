@@ -95,14 +95,20 @@ def plot_learning_curve(rows: list[dict], reported: list[dict], out_dir: Path) -
             markeredgecolor="white", markeredgewidth=2, label=LABELS["baseline"])
     ax.annotate(f"{LABELS['baseline']}  {yv[-1]:.3f}", (x[-1], yv[-1]), xytext=(8, -14),
                 textcoords="offset points", color=TEXT, fontsize=10)
-    d = sorted((r for r in reported if r["key"].startswith("distilbert")), key=lambda r: r["train_rows"])
-    if d:
-        # Hai lần chạy DistilBERT khác cấu hình (CPU 1 epoch, GPU 2 epoch) nên chỉ chấm điểm, không nối đường.
-        ax.scatter([r["train_rows"] for r in d], [r["test_macro_f1"] for r in d], s=80, marker="s",
-                   color=COLORS["distilbert"], edgecolor="white", linewidth=2, zorder=3, label="DistilBERT")
-        for r in d:
-            ax.annotate(f"DistilBERT {r['test_macro_f1']:.3f}\n({r.get('short', r['device'])})",
-                        (r["train_rows"], r["test_macro_f1"]), xytext=(10, -4), textcoords="offset points",
+    d = []
+    for m, dy in (("distilbert", -7), ("roberta", 9)):  # lệch nhãn để hai điểm ở 108k không đè chữ lên nhau
+        runs = [r for r in reported if r["key"].startswith(m)]
+        if not runs:
+            continue
+        d += runs
+        # Các lần chạy khác số epoch và phần cứng nên chỉ chấm điểm, không nối đường.
+        ax.scatter([r["train_rows"] for r in runs], [r["test_macro_f1"] for r in runs], s=80, marker="s",
+                   color=COLORS[m], edgecolor="white", linewidth=2, zorder=3, label=LABELS[m])
+        for r in runs:
+            full = r["train_rows"] == max(x)  # đủ dữ liệu: chữ một dòng; tập nhỏ: xuống dòng để không đè lên đường
+            ax.annotate(f"{LABELS[m]} {r['test_macro_f1']:.3f}{' ' if full else chr(10)}"
+                        f"({r.get('short', r['device'])})", (r["train_rows"], r["test_macro_f1"]),
+                        xytext=(10, dy if full else -1), textcoords="offset points",
                         color=TEXT, fontsize=9.5, va="center")
     allx = sorted(set(x) | {r["train_rows"] for r in d})
     ax.set_xscale("log")
@@ -112,7 +118,7 @@ def plot_learning_curve(rows: list[dict], reported: list[dict], out_dir: Path) -
     ax.set_ylabel("Test macro-F1 (7.600 bài)")
     ax.set_title("Learning curve: test macro-F1 theo số bài train")
     ax.legend(loc="lower right", labelcolor=TEXT_2)
-    ax.set_xlim(allx[0] * 0.8, allx[-1] * 2.6)
+    ax.set_xlim(allx[0] * 0.8, allx[-1] * 5)
     return _save(fig, out_dir / "learning_curve.png")
 
 

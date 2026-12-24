@@ -29,19 +29,20 @@ Thay đổi từng yếu tố quanh cấu hình gốc (1–2-gram, 300k đặc t
 
 ## 2. Learning curve: dữ liệu và loại model
 
-Baseline với cấu hình đang dùng, train trên 2.000 đến 107.640 bài. Hai điểm DistilBERT lấy từ hai lần chạy thật, ghi nguồn trong [`reports/reported_runs.json`](../reports/reported_runs.json): CPU 8.000 bài 1 epoch (GitHub Actions `retrain.yml`, run 50724674180) và Colab T4 đủ dữ liệu 2 epoch.
+Baseline với cấu hình đang dùng, train trên 2.000 đến 107.640 bài. Các điểm RoBERTa và DistilBERT lấy từ những lần chạy thật, ghi nguồn trong [`reports/reported_runs.json`](../reports/reported_runs.json): DistilBERT có CPU 8.000 bài 1 epoch (GitHub Actions `retrain.yml`, run 50724674180) và Colab T4 đủ dữ liệu 2 epoch; RoBERTa chỉ có Colab T4 đủ dữ liệu 2 epoch, chưa train trên tập nhỏ.
 
 ![Learning curve](../reports/figures/learning_curve.png)
 
-| Train | TF-IDF + LogReg | DistilBERT |
-|---|---|---|
-| 2.000 bài | 0,846 | – |
-| 8.000 bài | 0,886 | **0,910** (CPU, 1 epoch, 12 phút train) |
-| 20.000 bài | 0,898 | – |
-| 50.000 bài | 0,910 | – |
-| 107.640 bài | 0,919 | **0,943** (Colab T4, 2 epoch, 11 phút train) |
+| Train | TF-IDF + LogReg | DistilBERT | RoBERTa |
+|---|---|---|---|
+| 2.000 bài | 0,846 | – | – |
+| 8.000 bài | 0,886 | **0,910** (CPU, 1 epoch, 12 phút train) | – |
+| 20.000 bài | 0,898 | – | – |
+| 50.000 bài | 0,910 | – | – |
+| 107.640 bài | 0,919 | 0,943 (Colab T4, 2 epoch, 11 phút train) | **0,949** (Colab T4, 2 epoch, 23 phút train) |
 
 **Đọc kết quả:**
+- Khi đủ dữ liệu, RoBERTa cao nhất: hơn DistilBERT 0,6 điểm và hơn baseline 3,0 điểm.
 - Baseline vẫn tăng đều khi thêm dữ liệu nhưng chậm dần: từ 50k lên 108k chỉ thêm 0,9 điểm.
 - **DistilBERT chỉ với 8.000 bài (0,910) đã ngang baseline dùng 50.000 bài (0,910)**. Lợi thế của transfer learning rõ nhất khi ít dữ liệu có nhãn, đúng với tình huống feedback mới về ít.
 - Hai điểm DistilBERT khác cả số epoch lẫn phần cứng nên không nối thành đường; chúng chỉ cho thấy mức chất lượng ở hai đầu.

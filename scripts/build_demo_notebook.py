@@ -34,6 +34,8 @@ Notebook này đi qua toàn bộ luồng xử lý của hệ thống, **gọi đ
 Để có model DistilBERT đầy đủ, đặt `agnews_results.zip` (kết quả notebook `train_distilbert_colab.ipynb`) ở
 `My Drive/agnews-mlops/results/`. Không có file này thì notebook vẫn chạy, chỉ bỏ qua các phần cần model đầy đủ.
 
+> Champion đang phục vụ là **RoBERTa**. Notebook dùng DistilBERT (challenger) để minh hoạ vì nhẹ hơn, train thử nhanh.
+>
 > Phần train trong notebook là **bản thu nhỏ** để xem từng bước. Số liệu báo cáo lấy từ lần train đầy đủ
 > (107.640 bài, Colab T4, 20/12/2026)."""),
     md("## 0. Chuẩn bị"),
@@ -254,7 +256,7 @@ ch = json.loads((ROOT / "reports/champion.json").read_text())
 keys = ["val_macro_f1", "test_macro_f1", "test_ece", "ood_auroc", "latency_p95_ms"]
 display(pd.DataFrame({m: {k: ch[f"{m}_{k}"] for k in keys} for m in ("baseline", "distilbert", "roberta")})
         .style.format("{:.4f}").set_caption(f"Champion: {ch['champion']} (latency đo trên CPU)"))
-for png in ["experiments_config", "learning_curve", "model_comparison", "confusion_matrix_distilbert",
+for png in ["experiments_config", "learning_curve", "model_comparison", "confusion_matrix_roberta",
             "reliability", "coverage", "ood"]:
     display(Markdown(f"**{png}**")); display(Image(filename=str(ROOT / f"reports/figures/{png}.png"), width=760))"""),
 
@@ -296,7 +298,7 @@ display(pd.DataFrame(ex["top_words"]).set_index("word"))"""),
 | Làm sạch | `normalize_text`, `mask_pii`, `run_prepare` | 120.000 → 107.640 train · 11.960 val · 7.600 test |
 | Kiểm tra | `validate` (pandera) | Dữ liệu thật PASS, dữ liệu hỏng bị chặn |
 | Đặc trưng | `build_vectorizer`, tokenizer + `[CLS]` | DistilBERT tách chủ đề rõ hơn TF-IDF (silhouette ở mục 5) |
-| Train | `build_baseline`, `fine_tune` | Baseline 0,919 · DistilBERT đầy đủ 0,943 macro-F1 |
+| Train | `build_baseline`, `fine_tune` | Baseline 0,919 · DistilBERT đầy đủ 0,943 · RoBERTa (champion) 0,949 macro-F1 |
 | Thực nghiệm | `experiments.run_one` | Chọn theo val; giữ C = 8 vì xác suất đáng tin hơn |
 | Dự đoán | `Predictor` | Có `unknown`, nhưng còn bị lừa bằng từ khoá |
 

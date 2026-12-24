@@ -46,7 +46,7 @@
       "test_ece": 0.0075,
       "ood_auroc": 0.975483,
       "latency_p95_ms": 39.0103,
-      "train_time_s": null,
+      "train_time_s": 1359,
       "source": "model roberta-base train trên Colab T4 ngày 2026-12-22, nạp bằng train_roberta --pretrained (reports/model_comparison.md)",
       "short": "Colab T4, 2 epoch",
       "latency_device": "cpu (Apple M3 Pro, rebenchmark khi select, 2026-12-23)"

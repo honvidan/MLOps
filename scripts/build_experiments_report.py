@@ -92,17 +92,19 @@ khoảng 0,0006 điểm, nhỏ hơn dao động giữa các cấu hình lân c�
 Hệ thống dùng độ tin cậy để quyết định tin nào tự định tuyến, nên giữ **C = 8**."""),
     md("""## 3. Learning curve: dữ liệu và loại mô hình
 
-Baseline train trên 2.000 đến 107.640 bài (cùng cấu hình C = 8). Hai điểm DistilBERT lấy từ hai lần chạy thật:
-CPU 8.000 bài 1 epoch (GitHub Actions) và Colab T4 đủ dữ liệu 2 epoch. Hai điểm này khác cả số epoch lẫn phần cứng
-nên không nối thành đường."""),
+Baseline train trên 2.000 đến 107.640 bài (cùng cấu hình C = 8). RoBERTa (champion) có một điểm: Colab T4,
+đủ dữ liệu, 2 epoch. DistilBERT có hai điểm: CPU 8.000 bài 1 epoch (GitHub Actions) và Colab T4 đủ dữ liệu 2 epoch.
+Các điểm này khác số epoch và phần cứng nên không nối thành đường. Nhóm chưa train RoBERTa trên tập nhỏ."""),
     code("""lc = exp[exp.group == "learning_curve"].sort_values("train_rows")[["train_rows", "test_macro_f1"]]
 lc = lc.rename(columns={"test_macro_f1": "TF-IDF + LogReg"}).set_index("train_rows")
 for r in load("reported_runs.json")["runs"]:
-    if r["key"].startswith("distilbert"):
-        lc.loc[r["train_rows"], "DistilBERT"] = r["test_macro_f1"]
+    model = r["key"].split("_")[0]
+    if model != "baseline":
+        lc.loc[r["train_rows"], NAMES[model]] = r["test_macro_f1"]
 show("learning_curve.png")
 lc.sort_index().style.format("{:.3f}", na_rep="–")"""),
-    md("""**Đọc kết quả.** Baseline tăng đều nhưng chậm dần. DistilBERT chỉ với 8.000 bài đã ngang baseline dùng
+    md("""**Đọc kết quả.** Khi đủ 107.640 bài, RoBERTa cao nhất (0,949), rồi đến DistilBERT (0,943) và baseline (0,919).
+Baseline tăng đều nhưng chậm dần. DistilBERT chỉ với 8.000 bài đã ngang baseline dùng
 50.000 bài: lợi thế của transfer learning rõ nhất khi có ít dữ liệu có nhãn, đúng tình huống feedback mới về ít."""),
     md("""## 4. So sánh ba mô hình trên cùng dữ liệu
 
