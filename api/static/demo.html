@@ -83,15 +83,10 @@ async function run(kind) {
   if (kind === 'explain') {
     html += '<div class="card"><b>Từ quyết định nhãn "' + esc(data.label) + '"</b> <span class="muted">(' + esc(data.method) + '; xanh = ủng hộ, đỏ = chống lại)</span><p class="hl">' + data.html + '</p></div>';
   }
-  html += '<div class="card">Nhãn đúng: <select id="fix" onchange="loadSubtopics()">' +
+  html += '<div class="card">Nhãn đúng: <select id="fix">' +
     ['World', 'Sports', 'Business', 'Sci/Tech'].map(l => '<option' + (l === p.predicted_class ? ' selected' : '') + '>' + l + '</option>').join('') +
-    '</select> Chủ đề con (tuỳ chọn): <select id="sub"></select>' +
-    '<button title="Thêm chủ đề con mới" onclick="toggleNewSub()">+</button>' +
-    '<span id="newsub" style="display:none"><input type="text" id="subname" maxlength="60" placeholder="Tên chủ đề con mới"><button onclick="addSubtopic()">Thêm</button></span>' +
-    '<br><button onclick="sendFeedback()">Gửi feedback</button> <span id="fbres" class="muted"></span>' +
-    '<div class="muted">Chủ đề con chỉ được lưu lại để dùng về sau; model vẫn học 4 nhãn chính.</div></div>';
+    '</select> <button onclick="sendFeedback()">Gửi feedback</button> <span id="fbres" class="muted"></span> <a class="muted" href="/review">Trang duyệt</a></div>';
   document.getElementById('out').innerHTML = html;
-  loadSubtopics();
   showSubtopic(p, text);
 }
 async function showSubtopic(p, text) {
@@ -111,36 +106,12 @@ async function showSubtopic(p, text) {
       (d.topic.label !== p.label ? ' · cụm này chủ yếu là bài ' + d.topic.label : ''));
   } catch (e) { put('', 'Không tải được chủ đề con.'); }
 }
-async function loadSubtopics(selected) {
-  const label = document.getElementById('fix').value;
-  const r = await fetch('/feedback/subtopics?label=' + encodeURIComponent(label));
-  const names = r.ok ? (await r.json()).subtopics[label] || [] : [];
-  document.getElementById('sub').innerHTML = '<option value="">(không chọn)</option>' +
-    names.map(n => '<option' + (n === selected ? ' selected' : '') + '>' + esc(n) + '</option>').join('');
-}
-function toggleNewSub() {
-  const el = document.getElementById('newsub');
-  el.style.display = el.style.display === 'none' ? 'inline' : 'none';
-  if (el.style.display !== 'none') document.getElementById('subname').focus();
-}
-async function addSubtopic() {
-  const name = document.getElementById('subname').value.trim();
-  if (!name) return;
-  const r = await fetch('/feedback/subtopics', {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({label: document.getElementById('fix').value, name})});
-  const d = await r.json();
-  if (!r.ok) { document.getElementById('fbres').textContent = JSON.stringify(d.detail || d); return; }
-  document.getElementById('subname').value = '';
-  document.getElementById('newsub').style.display = 'none';
-  await loadSubtopics(d.name);
-}
 async function sendFeedback() {
-  const sub = document.getElementById('sub').value;
   const r = await fetch('/feedback', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({request_id: last.request_id, correct_label: document.getElementById('fix').value,
-                          sub_label: sub || null, text: document.getElementById('text').value})});
+                          text: document.getElementById('text').value})});
   const d = await r.json();
-  document.getElementById('fbres').textContent = r.ok ? 'Đã lưu (#' + d.feedback_id + (d.sub_label ? ', chủ đề con: ' + d.sub_label : '') + ', ' + (d.verified ? d.total_unused + ' feedback chờ retrain)' : 'chờ duyệt)') : JSON.stringify(d);
+  document.getElementById('fbres').textContent = r.ok ? 'Đã lưu (#' + d.feedback_id + ', ' + (d.verified ? d.total_unused + ' feedback chờ retrain)' : 'chờ duyệt)') : JSON.stringify(d);
 }
 async function doSearch() {
   const query = document.getElementById('q').value;

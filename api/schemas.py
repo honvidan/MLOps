@@ -85,7 +85,7 @@ class FeedbackRequest(BaseModel):
 
 class SubtopicCreate(BaseModel):
     label: LabelName = Field(..., description="Một trong 4 nhãn chính")
-    name: str = Field(..., min_length=1, max_length=60, description="Tên chủ đề con mới (nút \"+\" trên /demo)")
+    name: str = Field(..., min_length=1, max_length=60, description="Tên chủ đề con mới")
 
 
 class SubtopicCreated(BaseModel):
@@ -101,6 +101,19 @@ class SubtopicList(BaseModel):
 class VerifyFeedbackRequest(BaseModel):
     feedback_ids: list[int] = Field(..., min_length=1, description="Danh sách ID feedback cần duyệt cho phép retrain")
     reviewer_id: str = Field("admin", min_length=1)
+
+
+class PendingFeedback(BaseModel):
+    id: int
+    created_at: str
+    text: str = Field(..., description="Nội dung đã che PII")
+    predicted_label: str | None = None
+    correct_label: str
+
+
+class PendingFeedbackList(BaseModel):
+    total: int
+    items: list[PendingFeedback]
 
 
 class FeedbackResponse(BaseModel):

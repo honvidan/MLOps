@@ -88,7 +88,7 @@ POST /predict {text}
 
 ### 3.4 Continuous training
 
-1. Người xử lý sửa nhãn qua `POST /feedback` (mặc định chờ duyệt qua `POST /admin/feedback/verify`, cần `ADMIN_TOKEN`).
+1. Người xử lý sửa nhãn qua `POST /feedback` (mặc định chờ duyệt ở trang `/review`, cần `ADMIN_TOKEN`; trang gọi `GET /admin/feedback`, `POST /admin/feedback/verify` và `/reject`).
 2. Scheduler (mỗi 10 phút) hỏi `/drift` và `/feedback/stats`. Trigger `feedback` khi có ≥ 50 nhãn sạch đã xác thực; trigger `drift` khi có chỉ số drift vượt ngưỡng và ≥ 10 nhãn sạch mới. Chỉ đếm nhãn chưa qua vòng retrain nào, nên lần bị từ chối không lặp lại trên cùng dữ liệu.
 3. **Bảo vệ tập test bất biến & lọc độc (`curate_feedback`):** Mọi feedback trùng với tập `test` chuẩn (7.600 mẫu) bị cách ly (`quarantine`) thay vì xóa dòng khỏi tập `test`; các mẫu spam trùng lặp bị gộp về 1 mẫu duy nhất; mẫu mâu thuẫn nhãn dưới ngưỡng đồng thuận (`min_consensus_ratio = 0,67`) bị cách ly.
 4. Feedback sạch chia phân tầng 80/20. Challenger cùng loại với champion:
@@ -115,7 +115,7 @@ POST /search {query, k}
 
 ### 3.6 Chủ đề con trong feedback
 
-`POST /feedback` nhận thêm `sub_label` tuỳ chọn. Bảng `subtopics (parent_label, name)` giữ danh sách cho ô thả xuống; nút "+" gọi `POST /feedback/subtopics`. Tên trùng (không phân biệt hoa thường, kể cả chữ có dấu) được gộp về tên đã có. DB cũ tự được `ALTER TABLE` thêm cột `sub_label` khi mở. Retrain chỉ đọc `text` và `correct_label`, nên model vẫn học 4 nhãn; muốn tự phân loại chủ đề con phải gom đủ nhãn rồi train model mới. `/feedback/stats` có `by_sub_label` để theo dõi đã gom được bao nhiêu.
+`POST /feedback` nhận thêm `sub_label` tuỳ chọn. Bảng `subtopics (parent_label, name)` giữ danh sách tên, thêm mới qua `POST /feedback/subtopics`. `/demo` không có ô này, để không lẫn với chủ đề con là cụm HDBSCAN (mục 3.8); chỉ dùng qua API. Tên trùng (không phân biệt hoa thường, kể cả chữ có dấu) được gộp về tên đã có. DB cũ tự được `ALTER TABLE` thêm cột `sub_label` khi mở. Retrain chỉ đọc `text` và `correct_label`, nên model vẫn học 4 nhãn; muốn tự phân loại chủ đề con phải gom đủ nhãn rồi train model mới. `/feedback/stats` có `by_sub_label` để theo dõi đã gom được bao nhiêu.
 
 ### 3.7 Cụm chủ đề (HDBSCAN)
 

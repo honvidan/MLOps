@@ -175,6 +175,15 @@ class FeedbackStore:
         with self._lock, closing(self._conn()) as c, c:
             c.executemany("UPDATE feedback SET evaluated = 1 WHERE id = ?", [(int(i),) for i in ids])
 
+    def pending(self, limit: int = 200) -> tuple[int, list[dict]]:
+        """(tổng số feedback chờ duyệt, `limit` bài mới nhất)."""
+        where = "FROM feedback WHERE verified = 0 AND quarantined = 0 AND used_in_training = 0"
+        with closing(self._conn()) as c:
+            c.row_factory = sqlite3.Row
+            total = c.execute(f"SELECT COUNT(*) {where}").fetchone()[0]
+            rows = c.execute(f"SELECT * {where} ORDER BY id DESC LIMIT ?", (int(limit),)).fetchall()
+        return total, [dict(r) for r in rows]
+
     def verify(self, ids: list[int], reviewer_id: str = "human-reviewer") -> int:
         if not ids:
             return 0

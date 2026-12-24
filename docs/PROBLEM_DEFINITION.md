@@ -54,7 +54,7 @@ Xây dựng hệ thống **tự động phân loại tin tức tiếng Anh vào 
 | UC3 | Chuyển tin ngoài phạm vi cho người duyệt | Hệ thống, người duyệt | Văn bản rỗng, nhiều từ lạ hoặc quá xa 4 chủ đề thì trả `unknown` và `route_to = human-review` | `OODDetector` |
 | UC4 | Giải thích quyết định | Biên tập viên, người duyệt | Xem các từ ủng hộ hoặc phản đối nhãn | `POST /explain`, trang `/demo` |
 | UC5 | Sửa nhãn sai | Biên tập viên | Gửi nhãn đúng kèm `request_id`; văn bản được che PII trước khi lưu | `POST /feedback` |
-| UC6 | Duyệt feedback trước khi dùng để train | Kỹ sư MLOps | Đánh dấu feedback đã xác thực để chống đầu độc dữ liệu | `POST /admin/feedback/verify` |
+| UC6 | Duyệt feedback trước khi dùng để train | Kỹ sư MLOps | Đánh dấu feedback đã xác thực để chống đầu độc dữ liệu | `/review`, `POST /admin/feedback/verify` |
 | UC7 | Theo dõi và nhận cảnh báo | Kỹ sư MLOps, trưởng ban | Dashboard độ trễ, lỗi, drift, OOD, tỉ lệ sửa nhãn; cảnh báo qua Alertmanager | Prometheus, Grafana, Alertmanager |
 | UC8 | Retrain và promote tự động | Scheduler | Có drift hoặc đủ feedback thì train challenger, so với champion trên tập test cố định, chỉ promote khi không kém hơn, rồi nạp lại API | `docclass.scheduler`, `docclass.retrain`, `POST /admin/reload` |
 | UC9 | Rollback model | Kỹ sư MLOps | Trỏ alias `@champion` về version cũ trong MLflow Registry rồi nạp lại | MLflow Registry, `POST /admin/reload` (xem `docs/USER_GUIDE.md`) |

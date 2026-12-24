@@ -27,7 +27,7 @@ Thứ tự khởi động: `mlflow` (healthy) → `trainer` (chạy `scripts/run
 | `INFERENCE_DEVICE` | tự chọn | `cpu` / `cuda` cho DistilBERT, RoBERTa khi phục vụ |
 | `OOD_THRESHOLD` | lấy từ metadata | ghi đè ngưỡng OOD khi chạy |
 | `ADMIN_TOKEN` | bắt buộc | mật khẩu cho `/admin/*`, gửi qua header `X-Admin-Token` (scheduler tự gửi). Chạy API ngoài Docker mà không đặt thì `/admin/*` bị khoá |
-| `FEEDBACK_DEFAULT_VERIFIED` | `0` | `0`: feedback chờ duyệt qua `POST /admin/feedback/verify`; `1`: nhận luôn, chỉ dùng khi thử |
+| `FEEDBACK_DEFAULT_VERIFIED` | `0` | `0`: feedback chờ duyệt ở trang `/review` (hoặc `POST /admin/feedback/verify`); `1`: nhận luôn, chỉ dùng khi thử |
 | `DRIFT_WINDOW`, `DRIFT_EVERY` | 500, 50 | kích thước cửa sổ drift và tần suất tính lại |
 | `GRAFANA_PASSWORD` | `admin` | mật khẩu admin Grafana |
 | `SEARCH_INDEX_DIR` | `models/search_index` | chỉ mục cho `/search`; dựng bằng `docker compose run --rm trainer python -m docclass.search build` (hoặc `make search-index` khi chạy local) |

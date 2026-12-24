@@ -42,6 +42,7 @@ from api.schemas import (
     FeedbackRequest,
     FeedbackResponse,
     ModelInfo,
+    PendingFeedbackList,
     Prediction,
     SearchRequest,
     SearchResponse,
@@ -275,7 +276,7 @@ def feedback(req: FeedbackRequest, x_admin_token: str | None = Header(None)):
 
 @app.get("/feedback/subtopics", response_model=SubtopicList, tags=["continuous learning"])
 def list_subtopics(label: str | None = None):
-    """Danh sách chủ đề con cho ô thả xuống (lọc theo một nhãn chính nếu truyền `label`)."""
+    """Danh sách chủ đề con đã lưu trong feedback (lọc theo một nhãn chính nếu truyền `label`)."""
     if label is not None and label not in config.LABELS:
         raise HTTPException(status_code=422, detail=f"label phải thuộc {config.LABELS}")
     return SubtopicList(subtopics=state["feedback"].list_subtopics(label))
@@ -283,12 +284,27 @@ def list_subtopics(label: str | None = None):
 
 @app.post("/feedback/subtopics", response_model=SubtopicCreated, tags=["continuous learning"])
 def create_subtopic(req: SubtopicCreate):
-    """Nút "+": thêm chủ đề con mới dưới một nhãn chính. Chỉ để lưu nhãn, model vẫn phân loại 4 nhãn."""
+    """Thêm chủ đề con mới dưới một nhãn chính. Chỉ để lưu nhãn, model vẫn phân loại 4 nhãn."""
     try:
         name, created = state["feedback"].add_subtopic(req.label, req.name)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return SubtopicCreated(label=req.label, name=name, created=created)
+
+
+@app.get("/admin/feedback", response_model=PendingFeedbackList, tags=["continuous learning"],
+         dependencies=[Depends(require_admin)])
+def pending_feedback(limit: int = Query(200, ge=1, le=1000)):
+    """Feedback đang chờ duyệt, mới nhất đứng trước (trang `/review` dùng)."""
+    total, items = state["feedback"].pending(limit)
+    return PendingFeedbackList(total=total, items=items)
+
+
+@app.post("/admin/feedback/reject", tags=["continuous learning"], dependencies=[Depends(require_admin)])
+def reject_feedback(req: VerifyFeedbackRequest):
+    """Loại feedback sai hoặc spam: cách ly, không xoá, không đưa vào retrain. Vẫn duyệt lại được qua `verify`."""
+    state["feedback"].quarantine(req.feedback_ids, note=f"rejected by {req.reviewer_id}")
+    return {"status": "rejected", "updated": len(req.feedback_ids)}
 
 
 @app.post("/admin/feedback/verify", tags=["continuous learning"], dependencies=[Depends(require_admin)])
@@ -409,3 +425,9 @@ def metrics():
 @app.get("/demo", response_class=HTMLResponse, include_in_schema=False)
 def demo():
     return (Path(__file__).parent / "static" / "demo.html").read_text(encoding="utf-8")
+
+
+@app.get("/review", response_class=HTMLResponse, include_in_schema=False)
+def review():
+    """Trang duyệt feedback. Trang không chứa dữ liệu; danh sách chỉ tải được khi nhập đúng ADMIN_TOKEN."""
+    return (Path(__file__).parent / "static" / "review.html").read_text(encoding="utf-8")
