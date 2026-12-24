@@ -308,7 +308,7 @@ Trong 136 bài chỉ RoBERTa đúng, một nửa (68 bài) thuộc cặp Busines
 
 - **Calibration khi có drift:** ECE 0,007 chỉ đo trên test cùng phân phối. Temperature học trên validation cùng nguồn, nên không có gì bảo đảm ECE giữ được khi dữ liệu đổi. Cần một tập tin tức khác nguồn hoặc khác thời kỳ có nhãn.
 - **Concept drift:** hệ thống dùng PSI (độ dài, nhãn dự đoán, độ tự tin) và Jensen-Shannon (từ vựng), không dùng embedding hay KS-test. Các độ đo này thấy đầu vào hoặc đầu ra đổi, **không thấy được** trường hợp cùng một bài nhưng nhãn đúng đã khác. Tín hiệu duy nhất cho việc đó là tỉ lệ sửa nhãn (`HighCorrectionRate`), tức là cần người duyệt.
-- **Đầu độc feedback:** đồng thuận 0,67 chỉ áp dụng khi cùng một văn bản có từ hai nhãn trở lên; một nhãn đơn lẻ luôn qua. Vì vậy feedback mặc định chờ duyệt, chỉ người có `ADMIN_TOKEN` duyệt được; sau đó còn cổng promote trên test cố định.
+- **Đầu độc feedback:** đồng thuận 0,67 chỉ áp dụng khi cùng một văn bản có từ hai nhãn trở lên; một nhãn đơn lẻ luôn qua. Vì vậy feedback mặc định chờ duyệt, phải có người duyệt ở `/review` (trang này không có đăng nhập); sau đó còn cổng promote trên test cố định.
 - **Tỉ lệ replay** (4.000 bài cũ, feedback mới nặng gấp 3 và tối đa 35%) là giá trị chọn theo kinh nghiệm, chưa có thí nghiệm so sánh các tỉ lệ.
 - **Đóng gói:** bản model trong MLflow đã chứa trọng số, tokenizer, temperature và tham số Mahalanobis. Ngưỡng OOD nằm ngoài gói đó: ở tag của version khi stage `select` đăng ký, và ở `model_meta/metadata.json` của run. Rollback phải lấy cả hai.
 - **Train** transformer đầy đủ vẫn chạy tay trên Colab; retrain từ feedback thì tự động.

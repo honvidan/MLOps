@@ -23,7 +23,6 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import os
 import shutil
 import subprocess
 import urllib.request
@@ -368,8 +367,7 @@ def run(min_feedback: int | None = None, force: bool = False, trigger: str = "ma
 
 def reload_api(url: str):
     try:
-        headers = {"X-Admin-Token": os.environ["ADMIN_TOKEN"]} if os.getenv("ADMIN_TOKEN") else {}
-        urllib.request.urlopen(urllib.request.Request(url, method="POST", headers=headers), timeout=120)
+        urllib.request.urlopen(urllib.request.Request(url, method="POST"), timeout=120)
         return True
     except Exception as exc:
         return f"failed: {exc}"

@@ -4,7 +4,6 @@ x-app: &app
   image: agnews-mlops/app:latest   # build bởi service trainer
   environment: &app-env
     MLFLOW_TRACKING_URI: http://mlflow:5000
-    ADMIN_TOKEN: ${ADMIN_TOKEN:?Cần đặt ADMIN_TOKEN trong file .env, xem README mục 4.3}
 
 services:
   mlflow:

@@ -88,7 +88,7 @@ POST /predict {text}
 
 ### 3.4 Continuous training
 
-1. Người xử lý sửa nhãn qua `POST /feedback` (mặc định chờ duyệt ở trang `/review`, cần `ADMIN_TOKEN`; trang gọi `GET /admin/feedback`, `POST /admin/feedback/verify` và `/reject`).
+1. Người xử lý sửa nhãn qua `POST /feedback` (mặc định chờ duyệt ở trang `/review`, không cần đăng nhập; trang gọi `GET /admin/feedback`, `POST /admin/feedback/verify` và `/reject`).
 2. Scheduler (mỗi 10 phút) hỏi `/drift` và `/feedback/stats`. Trigger `feedback` khi có ≥ 50 nhãn sạch đã xác thực; trigger `drift` khi có chỉ số drift vượt ngưỡng và ≥ 10 nhãn sạch mới. Chỉ đếm nhãn chưa qua vòng retrain nào, nên lần bị từ chối không lặp lại trên cùng dữ liệu.
 3. **Bảo vệ tập test bất biến & lọc độc (`curate_feedback`):** Mọi feedback trùng với tập `test` chuẩn (7.600 mẫu) bị cách ly (`quarantine`) thay vì xóa dòng khỏi tập `test`; feedback trùng tập `validation` cũng bị cách ly, vì tập này dùng để hiệu chỉnh độ tự tin và chọn ngưỡng; các mẫu spam trùng lặp bị gộp về 1 mẫu duy nhất; mẫu mâu thuẫn nhãn dưới ngưỡng đồng thuận (`min_consensus_ratio = 0,67`) bị cách ly.
 4. Feedback sạch chia phân tầng 80/20. Challenger cùng loại với champion:

@@ -134,24 +134,20 @@ def test_drift_endpoint_and_metrics(client, test_df):
         assert name in text
 
 
-def test_admin_reload_with_token(client, monkeypatch):
-    monkeypatch.setenv("ADMIN_TOKEN", "s3cret")
-    assert client.post("/admin/reload").status_code == 401
-    r = client.post("/admin/reload", headers={"X-Admin-Token": "s3cret"})
+def test_admin_reload(client):
+    r = client.post("/admin/reload")
     assert r.status_code == 200 and r.json()["status"] == "reloaded"
     from api.main import RuntimeBundle, state
     assert isinstance(state.get("bundle"), RuntimeBundle)
 
 
-def test_feedback_human_in_the_loop_verify_and_drift_pii_masking(client, monkeypatch):
-    monkeypatch.setenv("ADMIN_TOKEN", "s3cret")
+def test_feedback_human_in_the_loop_verify_and_drift_pii_masking(client):
     r = client.post("/feedback", json={"correct_label": "Sports", "text": "Match result, mail coach@club.org",
                                        "verified": False})
     assert r.status_code == 200 and r.json()["verified"] is False
     fid = r.json()["feedback_id"]
     assert client.get("/feedback/stats").json()["unverified"] >= 1
-    vr = client.post("/admin/feedback/verify", json={"feedback_ids": [fid], "reviewer_id": "editor-1"},
-                     headers={"X-Admin-Token": "s3cret"})
+    vr = client.post("/admin/feedback/verify", json={"feedback_ids": [fid], "reviewer_id": "editor-1"})
     assert vr.status_code == 200 and vr.json()["updated"] >= 1
 
     # PII không được tồn tại thô trong bộ đệm RAM của DriftMonitor
@@ -161,22 +157,11 @@ def test_feedback_human_in_the_loop_verify_and_drift_pii_masking(client, monkeyp
     assert not any("cfo@bank.com" in t for t in buf_texts)
 
 
-def test_admin_locked_without_token(client, monkeypatch):
-    monkeypatch.delenv("ADMIN_TOKEN", raising=False)
-    assert client.post("/admin/reload").status_code == 403
-    assert client.post("/admin/feedback/verify", json={"feedback_ids": [1]}).status_code == 403
-
-
 def test_review_queue_lists_approves_and_rejects(client, monkeypatch):
-    monkeypatch.delenv("ADMIN_TOKEN", raising=False)
-    assert client.get("/admin/feedback").status_code == 403
-    monkeypatch.setenv("ADMIN_TOKEN", "s3cret")
     monkeypatch.delenv("FEEDBACK_DEFAULT_VERIFIED", raising=False)
-    assert client.get("/admin/feedback").status_code == 401
-    admin = {"X-Admin-Token": "s3cret"}
 
     def pending() -> dict:
-        body = client.get("/admin/feedback", headers=admin).json()
+        body = client.get("/admin/feedback").json()
         assert body["total"] == len(body["items"])
         return {i["id"]: i for i in body["items"]}
 
@@ -188,9 +173,8 @@ def test_review_queue_lists_approves_and_rejects(client, monkeypatch):
     assert "boss@corp.com" not in item["text"]
 
     unused = client.get("/feedback/stats").json()["unused"]
-    client.post("/admin/feedback/verify", json={"feedback_ids": [ok]}, headers=admin)
-    assert client.post("/admin/feedback/reject", json={"feedback_ids": [bad]}).status_code == 401
-    r = client.post("/admin/feedback/reject", json={"feedback_ids": [bad], "reviewer_id": "editor-1"}, headers=admin)
+    client.post("/admin/feedback/verify", json={"feedback_ids": [ok]})
+    r = client.post("/admin/feedback/reject", json={"feedback_ids": [bad], "reviewer_id": "editor-1"})
     assert r.status_code == 200 and r.json()["status"] == "rejected"
     assert not {ok, bad} & set(pending())
     assert client.get("/feedback/stats").json()["unused"] == unused + 1  # bài bị loại không vào hàng chờ retrain
@@ -198,17 +182,15 @@ def test_review_queue_lists_approves_and_rejects(client, monkeypatch):
 
 def test_review_page_has_no_feedback_content(client):
     page = client.get("/review")
-    assert page.status_code == 200 and "Duyệt feedback" in page.text
-    assert "Spam spam" not in page.text  # nội dung chỉ tải qua API có token
+    assert page.status_code == 200 and "Duyệt góp ý" in page.text
+    assert "Spam spam" not in page.text  # nội dung do người dùng gửi chỉ tải qua API, hiện bằng textContent
 
 
-def test_only_admin_can_mark_feedback_verified(client, monkeypatch):
-    monkeypatch.setenv("ADMIN_TOKEN", "s3cret")
+def test_feedback_waits_for_review_unless_marked_verified(client, monkeypatch):
     monkeypatch.delenv("FEEDBACK_DEFAULT_VERIFIED", raising=False)
-    body = {"correct_label": "Sports", "text": "Late goal wins the derby", "verified": True}
+    body = {"correct_label": "Sports", "text": "Late goal wins the derby"}
     assert client.post("/feedback", json=body).json()["verified"] is False
-    assert client.post("/feedback", json=body, headers={"X-Admin-Token": "wrong"}).json()["verified"] is False
-    assert client.post("/feedback", json=body, headers={"X-Admin-Token": "s3cret"}).json()["verified"] is True
+    assert client.post("/feedback", json={**body, "verified": True}).json()["verified"] is True
 
 
 def test_demo_and_review_pages_link_to_each_other(client):

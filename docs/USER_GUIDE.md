@@ -10,7 +10,6 @@
 ### Dựng stack
 
 ```bash
-echo "ADMIN_TOKEN=$(openssl rand -hex 16)" >> .env   # chỉ làm một lần; .env không được commit
 docker compose up -d --build
 docker compose logs -f trainer     # pipeline: download → prepare → validate → train 2 model → select → fairness
 ```
@@ -26,7 +25,6 @@ Thứ tự khởi động: `mlflow` (healthy) → `trainer` (chạy `scripts/run
 | `MLFLOW_MODEL_URI` | rỗng | vd `models:/agnews-classifier@champion` để API nạp từ registry |
 | `INFERENCE_DEVICE` | tự chọn | `cpu` / `cuda` cho DistilBERT, RoBERTa khi phục vụ |
 | `OOD_THRESHOLD` | lấy từ metadata | ghi đè ngưỡng OOD khi chạy |
-| `ADMIN_TOKEN` | bắt buộc | mật khẩu cho `/admin/*`, gửi qua header `X-Admin-Token` (scheduler tự gửi). Chạy API ngoài Docker mà không đặt thì `/admin/*` bị khoá |
 | `FEEDBACK_DEFAULT_VERIFIED` | `0` | `0`: feedback chờ duyệt ở trang `/review` (hoặc `POST /admin/feedback/verify`); `1`: nhận luôn, chỉ dùng khi thử |
 | `DRIFT_WINDOW`, `DRIFT_EVERY` | 500, 50 | kích thước cửa sổ drift và tần suất tính lại |
 | `GRAFANA_PASSWORD` | `admin` | mật khẩu admin Grafana |
@@ -95,7 +93,7 @@ Kết quả ghi ở `reports/last_retrain.json` và MLflow (run `retrain_<model>
 
 ```bash
 rm -r models/distilbert && cp -r models/archive/distilbert_v<cũ>_<thời gian> models/distilbert
-curl -X POST -H "X-Admin-Token: $ADMIN_TOKEN" localhost:8000/admin/reload
+curl -X POST localhost:8000/admin/reload
 ```
 
 Hoặc trên MLflow gán lại alias `champion` cho version cũ và chạy API với `MLFLOW_MODEL_URI=models:/agnews-classifier@champion`.
@@ -106,8 +104,8 @@ Hoặc trên MLflow gán lại alias `champion` cho version cũ và chạy API v
 
 1. `dvc dag` và `reports/data_quality.md`: pipeline DataOps, các check pandera, số bài bị loại.
 2. MLflow: so sánh RoBERTa, DistilBERT và baseline (accuracy, độ trễ, kích thước); Model Registry `agnews-classifier` với alias `champion` / `challenger`.
-3. Trang http://localhost:8000/demo: dán một tin thể thao → Sports, `sports-desk`; bấm *Explain* để thấy từ quyết định. Dán công thức nấu ăn → `unknown`.
+3. Trang http://localhost:8000/demo: dán một tin thể thao, bấm *Xem chủ đề* → Thể thao; bấm *Xem những từ quan trọng* để thấy từ quyết định. Dán công thức nấu ăn → *Không thuộc chủ đề nào*.
 4. `make simulate` rồi `make simulate-ood`: tỉ lệ unknown trên Grafana tăng, alert `HighOutOfDomainRate` bật sau khoảng 1 phút. Chỉ panel độ trễ request và độ trễ model.
 5. `make simulate-drift`: `curl localhost:8000/drift` báo `drift_detected: true`, alert `DriftDetected`.
-6. `export $(grep ADMIN_TOKEN .env)` rồi `make simulate-feedback`, chờ scheduler (hoặc `python -m docclass.scheduler --once`). Script lấy bài từ tập `validation` nên feedback bị cách ly và retrain trả `skipped`: `excluded_val_overlap` cho thấy lớp chống rò rỉ hoạt động. Muốn thấy retrain thật thì cần đủ feedback đã duyệt từ bài ngoài AG News; khi được promote, `/model/info` và MLflow có version mới, panel *Số lần nạp model mới* tăng.
+6. `make simulate-feedback`, chờ scheduler (hoặc `python -m docclass.scheduler --once`). Script lấy bài từ tập `validation` nên feedback bị cách ly và retrain trả `skipped`: `excluded_val_overlap` cho thấy lớp chống rò rỉ hoạt động. Muốn thấy retrain thật thì cần đủ feedback đã duyệt từ bài ngoài AG News; khi được promote, `/model/info` và MLflow có version mới, panel *Số lần nạp model mới* tăng.
 7. GitHub Actions: CI chạy `dvc repro` + test + Docker; `retrain.yml` kiểm tra tái lập hằng tuần (baseline đủ dữ liệu), bấm tay để fine-tune DistilBERT thật trên CPU.

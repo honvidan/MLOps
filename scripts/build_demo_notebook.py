@@ -302,7 +302,7 @@ display(pd.DataFrame(ex["top_words"]).set_index("word"))"""),
 | Thực nghiệm | `experiments.run_one` | Chọn theo val; giữ C = 8 vì xác suất đáng tin hơn |
 | Dự đoán | `Predictor` | Có `unknown`, nhưng còn bị lừa bằng từ khoá |
 
-Hệ thống chạy thật (API, MLflow, Prometheus, Grafana): tạo `ADMIN_TOKEN` trong `.env` rồi `docker compose up -d --build`, xem `README.md`."""),
+Hệ thống chạy thật (API, MLflow, Prometheus, Grafana): chạy `docker compose up -d --build`, xem `README.md`."""),
 ]
 
 

@@ -5,7 +5,6 @@ import asyncio
 import gc
 import logging
 import os
-import secrets
 import sys
 import threading
 import time
@@ -15,7 +14,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
@@ -162,18 +161,6 @@ async def prometheus_middleware(request: Request, call_next):
             REQUESTS.labels(endpoint=path, status=str(status)).inc()
 
 
-def _is_admin(x_admin_token: str | None) -> bool:
-    token = os.getenv("ADMIN_TOKEN")
-    return bool(token and x_admin_token) and secrets.compare_digest(x_admin_token.encode(), token.encode())
-
-
-def require_admin(x_admin_token: str | None = Header(None)) -> None:
-    if not os.getenv("ADMIN_TOKEN"):
-        raise HTTPException(status_code=403, detail="Endpoint quản trị đang khoá: chưa đặt ADMIN_TOKEN")
-    if not _is_admin(x_admin_token):
-        raise HTTPException(status_code=401, detail="Sai hoặc thiếu X-Admin-Token")
-
-
 def _remember(request_id: str, text: str, pred: dict) -> None:
     cache: OrderedDict = state["cache"]
     cache[request_id] = {"text": mask_pii(text), "predicted_label": pred["label"],
@@ -249,10 +236,10 @@ def explain(req: ExplainRequest):
 
 
 @app.post("/feedback", response_model=FeedbackResponse, tags=["continuous learning"])
-def feedback(req: FeedbackRequest, x_admin_token: str | None = Header(None)):
+def feedback(req: FeedbackRequest):
     """Ghi nhận nhãn đúng do người xử lý sửa. Văn bản được che PII trước khi lưu.
 
-    Mặc định chờ duyệt; `verified=true` chỉ có tác dụng khi kèm `X-Admin-Token` đúng."""
+    Mặc định chờ duyệt ở trang `/review`; `verified=true` là duyệt luôn khi gửi."""
     snap = _get_bundle()
     cached = state["cache"].get(req.request_id) if req.request_id else None
     text = req.text or (cached or {}).get("text")
@@ -260,7 +247,7 @@ def feedback(req: FeedbackRequest, x_admin_token: str | None = Header(None)):
         raise HTTPException(status_code=422, detail="Cần `text` hoặc `request_id` còn hiệu lực")
     predicted = req.predicted_label or (cached or {}).get("predicted_label")
     default_verified = os.getenv("FEEDBACK_DEFAULT_VERIFIED", "0") == "1"
-    is_verified = req.verified is not False and (default_verified or (bool(req.verified) and _is_admin(x_admin_token)))
+    is_verified = default_verified if req.verified is None else req.verified
     store: FeedbackStore = state["feedback"]
     try:
         fid = store.add(text, req.correct_label, predicted_label=predicted,
@@ -292,22 +279,21 @@ def create_subtopic(req: SubtopicCreate):
     return SubtopicCreated(label=req.label, name=name, created=created)
 
 
-@app.get("/admin/feedback", response_model=PendingFeedbackList, tags=["continuous learning"],
-         dependencies=[Depends(require_admin)])
+@app.get("/admin/feedback", response_model=PendingFeedbackList, tags=["continuous learning"])
 def pending_feedback(limit: int = Query(200, ge=1, le=1000)):
     """Feedback đang chờ duyệt, mới nhất đứng trước (trang `/review` dùng)."""
     total, items = state["feedback"].pending(limit)
     return PendingFeedbackList(total=total, items=items)
 
 
-@app.post("/admin/feedback/reject", tags=["continuous learning"], dependencies=[Depends(require_admin)])
+@app.post("/admin/feedback/reject", tags=["continuous learning"])
 def reject_feedback(req: VerifyFeedbackRequest):
     """Loại feedback sai hoặc spam: cách ly, không xoá, không đưa vào retrain. Vẫn duyệt lại được qua `verify`."""
     state["feedback"].quarantine(req.feedback_ids, note=f"rejected by {req.reviewer_id}")
     return {"status": "rejected", "updated": len(req.feedback_ids)}
 
 
-@app.post("/admin/feedback/verify", tags=["continuous learning"], dependencies=[Depends(require_admin)])
+@app.post("/admin/feedback/verify", tags=["continuous learning"])
 def verify_feedback(req: VerifyFeedbackRequest):
     """Duyệt danh sách feedback (human-in-the-loop gate) để đưa vào hàng đợi retrain."""
     store: FeedbackStore = state["feedback"]
@@ -403,7 +389,7 @@ def drift():
             "drift_detected": bool(over), "drifted_metrics": over}
 
 
-@app.post("/admin/reload", tags=["ops"], dependencies=[Depends(require_admin)])
+@app.post("/admin/reload", tags=["ops"])
 async def reload_model():
     """Nạp lại model ở thread nền và hoán đổi con trỏ nguyên tử (không chặn event loop, không race condition)."""
     def _sync_reload() -> RuntimeBundle:
@@ -429,5 +415,5 @@ def demo():
 
 @app.get("/review", response_class=HTMLResponse, include_in_schema=False)
 def review():
-    """Trang duyệt feedback. Trang không chứa dữ liệu; danh sách chỉ tải được khi nhập đúng ADMIN_TOKEN."""
+    """Trang duyệt feedback. Không có đăng nhập: ai mở được API đều duyệt được."""
     return (Path(__file__).parent / "static" / "review.html").read_text(encoding="utf-8")

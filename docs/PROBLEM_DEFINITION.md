@@ -138,7 +138,7 @@ Xây dựng hệ thống **tự động phân loại tin tức tiếng Anh vào 
 - Ngôn ngữ khác tiếng Anh, văn bản dài (toàn văn bài báo), phân loại đa nhãn hoặc phân cấp chủ đề con.
 - Thu thập tin trực tiếp từ hãng tin (giả định đã có hệ thống gửi tin vào API).
 - Giao diện biên tập hoàn chỉnh (chỉ có trang `/demo` và Swagger).
-- Xác thực người dùng đầy đủ (chỉ có `ADMIN_TOKEN` cho endpoint quản trị).
+- Xác thực người dùng: API không có đăng nhập, kể cả endpoint quản trị `/admin/*`.
 
 ### 5.3 Ràng buộc
 

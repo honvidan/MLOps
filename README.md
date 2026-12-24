@@ -84,7 +84,7 @@ Chi tiết thiết kế và trade-off: [ARCHITECTURE.md](ARCHITECTURE.md).
 │   ├── predictor.py, model_io.py   # nạp champion (local hoặc từ registry) và phục vụ
 │   └── fairness.py, feedback.py, text.py, evaluate.py, params.py, config.py
 ├── api/                      # FastAPI: endpoint, Prometheus metrics, trang /demo
-├── tests/                    # 139 test: data quality, model, API, retrain, DistilBERT, RoBERTa, scheduler, search
+├── tests/                    # 138 test: data quality, model, API, retrain, DistilBERT, RoBERTa, scheduler, search
 ├── monitoring/               # prometheus.yml, alert_rules.yml, alertmanager.yml, grafana/
 ├── notebooks/                # demo_pipeline_colab, experiments_report, train_distilbert_colab (GPU)
 ├── scripts/                  # run_pipeline.sh, simulate_traffic.py, build_dashboard.py, make_tiny_distilbert.py
@@ -109,7 +109,7 @@ dvc repro                # download → prepare → validate → train_baseline 
 dvc dag                  # xem DAG
 dvc metrics show         # bảng metric của mọi stage
 make mlflow-ui           # http://localhost:5000
-make test                # 139 test
+make test                # 138 test
 make serve               # http://localhost:8000/docs và /demo
 ```
 
@@ -141,7 +141,6 @@ Trên GPU code tự dùng `cuda` và fp16 (`distilbert.device: auto`, `fp16: tru
 ### 4.3 Docker Compose (chạy cả hệ thống)
 
 ```bash
-echo "ADMIN_TOKEN=$(openssl rand -hex 16)" >> .env   # chỉ làm một lần; .env không được commit
 docker compose up -d --build                     # lần đầu train baseline và DistilBERT (trên CPU khá lâu)
 SKIP_DISTILBERT=1 docker compose up -d --build   # demo nhanh: chỉ baseline
 docker compose logs -f trainer scheduler
@@ -155,20 +154,19 @@ MODEL_NAME=roberta docker compose up -d
 
 | Service | URL | Ghi chú |
 |---|---|---|
-| API (Swagger) | http://localhost:8000/docs | `/demo`: trang thử dự đoán, tô màu từ, gửi feedback; `/review`: duyệt feedback (cần `ADMIN_TOKEN`) |
+| API (Swagger) | http://localhost:8000/docs | `/demo`: trang thử dự đoán, tô màu từ, gửi feedback; `/review`: duyệt feedback |
 | MLflow | http://localhost:5000 | experiment `agnews-classification`, registered model `agnews-classifier` |
 | Prometheus | http://localhost:9090 | tab *Alerts* |
 | Alertmanager | http://localhost:9093 | |
 | Grafana | http://localhost:3000 | admin / admin, folder *AG News MLOps* |
 
-`/admin/*` cần header `X-Admin-Token`; thiếu `ADMIN_TOKEN` thì Compose báo lỗi và không khởi động. Trừ API, các cổng chỉ mở cho chính máy chạy Docker.
+API không có đăng nhập và cổng 8000 mở cho cả mạng: ai cùng mạng cũng xem, duyệt feedback và gọi được `/admin/*`, nên chỉ chạy trên mạng tin cậy. Các cổng khác chỉ mở cho chính máy chạy Docker.
 
 Service `scheduler` tự kiểm tra drift và feedback mỗi 10 phút (`retrain.check_interval_s`).
 
 ### 4.4 Demo giám sát và retrain tự động
 
 ```bash
-export $(grep ADMIN_TOKEN .env)          # để duyệt feedback và nạp lại model
 export PYTHONPATH=src:.                  # Windows PowerShell: $env:PYTHONPATH="src;."
 make simulate            # traffic bình thường
 make simulate-ood        # văn bản ngoài miền -> alert HighOutOfDomainRate
@@ -231,7 +229,7 @@ Hình chiếu dữ liệu xuống 2 chiều (cho slide phần dữ liệu): `mak
 
   ![Các cụm HDBSCAN](reports/figures/topics_hdbscan.png)
 - **Phân cấp chủ đề lớn → chủ đề con** (`GET /topics/tree`, `GET /topics/{id}/examples`): 4 nhãn AG News là chủ đề lớn, mỗi cụm là chủ đề con của nhãn chiếm nhiều bài nhất trong cụm. Cụm có nhãn chính dưới 70% được đánh dấu "lẫn nhãn" (8 trong 95 cụm). `/demo` có cây chủ đề để mở từng nhánh và xem 5 bài tiêu biểu.
-- **Chủ đề con khi Predict** (`POST /topics/assign`): kết quả trên `/demo` hiện dạng *Business › oil · prices · crude*. Chủ đề con là cụm chiếm ít nhất một nửa trong 15 bài gần nghĩa nhất; không đủ thì ghi "không rõ".
+- **Chủ đề con khi Predict** (`POST /topics/assign`): kết quả trên `/demo` hiện chủ đề con ngay dưới chủ đề lớn, ví dụ *Kinh doanh* và *oil · prices · crude*. Chủ đề con là cụm chiếm ít nhất một nửa trong 15 bài gần nghĩa nhất; không đủ thì ghi "không rõ".
 - **Feedback chỉ sửa nhãn chính:** trên `/demo`, người dùng chọn lại 1 trong 4 nhãn. API vẫn nhận chủ đề con tuỳ chọn (`sub_label`, `GET/POST /feedback/subtopics`), chỉ để lưu; model vẫn học 4 nhãn.
 
 ## 7. Retrain tự động và drift
@@ -253,7 +251,7 @@ Dashboard Grafana có p50/p95/p99 theo endpoint, độ trễ model theo tên mod
 
 ## 9. Kiểm thử và CI/CD
 
-139 test, coverage khoảng 85%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler, thí nghiệm và biểu đồ, semantic search, cụm chủ đề, chủ đề con trong feedback.
+138 test, coverage khoảng 85%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler, thí nghiệm và biểu đồ, semantic search, cụm chủ đề, chủ đề con trong feedback.
 
 GitHub Actions:
 - [`ci.yml`](.github/workflows/ci.yml): `lint` (ruff), sau đó `test` (cài torch CPU, `dvc repro` với `params.ci.yaml` và DistilBERT tí hon, pytest + coverage, upload báo cáo), đạt rồi mới tới `docker` (build image, train baseline trong container, smoke test `/predict`, `/explain`, OOD, `/metrics`; đẩy image lên GHCR khi push vào `main`).

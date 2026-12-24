@@ -3,76 +3,90 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Duyệt feedback</title>
+<title>AG News: duyệt góp ý</title>
 <style>
-  :root { --line: #d0d7de; --muted: #59636e; --accent: #0969da; --warn: #b35900; }
+  :root { --ink: #14181f; --paper: #f5f3ee; --line: #dedad0; --muted: #5d5a53; --accent: #c8321f; --c: #57534e; --tint: #f1efeb; --serif: Georgia, "Times New Roman", serif; }
+  [data-topic] { --c: #57534e; --tint: #f1efeb; }
+  [data-topic="World"] { --c: #1d4ed8; --tint: #e8eefd; }
+  [data-topic="Sports"] { --c: #15803d; --tint: #e5f4ea; }
+  [data-topic="Business"] { --c: #b45309; --tint: #fbefdf; }
+  [data-topic="Sci/Tech"] { --c: #7e22ce; --tint: #f3e9fc; }
   * { box-sizing: border-box; }
-  body { font-family: system-ui, sans-serif; margin: 0; color: #1f2328; background: #f6f8fa; line-height: 1.5; }
-  header { background: #fff; border-bottom: 1px solid var(--line); }
-  header > div, main { max-width: 900px; margin: 0 auto; padding: 0 1rem; }
-  header > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; }
-  header strong { padding: .8rem 0; }
-  nav { display: flex; gap: 1.2rem; }
-  nav a { padding: .8rem 0; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
-  nav a:hover { color: #1f2328; }
-  nav a[aria-current] { color: #1f2328; font-weight: 600; border-color: var(--accent); }
-  .count { background: var(--warn); color: #fff; border-radius: 1rem; padding: 0 .45rem; font-size: 12px; font-weight: 600; }
-  main { padding-bottom: 3rem; }
-  section { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 1.2rem; margin-top: 1.2rem; }
-  h1 { font-size: 1.15rem; margin: 0 0 .3rem; }
-  h2 { font-size: 1.15rem; margin: 0 0 .3rem; }
-  p { margin: 0 0 .8rem; }
-  button, select, input, textarea { font: inherit; font-size: 15px; border: 1px solid var(--line); border-radius: 6px; padding: .45rem .8rem; background: #fff; color: inherit; }
-  button { cursor: pointer; }
-  button:hover { background: #f3f4f6; }
-  button:disabled { opacity: .5; cursor: default; }
+  [hidden] { display: none !important; }
+  body { font: 17px/1.55 system-ui, sans-serif; margin: 0; color: var(--ink); background: var(--paper); }
+  header { background: var(--ink); color: #fff; border-top: 5px solid var(--accent); }
+  .wrap, main { max-width: 820px; margin: 0 auto; padding: 0 1.2rem; }
+  header .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.6rem; padding-top: .7rem; padding-bottom: .7rem; }
+  header strong { font: 700 1.35rem var(--serif); }
+  nav { display: flex; flex-wrap: wrap; gap: .2rem; }
+  nav a { padding: .45rem .85rem; border-radius: 2rem; color: #d5d8de; text-decoration: none; font-size: 16px; }
+  nav a:hover { background: #2a303b; color: #fff; }
+  nav a[aria-current] { background: #fff; color: var(--ink); font-weight: 600; }
+  .count { background: var(--accent); color: #fff; border-radius: 1rem; padding: .05rem .5rem; font-size: 13px; font-weight: 700; }
+  main { padding-top: 2rem; padding-bottom: 4rem; }
+  h1 { font: 700 clamp(1.8rem, 5vw, 2.5rem)/1.2 var(--serif); margin: 0 0 .5rem; text-wrap: balance; }
+  h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
+  p { margin: 0 0 1rem; }
+  .lead { font-size: 1.1rem; color: var(--muted); max-width: 60ch; margin-bottom: 1.4rem; }
+  .panel { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 1.4rem; margin-bottom: 1.2rem; }
+  button, select, input, textarea { font: inherit; border: 1px solid #c9c4b8; border-radius: 10px; padding: .6rem 1rem; background: #fff; color: inherit; }
+  button { cursor: pointer; font-weight: 600; }
+  button:hover { border-color: var(--ink); }
+  button:disabled { opacity: .55; cursor: default; }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button.primary:hover { background: #0757b5; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-  .muted { color: var(--muted); font-size: 14px; }
+  button.primary:hover { background: #a62616; }
+  :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+  .muted { color: var(--muted); font-size: 15px; }
+  .error { color: #a62616; font-weight: 600; }
   a { color: var(--accent); }
-  .card { border: 1px solid var(--line); border-radius: 8px; padding: 1rem; margin-top: 1rem; }
-  #login { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem; }
-  #login label { display: grid; gap: .2rem; flex: 1 1 200px; font-size: 14px; }
-  #msg:empty { display: none; }
-  #msg { margin: 1.2rem 0 0; font-weight: 600; }
-  .error { color: #cf222e; }
-  #list .card { background: #fff; }
-  .text { margin: .4rem 0 .8rem; overflow-wrap: anywhere; }
-  .labels { margin-bottom: .8rem; }
-  .changed b { color: var(--warn); }
+  .tag { display: inline-block; background: var(--c); color: #fff; border-radius: 6px; padding: .05rem .6rem; font-size: 15px; font-weight: 700; }
+  .text { font-size: 18px; margin: .3rem 0 1rem; overflow-wrap: anywhere; }
+  .compare { display: flex; flex-wrap: wrap; gap: .6rem 2rem; margin-bottom: 1.1rem; }
+  #msg { font-size: 1.15rem; font-weight: 700; }
+  #reviewer { width: 200px; padding: .35rem .7rem; }
+  .bottom { font-size: 15px; color: var(--muted); }
 </style>
 </head>
 <body>
-<header><div>
+<header><div class="wrap">
   <strong>AG News</strong>
   <nav aria-label="Trang">
-    <a href="/demo">Demo</a>
-    <a href="/review" aria-current="page">Duyệt feedback <span id="pending" class="count" title="Feedback chờ duyệt" hidden></span></a>
+    <a href="/demo">Phân loại tin</a>
+    <a href="/demo#tim-tin">Tìm tin</a>
+    <a href="/demo#kho-chu-de">Kho chủ đề</a>
+    <a href="/review" aria-current="page">Duyệt góp ý <span id="pending" class="count" title="Góp ý đang chờ duyệt" hidden></span></a>
   </nav>
 </div></header>
 <main>
-<section>
-  <h1>Duyệt feedback</h1>
-  <p class="muted">Chỉ feedback được duyệt mới dùng để retrain. Bài bị loại vẫn được lưu nhưng không đưa vào train.</p>
-  <form id="login">
-    <label>Token quản trị (ADMIN_TOKEN) <input type="password" id="token" autocomplete="off" required></label>
-    <label>Người duyệt <input type="text" id="reviewer" value="admin" maxlength="60" required></label>
-    <button class="primary">Mở danh sách</button>
-  </form>
-</section>
-<p id="msg" role="status"></p>
+<h1>Duyệt góp ý</h1>
+<p class="lead">Đây là các tin mà người dùng đã góp ý chủ đề. Bạn đọc tin và quyết định góp ý đó đúng hay sai. Chỉ góp ý đúng mới được dùng để dạy lại hệ thống.</p>
+<p id="msg" role="status">Đang tải…</p>
 <div id="list"></div>
+<div class="actions bottom">
+  <label for="reviewer">Tên người duyệt</label> <input type="text" id="reviewer" value="admin" maxlength="60">
+  <button id="reload">Tải lại danh sách</button>
+</div>
 </main>
 <script>
+const TOPICS = {'World': 'Thế giới', 'Sports': 'Thể thao', 'Business': 'Kinh doanh', 'Sci/Tech': 'Khoa học & Công nghệ'};
+const vn = l => TOPICS[l] || 'Chưa xác định';
 const $ = id => document.getElementById(id);
 async function call(path, body) {
-  const headers = {'X-Admin-Token': $('token').value, 'Content-Type': 'application/json'};
-  const r = await fetch(path, body ? {method: 'POST', headers, body: JSON.stringify(body)} : {headers});
-  const d = await r.json();
-  if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Lỗi ' + r.status);
+  let r;
+  try {
+    r = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
+  } catch (e) { throw new Error('Không kết nối được máy chủ. Bạn thử lại sau.'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Hệ thống gặp lỗi (mã ' + r.status + ').');
   return d;
+}
+async function showPending() {  // số góp ý chờ duyệt cạnh link
+  try {
+    const n = (await call('/feedback/stats')).unverified;
+    $('pending').textContent = n;
+    $('pending').hidden = !n;
+  } catch (e) { /* chỉ là con số phụ, thiếu cũng không sao */ }
 }
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -80,51 +94,47 @@ function el(tag, text, cls) {
   if (cls) e.className = cls;
   return e;
 }
-function fail(e) { $('msg').textContent = e.message; $('msg').className = 'error'; }
+function say(text, error) { $('msg').textContent = text; $('msg').className = error ? 'error' : ''; }
 async function load(done) {
   try {
     const d = await call('/admin/feedback');
-    $('msg').textContent = (done ? done + ' ' : '') + (d.total ? d.total + ' feedback chờ duyệt' +
-      (d.total > d.items.length ? ' (hiện ' + d.items.length + ' bài mới nhất).' : '.') : 'Không còn feedback chờ duyệt.');
-    $('msg').className = '';
+    say((done ? done + ' ' : '') + (d.total ? 'Còn ' + d.total + ' góp ý chờ bạn duyệt' +
+      (d.total > d.items.length ? ' (đang hiện ' + d.items.length + ' góp ý mới nhất).' : '.') : 'Không còn góp ý nào chờ duyệt.'));
     $('list').replaceChildren(...d.items.map(card));
     showPending();
-  } catch (e) { $('list').replaceChildren(); fail(e); }
+  } catch (e) { $('list').replaceChildren(); say(e.message, true); }
+}
+function opinion(who, label) {
+  const box = el('div', who + ' ');
+  const tag = el('span', vn(label), 'tag');
+  tag.dataset.topic = label || '';
+  box.append(tag);
+  return box;
 }
 function card(f) {
-  const box = el('div', '', 'card');
-  const changed = f.predicted_label && f.predicted_label !== f.correct_label;
-  box.append(el('div', '#' + f.id + ' · ' + new Date(f.created_at).toLocaleString('vi'), 'muted'), el('p', f.text, 'text'));
-  const labels = el('div', 'Model đoán: ' + (f.predicted_label || 'không rõ') + ' → Người dùng chọn: ', 'labels' + (changed ? ' changed' : ''));
-  labels.append(el('b', f.correct_label));
+  const box = el('div', '', 'panel');
+  const compare = el('div', '', 'compare');
+  compare.append(opinion('Hệ thống đoán:', f.predicted_label), opinion('Người dùng góp ý:', f.correct_label));
   const actions = el('div', '', 'actions');
-  box.append(labels, actions);
-  for (const [name, action, done] of [['Duyệt', 'verify', 'Đã duyệt'], ['Loại', 'reject', 'Đã loại']]) {
+  for (const [name, action, done] of [['Góp ý đúng', 'verify', 'Đã nhận góp ý.'], ['Góp ý sai, bỏ qua', 'reject', 'Đã bỏ qua góp ý.']]) {
     const b = el('button', name, action === 'verify' ? 'primary' : '');
     b.onclick = async () => {
       box.querySelectorAll('button').forEach(x => x.disabled = true);
       try {
         await call('/admin/feedback/' + action, {feedback_ids: [f.id], reviewer_id: $('reviewer').value.trim() || 'admin'});
-        await load(done + ' #' + f.id + '.');
+        await load(done);
       } catch (e) {
-        fail(e);
+        say(e.message, true);
         box.querySelectorAll('button').forEach(x => x.disabled = false);
       }
     };
     actions.append(b);
   }
+  box.append(el('div', 'Góp ý số ' + f.id + ', gửi lúc ' + new Date(f.created_at).toLocaleString('vi'), 'muted'), el('p', f.text, 'text'), compare, actions);
   return box;
 }
-async function showPending() {  // số bài chờ duyệt cạnh link, không cần token
-  try {
-    const n = (await (await fetch('/feedback/stats')).json()).unverified;
-    const badge = document.getElementById('pending');
-    badge.textContent = n;
-    badge.hidden = !n;
-  } catch (e) { /* chỉ là con số phụ, thiếu cũng không sao */ }
-}
-showPending();
-$('login').onsubmit = e => { e.preventDefault(); load(); };
+$('reload').onclick = () => load();
+load();
 </script>
 </body>
 </html>

@@ -11,10 +11,10 @@ Tài liệu này tóm tắt toàn bộ các nội dung đã kiểm tra, triển 
 Dự án đã tích hợp sẵn Web UI gọn nhẹ trực tiếp trong FastAPI (không tách rời frontend riêng):
 
 * **Trang Demo người dùng (`/demo`)**: `api/static/demo.html`
-  * Nhập văn bản hoặc chọn 4 mẫu thử (*Sports*, *Business*, *Sci/Tech*, *Ngoài miền*).
-  * **Predict**: Hiển thị nhãn dự đoán, bộ phận điều hướng (`route_to`), độ tự tin, cảnh báo ngoài miền (`unknown`), phiên bản model và biểu đồ xác suất top-k.
-  * **Explain (LIME)**: Tô màu trực quan các từ ủng hộ (xanh) / phản đối (đỏ) nhãn dự đoán.
-  * **Gửi feedback**: Cho phép sửa nhãn đúng và gửi về hệ thống.
+  * Nhập văn bản hoặc chọn 4 mẫu thử (*Thể thao*, *Kinh doanh*, *Khoa học*, *Không phải tin tức*).
+  * **Xem chủ đề**: Hiển thị chủ đề, chủ đề con, mức chắc chắn và nơi nên chuyển. Nhãn gốc, phiên bản model và xác suất top-k nằm ở *Chi tiết kỹ thuật*.
+  * **Xem những từ quan trọng** (LIME): Tô màu trực quan các từ ủng hộ (xanh) / phản đối (đỏ) nhãn dự đoán.
+  * **Góp ý**: Cho phép xác nhận hoặc chọn lại chủ đề đúng và gửi về hệ thống.
 * **Tài liệu & thử nghiệm API**: `/docs` (Swagger UI) và `/redoc` (ReDoc).
 * **Công cụ giám sát đi kèm**: MLflow UI (`:5000`), Grafana (`:3000`), Prometheus (`:9090`).
 
@@ -49,7 +49,7 @@ Khi một văn bản bị đánh dấu `unknown`, hệ thống bật `is_out_of_
 
 ## 3. Khi gửi Feedback, hệ thống cập nhật ở đâu?
 
-Khi bấm **Gửi feedback** (`POST /feedback` trong `api/main.py`), dữ liệu được cập nhật ở **2 nơi ngay lập tức**:
+Khi gửi **góp ý** (`POST /feedback` trong `api/main.py`), dữ liệu được cập nhật ở **2 nơi ngay lập tức**:
 
 1. **Cơ sở dữ liệu SQLite (`data/feedback/feedback.db`)**:
    * Lưu vào bảng `feedback` (`src/docclass/feedback.py`).
