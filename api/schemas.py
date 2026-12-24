@@ -127,6 +127,7 @@ class SearchHit(BaseModel):
     label: str = Field(..., description="Chủ đề gốc của bài trong AG News")
     topic: str | None = Field(None, description="Tên cụm chủ đề (HDBSCAN, từ khoá do máy ghép); null nếu bài không "
                                                 "thuộc cụm nào hoặc chưa chạy `make topics`")
+    topic_label: str | None = Field(None, description="Chủ đề lớn của cụm; có thể khác `label` của riêng bài này")
 
 
 class SearchResponse(BaseModel):
@@ -148,6 +149,43 @@ class Topic(BaseModel):
 class TopicList(BaseModel):
     n_topics: int
     topics: list[Topic]
+
+
+class SubTopic(Topic):
+    mixed: bool = Field(..., description="Cụm lẫn nhãn: nhãn chính chiếm dưới 70% số bài")
+
+
+class TopicGroup(BaseModel):
+    label: str = Field(..., description="Chủ đề lớn: một trong 4 nhãn AG News")
+    n_topics: int
+    n_articles: int
+    topics: list[SubTopic]
+
+
+class TopicTree(BaseModel):
+    n_topics: int
+    groups: list[TopicGroup]
+
+
+class TopicAssignRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=config.MAX_TEXT_CHARS, description="Bài cần tìm chủ đề con")
+
+
+class TopicAssignment(BaseModel):
+    topic: Topic | None = Field(None, description="Chủ đề con; null nếu các bài gần nhất không cùng một cụm")
+    support: float | None = Field(None, description="Tỉ lệ bài trong 15 bài gần nhất thuộc cụm này")
+
+
+class TopicExample(BaseModel):
+    article_id: str
+    title: str
+    text: str
+    label: str = Field(..., description="Nhãn gốc của bài trong AG News")
+
+
+class TopicExamples(BaseModel):
+    topic: Topic
+    examples: list[TopicExample]
 
 
 class ModelInfo(BaseModel):

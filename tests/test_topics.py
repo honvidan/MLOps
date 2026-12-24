@@ -73,10 +73,53 @@ def test_search_hits_carry_topic_until_index_is_rebuilt(index, built, tmp_path):
     assert SemanticIndex.load(d).topics == {}
 
 
+def _topic(id_, label, share, n):
+    return {"id": id_, "name": f"t{id_}", "keywords": [f"t{id_}"], "label": label, "label_share": share,
+            "n_sample": n, "n_articles": n}
+
+
+def test_tree_groups_topics_under_main_label_and_flags_mixed():
+    tree = topics.topic_tree([_topic(0, "Sports", 0.99, 5), _topic(1, "Business", 0.5, 7), _topic(2, "Sports", 0.7, 9)])
+    assert [g["label"] for g in tree] == ["World", "Sports", "Business", "Sci/Tech"]  # nhãn không có cụm vẫn hiện
+    sports = tree[1]
+    assert (sports["n_topics"], sports["n_articles"]) == (2, 14)
+    assert [t["id"] for t in sports["topics"]] == [2, 0]  # nhiều bài đứng trước
+    assert [t["mixed"] for t in sports["topics"]] == [False, False]  # đúng 70% thì chưa tính là lẫn
+    assert tree[2]["topics"][0]["mixed"] is True
+    assert tree[0]["topics"] == [] and tree[0]["n_articles"] == 0
+
+
+def test_representatives_are_nearest_to_center_without_duplicate_texts():
+    vectors = np.array([[1, 0], [1, 0], [0.8, 0.6], [0.8, -0.6], [0, 1]], dtype=np.float32)
+    ids = np.array([0, 0, 0, 0, 1])
+    texts = ["same", "same", "b", "c", "other"]
+    rows = topics.representatives(vectors, ids, 0, texts, k=5)
+    assert rows[0] == 0 and sorted(rows) == [0, 2, 3]  # bỏ bản trùng, không lấy bài của cụm khác
+    assert topics.representatives(vectors, ids, 0, texts, k=1) == [0]
+    assert topics.representatives(vectors, ids, 9, texts, k=5) == []
+
+
+def test_new_text_gets_topic_only_when_neighbours_agree(index, built, tmp_path):
+    info, ids, _ = built
+    assert index.assign_topic("crude oil barrel opec") is None  # chưa phân cụm
+    topics.save_topics(info, ids, index.save(tmp_path / "idx"))
+    loaded = SemanticIndex.load(tmp_path / "idx")
+    hit = loaded.assign_topic("crude oil barrel opec petroleum", k=5)
+    assert hit["topic"]["label"] == "Business" and hit["support"] >= 0.5
+    assert loaded.assign_topic("crude oil barrel opec petroleum", k=5, min_support=1.01) is None
+    with pytest.raises(ValueError):
+        loaded.assign_topic("  ")
+    loaded.topic_ids = np.full(len(loaded), topics.NOISE)  # mọi bài lân cận đều không thuộc cụm nào
+    assert loaded.assign_topic("crude oil barrel opec petroleum", k=5) is None
+
+
 def test_report_and_figure(built, tmp_path):
     info, _, sample = built
     md = topics.to_markdown(info)
     assert all(t["name"] in md for t in info["topics"])
+    assert "lẫn nhãn" not in md.split("| Cụm |")[1]
+    info = {**info, "topics": [{**t, "label_share": 0.5} for t in info["topics"]]}
+    assert "lẫn nhãn" in topics.to_markdown(info).split("| Cụm |")[1]
     assert topics.plot_topics(sample, info, tmp_path / "topics.png").stat().st_size > 0
 
 
@@ -91,6 +134,9 @@ def test_topics_endpoint(trained, index, built, tmp_path, monkeypatch):
     main.state.clear()
     with TestClient(main.app) as c:
         assert c.get("/topics").status_code == 503
+        assert c.get("/topics/tree").status_code == 503
+        assert c.post("/topics/assign", json={"text": "nasa moon"}).status_code == 503
+        assert c.get("/topics/0/examples").status_code == 503
         topics.save_topics(built[0], built[1], tmp_path / "idx")
         main.state.pop("search")
         body = c.get("/topics").json()
@@ -99,5 +145,20 @@ def test_topics_endpoint(trained, index, built, tmp_path, monkeypatch):
         assert sizes == sorted(sizes, reverse=True)
         assert {t["label"] for t in c.get("/topics", params={"label": "Business"}).json()["topics"]} == {"Business"}
         assert c.get("/topics", params={"label": "Politics"}).status_code == 422
-        assert c.post("/search", json={"query": "nasa moon orbit", "k": 1}).json()["results"][0]["topic"]
+        hit = c.post("/search", json={"query": "nasa moon orbit", "k": 1}).json()["results"][0]
+        assert hit["topic"] and hit["topic_label"] == "Sci/Tech"
+
+        got = c.post("/topics/assign", json={"text": "nasa moon orbit telescope"}).json()
+        assert got["topic"]["label"] == "Sci/Tech" and 0.5 <= got["support"] <= 1
+        assert c.post("/topics/assign", json={"text": "   "}).status_code == 422
+
+        tree = c.get("/topics/tree").json()
+        assert [g["label"] for g in tree["groups"]] == config.LABELS
+        assert sum(g["n_topics"] for g in tree["groups"]) == tree["n_topics"] == body["n_topics"]
+        oil = tree["groups"][config.LABELS.index("Business")]["topics"][0]
+        found = c.get(f"/topics/{oil['id']}/examples", params={"k": 3}).json()
+        assert found["topic"]["id"] == oil["id"] and len(found["examples"]) == 3
+        assert {e["label"] for e in found["examples"]} == {"Business"}
+        assert c.get("/topics/9999/examples").status_code == 404
+        assert c.get(f"/topics/{oil['id']}/examples", params={"k": 0}).status_code == 422
     main.state.clear()

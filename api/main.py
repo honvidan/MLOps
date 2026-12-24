@@ -15,7 +15,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
@@ -48,7 +48,11 @@ from api.schemas import (
     SubtopicCreate,
     SubtopicCreated,
     SubtopicList,
+    TopicAssignment,
+    TopicAssignRequest,
+    TopicExamples,
     TopicList,
+    TopicTree,
     VerifyFeedbackRequest,
 )
 from docclass import config
@@ -329,16 +333,49 @@ def search(req: SearchRequest):
                           results=hits)
 
 
+def _get_topics() -> dict[int, dict]:
+    found = _get_search_index().topics
+    if not found:
+        raise HTTPException(status_code=503, detail="Chưa có cụm chủ đề. Chạy `make topics` rồi khởi động lại API.")
+    return found
+
+
 @app.get("/topics", response_model=TopicList, tags=["semantic search"])
 def topics(label: str | None = None):
     """Các cụm chủ đề tự tìm bằng HDBSCAN trên kho bài, cụm nhiều bài đứng trước (lọc theo nhãn nếu truyền `label`)."""
     if label is not None and label not in config.LABELS:
         raise HTTPException(status_code=422, detail=f"label phải thuộc {config.LABELS}")
-    found = _get_search_index().topics
-    if not found:
-        raise HTTPException(status_code=503, detail="Chưa có cụm chủ đề. Chạy `make topics` rồi khởi động lại API.")
-    items = [t for t in found.values() if label in (None, t["label"])]
+    items = [t for t in _get_topics().values() if label in (None, t["label"])]
     return TopicList(n_topics=len(items), topics=sorted(items, key=lambda t: -t["n_articles"]))
+
+
+@app.get("/topics/tree", response_model=TopicTree, tags=["semantic search"])
+def topics_tree():
+    """Cây hai tầng: 4 nhãn AG News là chủ đề lớn, các cụm HDBSCAN là chủ đề con."""
+    from docclass.topics import topic_tree
+
+    found = _get_topics()
+    return TopicTree(n_topics=len(found), groups=topic_tree(list(found.values())))
+
+
+@app.post("/topics/assign", response_model=TopicAssignment, tags=["semantic search"])
+def assign_topic(req: TopicAssignRequest):
+    """Chủ đề con của một bài mới, theo cụm của các bài gần nghĩa nhất. Độc lập với model phân loại 4 nhãn."""
+    _get_topics()
+    try:
+        found = _get_search_index().assign_topic(req.text)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return TopicAssignment(**(found or {}))
+
+
+@app.get("/topics/{topic_id}/examples", response_model=TopicExamples, tags=["semantic search"])
+def topic_examples(topic_id: int, k: int = Query(5, ge=1, le=10)):
+    """Các bài tiêu biểu của một chủ đề con: gần tâm cụm nhất, bỏ bài trùng nội dung."""
+    topic = _get_topics().get(topic_id)
+    if topic is None:
+        raise HTTPException(status_code=404, detail=f"Không có cụm {topic_id}")
+    return TopicExamples(topic=topic, examples=_get_search_index().topic_examples(topic_id, k))
 
 
 @app.get("/drift", tags=["ops"])

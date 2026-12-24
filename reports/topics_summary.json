@@ -1,19 +1,19 @@
 {
   "method": "t-SNE 2 chiều + HDBSCAN",
   "encoder": "minilm",
-  "index_built_at": "2026-12-22T04:21:42.739974+00:00",
+  "index_built_at": "2026-12-24T14:42:58.714036+00:00",
   "params": {
     "n_sample": 127200,
     "min_cluster_size": 382,
     "min_samples": 10,
     "seed": 42
   },
-  "n_topics": 98,
-  "sample_noise_ratio": 0.3072641509433962,
-  "mean_label_share": 0.8898920970668892,
-  "assign_agreement": 0.7808570520677289,
+  "n_topics": 95,
+  "sample_noise_ratio": 0.29358490566037737,
+  "mean_label_share": 0.9064391137492646,
+  "assign_agreement": 0.7781895477207977,
   "n_articles": 127200,
-  "assigned_ratio": 0.909001572327044,
+  "assigned_ratio": 0.9137185534591195,
   "topics": [
     {
       "id": 0,
@@ -35,24 +35,6 @@
     },
     {
       "id": 1,
-      "name": "darfur · sudan · region",
-      "keywords": [
-        "darfur",
-        "sudan",
-        "region",
-        "ivory",
-        "african",
-        "sudanese",
-        "coast",
-        "annan"
-      ],
-      "label": "World",
-      "label_share": 0.9832078749276202,
-      "n_sample": 1727,
-      "n_articles": 2017
-    },
-    {
-      "id": 2,
       "name": "oracle · peoplesoft · takeover",
       "keywords": [
         "oracle",
@@ -67,10 +49,10 @@
       "label": "Business",
       "label_share": 0.5044642857142857,
       "n_sample": 1120,
-      "n_articles": 1123
+      "n_articles": 1122
     },
     {
-      "id": 3,
+      "id": 2,
       "name": "iran · nuclear · uranium",
       "keywords": [
         "iran",
@@ -79,13 +61,31 @@
         "tehran",
         "enrichment",
         "atomic",
-        "iranian",
-        "program"
+        "missile",
+        "iranian"
       ],
       "label": "World",
-      "label_share": 0.9622245540398741,
-      "n_sample": 953,
-      "n_articles": 1008
+      "label_share": 0.9464469618949537,
+      "n_sample": 971,
+      "n_articles": 1037
+    },
+    {
+      "id": 3,
+      "name": "turkey · european · union",
+      "keywords": [
+        "turkey",
+        "european",
+        "union",
+        "membership",
+        "commission",
+        "talks",
+        "turkish",
+        "ankara"
+      ],
+      "label": "World",
+      "label_share": 0.9084668192219679,
+      "n_sample": 437,
+      "n_articles": 513
     },
     {
       "id": 4,
@@ -103,190 +103,64 @@
       "label": "Business",
       "label_share": 0.9066427289048474,
       "n_sample": 557,
-      "n_articles": 596
+      "n_articles": 593
     },
     {
       "id": 5,
-      "name": "turkey · european · union",
+      "name": "darfur · sudan · region",
       "keywords": [
-        "turkey",
-        "european",
-        "union",
-        "membership",
-        "commission",
-        "talks",
-        "turkish",
-        "ankara"
+        "darfur",
+        "sudan",
+        "region",
+        "ivory",
+        "african",
+        "sudanese",
+        "coast",
+        "rebels"
       ],
       "label": "World",
-      "label_share": 0.9105504587155964,
-      "n_sample": 436,
-      "n_articles": 539
+      "label_share": 0.9837133550488599,
+      "n_sample": 1535,
+      "n_articles": 1681
     },
     {
       "id": 6,
-      "name": "gaza · israeli · palestinian",
+      "name": "iraq · hostage · kidnapped",
       "keywords": [
-        "gaza",
-        "israeli",
-        "palestinian",
-        "israel",
-        "palestinians",
-        "strip",
-        "killed",
-        "hamas"
+        "iraq",
+        "hostage",
+        "kidnapped",
+        "hostages",
+        "iraqi",
+        "baghdad",
+        "bigley",
+        "british"
       ],
       "label": "World",
-      "label_share": 0.9945295404814004,
-      "n_sample": 914,
-      "n_articles": 1073
+      "label_share": 0.9869659666908037,
+      "n_sample": 1381,
+      "n_articles": 1647
     },
     {
       "id": 7,
-      "name": "sharon · gaza · ariel",
+      "name": "baghdad · iraq · iraqi",
       "keywords": [
-        "sharon",
-        "gaza",
-        "ariel",
-        "israeli",
-        "israel",
-        "prime",
-        "minister",
-        "palestinian"
+        "baghdad",
+        "iraq",
+        "iraqi",
+        "fallujah",
+        "killed",
+        "car",
+        "bomb",
+        "falluja"
       ],
       "label": "World",
-      "label_share": 0.9954198473282443,
-      "n_sample": 655,
-      "n_articles": 788
+      "label_share": 0.9903518728717366,
+      "n_sample": 1762,
+      "n_articles": 1953
     },
     {
       "id": 8,
-      "name": "arafat · palestinian · yasser",
-      "keywords": [
-        "arafat",
-        "palestinian",
-        "yasser",
-        "leader",
-        "palestinians",
-        "death",
-        "paris",
-        "ramallah"
-      ],
-      "label": "World",
-      "label_share": 0.9986357435197817,
-      "n_sample": 733,
-      "n_articles": 770
-    },
-    {
-      "id": 9,
-      "name": "dollar · euro · yen",
-      "keywords": [
-        "dollar",
-        "euro",
-        "yen",
-        "greenspan",
-        "low",
-        "data",
-        "lows",
-        "reserve"
-      ],
-      "label": "Business",
-      "label_share": 0.9521028037383178,
-      "n_sample": 856,
-      "n_articles": 1025
-    },
-    {
-      "id": 10,
-      "name": "russia · putin · ukraine",
-      "keywords": [
-        "russia",
-        "putin",
-        "ukraine",
-        "russian",
-        "school",
-        "vladimir",
-        "chechen",
-        "president"
-      ],
-      "label": "World",
-      "label_share": 0.9651821862348178,
-      "n_sample": 1235,
-      "n_articles": 1463
-    },
-    {
-      "id": 11,
-      "name": "formula · prix · grand",
-      "keywords": [
-        "formula",
-        "prix",
-        "grand",
-        "schumacher",
-        "team",
-        "racing",
-        "race",
-        "ferrari"
-      ],
-      "label": "Sports",
-      "label_share": 0.9443339960238568,
-      "n_sample": 1006,
-      "n_articles": 1108
-    },
-    {
-      "id": 12,
-      "name": "open · sharapova · mauresmo",
-      "keywords": [
-        "open",
-        "sharapova",
-        "mauresmo",
-        "serena",
-        "davenport",
-        "williams",
-        "final",
-        "wta"
-      ],
-      "label": "Sports",
-      "label_share": 0.9808823529411764,
-      "n_sample": 680,
-      "n_articles": 712
-    },
-    {
-      "id": 13,
-      "name": "federer · open · roddick",
-      "keywords": [
-        "federer",
-        "open",
-        "roddick",
-        "hewitt",
-        "tennis",
-        "agassi",
-        "cup",
-        "henman"
-      ],
-      "label": "Sports",
-      "label_share": 0.9474654377880184,
-      "n_sample": 1085,
-      "n_articles": 1202
-    },
-    {
-      "id": 14,
-      "name": "microsoft · windows · firefox",
-      "keywords": [
-        "microsoft",
-        "windows",
-        "firefox",
-        "browser",
-        "mozilla",
-        "security",
-        "explorer",
-        "pack"
-      ],
-      "label": "Sci/Tech",
-      "label_share": 0.9850427350427351,
-      "n_sample": 1404,
-      "n_articles": 1599
-    },
-    {
-      "id": 15,
       "name": "najaf · sadr · cleric",
       "keywords": [
         "najaf",
@@ -304,7 +178,61 @@
       "n_articles": 429
     },
     {
-      "id": 16,
+      "id": 9,
+      "name": "gaza · israeli · palestinian",
+      "keywords": [
+        "gaza",
+        "israeli",
+        "palestinian",
+        "israel",
+        "palestinians",
+        "strip",
+        "killed",
+        "hamas"
+      ],
+      "label": "World",
+      "label_share": 0.9945235487404163,
+      "n_sample": 913,
+      "n_articles": 1046
+    },
+    {
+      "id": 10,
+      "name": "iraq · elections · iraqi",
+      "keywords": [
+        "iraq",
+        "elections",
+        "iraqi",
+        "syria",
+        "lebanon",
+        "rumsfeld",
+        "allawi",
+        "january"
+      ],
+      "label": "World",
+      "label_share": 0.9886649874055415,
+      "n_sample": 794,
+      "n_articles": 1154
+    },
+    {
+      "id": 11,
+      "name": "pakistan · kashmir · musharraf",
+      "keywords": [
+        "pakistan",
+        "kashmir",
+        "musharraf",
+        "india",
+        "minister",
+        "pervez",
+        "prime",
+        "manmohan"
+      ],
+      "label": "World",
+      "label_share": 0.9475218658892128,
+      "n_sample": 686,
+      "n_articles": 721
+    },
+    {
+      "id": 12,
       "name": "baseball · expos · washington",
       "keywords": [
         "baseball",
@@ -317,300 +245,84 @@
         "stadium"
       ],
       "label": "Sports",
-      "label_share": 0.9283018867924528,
-      "n_sample": 530,
-      "n_articles": 656
+      "label_share": 0.929701230228471,
+      "n_sample": 569,
+      "n_articles": 697
+    },
+    {
+      "id": 13,
+      "name": "dollar · euro · yen",
+      "keywords": [
+        "dollar",
+        "euro",
+        "yen",
+        "greenspan",
+        "low",
+        "data",
+        "lows",
+        "reserve"
+      ],
+      "label": "Business",
+      "label_share": 0.9523241954707986,
+      "n_sample": 839,
+      "n_articles": 1017
+    },
+    {
+      "id": 14,
+      "name": "sharon · gaza · ariel",
+      "keywords": [
+        "sharon",
+        "gaza",
+        "ariel",
+        "israeli",
+        "israel",
+        "prime",
+        "minister",
+        "palestinian"
+      ],
+      "label": "World",
+      "label_share": 0.9969325153374233,
+      "n_sample": 652,
+      "n_articles": 788
+    },
+    {
+      "id": 15,
+      "name": "arafat · palestinian · yasser",
+      "keywords": [
+        "arafat",
+        "palestinian",
+        "yasser",
+        "leader",
+        "palestinians",
+        "death",
+        "paris",
+        "ramallah"
+      ],
+      "label": "World",
+      "label_share": 0.9986376021798365,
+      "n_sample": 734,
+      "n_articles": 771
+    },
+    {
+      "id": 16,
+      "name": "russia · putin · ukraine",
+      "keywords": [
+        "russia",
+        "putin",
+        "ukraine",
+        "russian",
+        "school",
+        "vladimir",
+        "chechen",
+        "beslan"
+      ],
+      "label": "World",
+      "label_share": 0.9581351094196003,
+      "n_sample": 1051,
+      "n_articles": 1154
     },
     {
       "id": 17,
-      "name": "korea · north · nuclear",
-      "keywords": [
-        "korea",
-        "north",
-        "nuclear",
-        "korean",
-        "south",
-        "talks",
-        "seoul",
-        "powell"
-      ],
-      "label": "World",
-      "label_share": 0.9480840543881335,
-      "n_sample": 809,
-      "n_articles": 881
-    },
-    {
-      "id": 18,
-      "name": "england · indies · trophy",
-      "keywords": [
-        "england",
-        "indies",
-        "trophy",
-        "pakistan",
-        "cricket",
-        "zimbabwe",
-        "champions",
-        "sri"
-      ],
-      "label": "Sports",
-      "label_share": 0.8972431077694235,
-      "n_sample": 399,
-      "n_articles": 445
-    },
-    {
-      "id": 19,
-      "name": "test · australia · india",
-      "keywords": [
-        "test",
-        "australia",
-        "india",
-        "cricket",
-        "zealand",
-        "day",
-        "tendulkar",
-        "wickets"
-      ],
-      "label": "Sports",
-      "label_share": 0.902948402948403,
-      "n_sample": 814,
-      "n_articles": 908
-    },
-    {
-      "id": 20,
-      "name": "boxing · heavyweight · klitschko",
-      "keywords": [
-        "boxing",
-        "heavyweight",
-        "klitschko",
-        "breeders",
-        "caminiti",
-        "hopkins",
-        "hoya",
-        "fight"
-      ],
-      "label": "Sports",
-      "label_share": 0.8656527249683144,
-      "n_sample": 789,
-      "n_articles": 994
-    },
-    {
-      "id": 21,
-      "name": "beckham · england · owen",
-      "keywords": [
-        "beckham",
-        "england",
-        "owen",
-        "wales",
-        "eriksson",
-        "real",
-        "madrid",
-        "sven"
-      ],
-      "label": "Sports",
-      "label_share": 0.9716494845360825,
-      "n_sample": 388,
-      "n_articles": 556
-    },
-    {
-      "id": 22,
-      "name": "ryder · woods · golf",
-      "keywords": [
-        "ryder",
-        "woods",
-        "golf",
-        "cup",
-        "tiger",
-        "singh",
-        "lead",
-        "championship"
-      ],
-      "label": "Sports",
-      "label_share": 0.9678423236514523,
-      "n_sample": 1928,
-      "n_articles": 2030
-    },
-    {
-      "id": 23,
-      "name": "arsenal · chelsea · wenger",
-      "keywords": [
-        "arsenal",
-        "chelsea",
-        "wenger",
-        "manchester",
-        "league",
-        "champions",
-        "united",
-        "ferguson"
-      ],
-      "label": "Sports",
-      "label_share": 0.9729119638826185,
-      "n_sample": 886,
-      "n_articles": 1323
-    },
-    {
-      "id": 24,
-      "name": "liverpool · newcastle · souness",
-      "keywords": [
-        "liverpool",
-        "newcastle",
-        "souness",
-        "gerrard",
-        "benitez",
-        "league",
-        "graeme",
-        "charlton"
-      ],
-      "label": "Sports",
-      "label_share": 0.9795918367346939,
-      "n_sample": 392,
-      "n_articles": 969
-    },
-    {
-      "id": 25,
-      "name": "sun · microsystems · solaris",
-      "keywords": [
-        "sun",
-        "microsystems",
-        "solaris",
-        "java",
-        "source",
-        "operating",
-        "open",
-        "microsoft"
-      ],
-      "label": "Sci/Tech",
-      "label_share": 0.95,
-      "n_sample": 420,
-      "n_articles": 458
-    },
-    {
-      "id": 26,
-      "name": "nascar · marathon · radcliffe",
-      "keywords": [
-        "nascar",
-        "marathon",
-        "radcliffe",
-        "nextel",
-        "race",
-        "busch",
-        "earnhardt",
-        "paula"
-      ],
-      "label": "Sports",
-      "label_share": 0.944620253164557,
-      "n_sample": 632,
-      "n_articles": 704
-    },
-    {
-      "id": 27,
-      "name": "olympic · athens · gold",
-      "keywords": [
-        "olympic",
-        "athens",
-        "gold",
-        "medal",
-        "olympics",
-        "games",
-        "greece",
-        "hamm"
-      ],
-      "label": "Sports",
-      "label_share": 0.9117429837518464,
-      "n_sample": 2708,
-      "n_articles": 3015
-    },
-    {
-      "id": 28,
-      "name": "microsoft · software · antitrust",
-      "keywords": [
-        "microsoft",
-        "software",
-        "antitrust",
-        "novell",
-        "european",
-        "windows",
-        "corp",
-        "code"
-      ],
-      "label": "Sci/Tech",
-      "label_share": 0.6656580937972768,
-      "n_sample": 661,
-      "n_articles": 1040
-    },
-    {
-      "id": 29,
-      "name": "sap · software · crm",
-      "keywords": [
-        "sap",
-        "software",
-        "crm",
-        "jboss",
-        "source",
-        "services",
-        "web",
-        "enterprise"
-      ],
-      "label": "Sci/Tech",
-      "label_share": 0.9303482587064676,
-      "n_sample": 402,
-      "n_articles": 573
-    },
-    {
-      "id": 30,
-      "name": "linux · source · open",
-      "keywords": [
-        "linux",
-        "source",
-        "open",
-        "microsoft",
-        "ballmer",
-        "windows",
-        "software",
-        "operating"
-      ],
-      "label": "Sci/Tech",
-      "label_share": 0.9649446494464945,
-      "n_sample": 542,
-      "n_articles": 773
-    },
-    {
-      "id": 31,
-      "name": "dell · hewlett · packard",
-      "keywords": [
-        "dell",
-        "hewlett",
-        "packard",
-        "itanium",
-        "intel",
-        "grid",
-        "blade",
-        "servers"
-      ],
-      "label": "Sci/Tech",
-      "label_share": 0.9021084337349398,
-      "n_sample": 664,
-      "n_articles": 851
-    },
-    {
-      "id": 32,
-      "name": "ibm · business · lenovo",
-      "keywords": [
-        "ibm",
-        "business",
-        "lenovo",
-        "computer",
-        "software",
-        "personal",
-        "china",
-        "servers"
-      ],
-      "label": "Sci/Tech",
-      "label_share": 0.7850746268656716,
-      "n_sample": 670,
-      "n_articles": 1128
-    },
-    {
-      "id": 33,
       "name": "patriots · steelers · england",
       "keywords": [
         "patriots",
@@ -625,82 +337,100 @@
       "label": "Sports",
       "label_share": 0.9841986455981941,
       "n_sample": 443,
-      "n_articles": 605
+      "n_articles": 603
     },
     {
-      "id": 34,
-      "name": "iraq · baghdad · iraqi",
+      "id": 18,
+      "name": "test · australia · cricket",
       "keywords": [
-        "iraq",
-        "baghdad",
-        "iraqi",
-        "killed",
-        "hostage",
-        "fallujah",
-        "car",
-        "kidnapped"
-      ],
-      "label": "World",
-      "label_share": 0.9888994608309547,
-      "n_sample": 3153,
-      "n_articles": 3775
-    },
-    {
-      "id": 35,
-      "name": "worm · virus · security",
-      "keywords": [
-        "worm",
-        "virus",
-        "security",
-        "mail",
-        "trojan",
-        "viruses",
-        "users",
-        "symantec"
-      ],
-      "label": "Sci/Tech",
-      "label_share": 0.9815668202764977,
-      "n_sample": 868,
-      "n_articles": 1471
-    },
-    {
-      "id": 36,
-      "name": "iraq · elections · iraqi",
-      "keywords": [
-        "iraq",
-        "elections",
-        "iraqi",
-        "syria",
-        "lebanon",
-        "rumsfeld",
-        "allawi",
-        "january"
-      ],
-      "label": "World",
-      "label_share": 0.9882659713168188,
-      "n_sample": 767,
-      "n_articles": 1090
-    },
-    {
-      "id": 37,
-      "name": "pakistan · kashmir · musharraf",
-      "keywords": [
-        "pakistan",
-        "kashmir",
-        "musharraf",
+        "test",
+        "australia",
+        "cricket",
         "india",
-        "minister",
-        "pervez",
-        "prime",
-        "manmohan"
+        "england",
+        "day",
+        "trophy",
+        "zealand"
       ],
-      "label": "World",
-      "label_share": 0.9492957746478873,
-      "n_sample": 710,
-      "n_articles": 767
+      "label": "Sports",
+      "label_share": 0.9097496706192358,
+      "n_sample": 1518,
+      "n_articles": 1631
     },
     {
-      "id": 38,
+      "id": 19,
+      "name": "boxing · heavyweight · klitschko",
+      "keywords": [
+        "boxing",
+        "heavyweight",
+        "klitschko",
+        "breeders",
+        "caminiti",
+        "hopkins",
+        "hoya",
+        "fight"
+      ],
+      "label": "Sports",
+      "label_share": 0.8659147869674185,
+      "n_sample": 798,
+      "n_articles": 1036
+    },
+    {
+      "id": 20,
+      "name": "milosevic · crimes · war",
+      "keywords": [
+        "milosevic",
+        "crimes",
+        "war",
+        "nato",
+        "serb",
+        "slobodan",
+        "bosnian",
+        "bosnia"
+      ],
+      "label": "World",
+      "label_share": 0.9753363228699552,
+      "n_sample": 446,
+      "n_articles": 512
+    },
+    {
+      "id": 21,
+      "name": "formula · prix · grand",
+      "keywords": [
+        "formula",
+        "prix",
+        "grand",
+        "schumacher",
+        "team",
+        "racing",
+        "race",
+        "ferrari"
+      ],
+      "label": "Sports",
+      "label_share": 0.9512195121951219,
+      "n_sample": 984,
+      "n_articles": 1081
+    },
+    {
+      "id": 22,
+      "name": "beckham · england · owen",
+      "keywords": [
+        "beckham",
+        "england",
+        "owen",
+        "wales",
+        "eriksson",
+        "real",
+        "madrid",
+        "sven"
+      ],
+      "label": "Sports",
+      "label_share": 0.9716494845360825,
+      "n_sample": 388,
+      "n_articles": 515
+    },
+    {
+      "id": 23,
       "name": "nhl · players · lockout",
       "keywords": [
         "nhl",
@@ -713,12 +443,102 @@
         "owners"
       ],
       "label": "Sports",
-      "label_share": 0.9784688995215312,
-      "n_sample": 418,
-      "n_articles": 443
+      "label_share": 0.9778869778869779,
+      "n_sample": 407,
+      "n_articles": 427
     },
     {
-      "id": 39,
+      "id": 24,
+      "name": "arsenal · chelsea · wenger",
+      "keywords": [
+        "arsenal",
+        "chelsea",
+        "wenger",
+        "manchester",
+        "league",
+        "champions",
+        "united",
+        "ferguson"
+      ],
+      "label": "Sports",
+      "label_share": 0.9743589743589743,
+      "n_sample": 858,
+      "n_articles": 1311
+    },
+    {
+      "id": 25,
+      "name": "liverpool · newcastle · souness",
+      "keywords": [
+        "liverpool",
+        "newcastle",
+        "souness",
+        "gerrard",
+        "benitez",
+        "league",
+        "graeme",
+        "charlton"
+      ],
+      "label": "Sports",
+      "label_share": 0.9796437659033079,
+      "n_sample": 393,
+      "n_articles": 961
+    },
+    {
+      "id": 26,
+      "name": "open · sharapova · mauresmo",
+      "keywords": [
+        "open",
+        "sharapova",
+        "mauresmo",
+        "serena",
+        "davenport",
+        "williams",
+        "final",
+        "wta"
+      ],
+      "label": "Sports",
+      "label_share": 0.9805097451274363,
+      "n_sample": 667,
+      "n_articles": 708
+    },
+    {
+      "id": 27,
+      "name": "federer · open · roddick",
+      "keywords": [
+        "federer",
+        "open",
+        "roddick",
+        "hewitt",
+        "tennis",
+        "agassi",
+        "cup",
+        "henman"
+      ],
+      "label": "Sports",
+      "label_share": 0.9464944649446494,
+      "n_sample": 1084,
+      "n_articles": 1226
+    },
+    {
+      "id": 28,
+      "name": "sun · microsystems · solaris",
+      "keywords": [
+        "sun",
+        "microsystems",
+        "solaris",
+        "java",
+        "source",
+        "operating",
+        "open",
+        "microsoft"
+      ],
+      "label": "Sci/Tech",
+      "label_share": 0.9501187648456056,
+      "n_sample": 421,
+      "n_articles": 460
+    },
+    {
+      "id": 29,
       "name": "colts · packers · manning",
       "keywords": [
         "colts",
@@ -731,66 +551,30 @@
         "indianapolis"
       ],
       "label": "Sports",
-      "label_share": 0.9806451612903225,
-      "n_sample": 465,
-      "n_articles": 717
+      "label_share": 0.9811715481171548,
+      "n_sample": 478,
+      "n_articles": 721
     },
     {
-      "id": 40,
-      "name": "cubs · braves · marlins",
-      "keywords": [
-        "cubs",
-        "braves",
-        "marlins",
-        "atlanta",
-        "chicago",
-        "game",
-        "mets",
-        "inning"
-      ],
-      "label": "Sports",
-      "label_share": 0.9709897610921502,
-      "n_sample": 586,
-      "n_articles": 793
-    },
-    {
-      "id": 41,
-      "name": "astros · cardinals · houston",
-      "keywords": [
-        "astros",
-        "cardinals",
-        "houston",
-        "dodgers",
-        "louis",
-        "clemens",
-        "series",
-        "game"
-      ],
-      "label": "Sports",
-      "label_share": 0.9629629629629629,
-      "n_sample": 729,
-      "n_articles": 855
-    },
-    {
-      "id": 42,
+      "id": 30,
       "name": "state · bowl · ranked",
       "keywords": [
         "state",
         "bowl",
         "ranked",
         "oklahoma",
-        "game",
         "yards",
+        "game",
         "college",
         "virginia"
       ],
       "label": "Sports",
-      "label_share": 0.9909377462568952,
-      "n_sample": 2538,
-      "n_articles": 2797
+      "label_share": 0.9908501715592832,
+      "n_sample": 2623,
+      "n_articles": 2844
     },
     {
-      "id": 43,
+      "id": 31,
       "name": "coach · football · zook",
       "keywords": [
         "coach",
@@ -803,12 +587,12 @@
         "head"
       ],
       "label": "Sports",
-      "label_share": 0.9908256880733946,
-      "n_sample": 545,
-      "n_articles": 874
+      "label_share": 0.9908925318761385,
+      "n_sample": 549,
+      "n_articles": 838
     },
     {
-      "id": 44,
+      "id": 32,
       "name": "pacers · brawl · indiana",
       "keywords": [
         "pacers",
@@ -821,30 +605,48 @@
         "pistons"
       ],
       "label": "Sports",
-      "label_share": 0.9802197802197802,
-      "n_sample": 455,
-      "n_articles": 719
+      "label_share": 0.982532751091703,
+      "n_sample": 458,
+      "n_articles": 695
     },
     {
-      "id": 45,
-      "name": "eagles · season · redskins",
+      "id": 33,
+      "name": "nascar · nextel · busch",
       "keywords": [
-        "eagles",
-        "season",
-        "redskins",
-        "nets",
-        "knicks",
-        "knee",
-        "game",
-        "chargers"
+        "nascar",
+        "nextel",
+        "busch",
+        "earnhardt",
+        "cup",
+        "race",
+        "chase",
+        "speedway"
       ],
       "label": "Sports",
-      "label_share": 0.9942224362060664,
-      "n_sample": 2077,
-      "n_articles": 2973
+      "label_share": 0.9738095238095238,
+      "n_sample": 420,
+      "n_articles": 455
     },
     {
-      "id": 46,
+      "id": 34,
+      "name": "korea · north · nuclear",
+      "keywords": [
+        "korea",
+        "north",
+        "nuclear",
+        "korean",
+        "south",
+        "talks",
+        "seoul",
+        "powell"
+      ],
+      "label": "World",
+      "label_share": 0.9478908188585607,
+      "n_sample": 806,
+      "n_articles": 872
+    },
+    {
+      "id": 35,
       "name": "points · nba · scored",
       "keywords": [
         "points",
@@ -853,20 +655,128 @@
         "rockets",
         "pistons",
         "night",
-        "cavaliers",
-        "lakers"
+        "game",
+        "cavaliers"
       ],
       "label": "Sports",
-      "label_share": 0.9935897435897436,
-      "n_sample": 780,
-      "n_articles": 1076
+      "label_share": 0.9915662650602409,
+      "n_sample": 830,
+      "n_articles": 1024
     },
     {
-      "id": 47,
-      "name": "sox · mets · pedro",
+      "id": 36,
+      "name": "season · eagles · redskins",
       "keywords": [
-        "sox",
+        "season",
+        "eagles",
+        "redskins",
+        "nets",
+        "knicks",
+        "bears",
+        "game",
+        "knee"
+      ],
+      "label": "Sports",
+      "label_share": 0.9944891903348877,
+      "n_sample": 2359,
+      "n_articles": 3150
+    },
+    {
+      "id": 37,
+      "name": "cubs · braves · marlins",
+      "keywords": [
+        "cubs",
+        "braves",
+        "marlins",
+        "chicago",
+        "atlanta",
+        "game",
+        "run",
+        "mets"
+      ],
+      "label": "Sports",
+      "label_share": 0.9648760330578512,
+      "n_sample": 484,
+      "n_articles": 620
+    },
+    {
+      "id": 38,
+      "name": "astros · cardinals · houston",
+      "keywords": [
+        "astros",
+        "cardinals",
+        "houston",
+        "dodgers",
+        "louis",
+        "clemens",
+        "series",
+        "game"
+      ],
+      "label": "Sports",
+      "label_share": 0.963276836158192,
+      "n_sample": 708,
+      "n_articles": 870
+    },
+    {
+      "id": 39,
+      "name": "olympic · athens · gold",
+      "keywords": [
+        "olympic",
+        "athens",
+        "gold",
+        "medal",
+        "olympics",
+        "games",
+        "greece",
+        "hamm"
+      ],
+      "label": "Sports",
+      "label_share": 0.9114446529080675,
+      "n_sample": 2665,
+      "n_articles": 3095
+    },
+    {
+      "id": 40,
+      "name": "ryder · woods · golf",
+      "keywords": [
+        "ryder",
+        "woods",
+        "golf",
+        "cup",
+        "tiger",
+        "singh",
+        "lead",
+        "championship"
+      ],
+      "label": "Sports",
+      "label_share": 0.9690553745928339,
+      "n_sample": 1842,
+      "n_articles": 1980
+    },
+    {
+      "id": 41,
+      "name": "microsoft · firefox · browser",
+      "keywords": [
+        "microsoft",
+        "firefox",
+        "browser",
+        "windows",
+        "mozilla",
+        "security",
+        "explorer",
+        "internet"
+      ],
+      "label": "Sci/Tech",
+      "label_share": 0.9850894632206759,
+      "n_sample": 1006,
+      "n_articles": 1156
+    },
+    {
+      "id": 42,
+      "name": "mets · sox · pedro",
+      "keywords": [
         "mets",
+        "sox",
         "pedro",
         "martinez",
         "contract",
@@ -875,12 +785,12 @@
         "free"
       ],
       "label": "Sports",
-      "label_share": 0.9884763124199744,
-      "n_sample": 781,
-      "n_articles": 1057
+      "label_share": 0.98828125,
+      "n_sample": 768,
+      "n_articles": 1067
     },
     {
-      "id": 48,
+      "id": 43,
       "name": "sox · red · yankees",
       "keywords": [
         "sox",
@@ -889,124 +799,268 @@
         "boston",
         "series",
         "game",
-        "angels",
-        "schilling"
+        "schilling",
+        "angels"
       ],
       "label": "Sports",
-      "label_share": 0.9568267674042094,
-      "n_sample": 1853,
-      "n_articles": 2030
+      "label_share": 0.9551743220807969,
+      "n_sample": 1807,
+      "n_articles": 2052
     },
     {
-      "id": 49,
-      "name": "stocks · oil · prices",
-      "keywords": [
-        "stocks",
-        "oil",
-        "prices",
-        "york",
-        "higher",
-        "investors",
-        "wall",
-        "lower"
-      ],
-      "label": "Business",
-      "label_share": 0.8930205949656751,
-      "n_sample": 1748,
-      "n_articles": 2145
-    },
-    {
-      "id": 50,
+      "id": 44,
       "name": "intel · amd · chip",
       "keywords": [
         "intel",
         "amd",
         "chip",
         "chips",
+        "semiconductor",
         "processor",
         "pentium",
-        "core",
-        "dual"
+        "core"
       ],
       "label": "Sci/Tech",
-      "label_share": 0.7395644283121597,
-      "n_sample": 1102,
-      "n_articles": 1565
+      "label_share": 0.7360774818401937,
+      "n_sample": 1239,
+      "n_articles": 1676
+    },
+    {
+      "id": 45,
+      "name": "dell · hewlett · packard",
+      "keywords": [
+        "dell",
+        "hewlett",
+        "packard",
+        "itanium",
+        "intel",
+        "blade",
+        "servers",
+        "server"
+      ],
+      "label": "Sci/Tech",
+      "label_share": 0.8892794376098418,
+      "n_sample": 569,
+      "n_articles": 704
+    },
+    {
+      "id": 46,
+      "name": "ibm · business · lenovo",
+      "keywords": [
+        "ibm",
+        "business",
+        "lenovo",
+        "computer",
+        "personal",
+        "china",
+        "software",
+        "servers"
+      ],
+      "label": "Sci/Tech",
+      "label_share": 0.7774524158125915,
+      "n_sample": 683,
+      "n_articles": 1102
+    },
+    {
+      "id": 47,
+      "name": "microsoft · software · antitrust",
+      "keywords": [
+        "microsoft",
+        "software",
+        "antitrust",
+        "novell",
+        "european",
+        "windows",
+        "corp",
+        "patent"
+      ],
+      "label": "Sci/Tech",
+      "label_share": 0.6865248226950355,
+      "n_sample": 705,
+      "n_articles": 1164
+    },
+    {
+      "id": 48,
+      "name": "china · taiwan · trade",
+      "keywords": [
+        "china",
+        "taiwan",
+        "trade",
+        "kong",
+        "hong",
+        "beijing",
+        "chinese",
+        "chen"
+      ],
+      "label": "World",
+      "label_share": 0.856272838002436,
+      "n_sample": 821,
+      "n_articles": 1224
+    },
+    {
+      "id": 49,
+      "name": "thatcher · coup · guinea",
+      "keywords": [
+        "thatcher",
+        "coup",
+        "guinea",
+        "chirac",
+        "equatorial",
+        "zimbabwe",
+        "plot",
+        "africa"
+      ],
+      "label": "World",
+      "label_share": 0.9308035714285714,
+      "n_sample": 448,
+      "n_articles": 661
+    },
+    {
+      "id": 50,
+      "name": "storage · emc · ibm",
+      "keywords": [
+        "storage",
+        "emc",
+        "ibm",
+        "briefly",
+        "roundup",
+        "plus",
+        "memory",
+        "hitachi"
+      ],
+      "label": "Sci/Tech",
+      "label_share": 0.9642857142857143,
+      "n_sample": 532,
+      "n_articles": 775
     },
     {
       "id": 51,
-      "name": "disney · eisner · ovitz",
+      "name": "microsoft · palmone · treo",
       "keywords": [
-        "disney",
-        "eisner",
-        "ovitz",
-        "walt",
-        "michael",
-        "dreamworks",
-        "animation",
-        "china"
+        "microsoft",
+        "palmone",
+        "treo",
+        "media",
+        "digital",
+        "palmsource",
+        "center",
+        "palm"
       ],
-      "label": "Business",
-      "label_share": 0.5271565495207667,
-      "n_sample": 626,
-      "n_articles": 730
+      "label": "Sci/Tech",
+      "label_share": 0.8706467661691543,
+      "n_sample": 603,
+      "n_articles": 836
     },
     {
       "id": 52,
-      "name": "search · google · desktop",
+      "name": "sap · software · crm",
       "keywords": [
-        "search",
-        "google",
-        "desktop",
-        "engine",
-        "yahoo",
-        "microsoft",
-        "aol",
-        "web"
+        "sap",
+        "software",
+        "crm",
+        "jboss",
+        "services",
+        "web",
+        "enterprise",
+        "source"
       ],
       "label": "Sci/Tech",
-      "label_share": 0.9225684608120869,
-      "n_sample": 1059,
-      "n_articles": 1433
+      "label_share": 0.928388746803069,
+      "n_sample": 391,
+      "n_articles": 621
     },
     {
       "id": 53,
+      "name": "linux · source · open",
+      "keywords": [
+        "linux",
+        "source",
+        "open",
+        "microsoft",
+        "ballmer",
+        "windows",
+        "software",
+        "operating"
+      ],
+      "label": "Sci/Tech",
+      "label_share": 0.9624505928853755,
+      "n_sample": 506,
+      "n_articles": 756
+    },
+    {
+      "id": 54,
+      "name": "rates · consumer · rate",
+      "keywords": [
+        "rates",
+        "consumer",
+        "rate",
+        "mortgage",
+        "prices",
+        "inflation",
+        "reserve",
+        "august"
+      ],
+      "label": "Business",
+      "label_share": 0.9724137931034482,
+      "n_sample": 1015,
+      "n_articles": 1159
+    },
+    {
+      "id": 55,
       "name": "japan · typhoon · earthquake",
       "keywords": [
         "japan",
         "typhoon",
         "earthquake",
         "people",
-        "quake",
-        "tokyo",
-        "missing",
-        "northern"
-      ],
-      "label": "World",
-      "label_share": 0.9496402877697842,
-      "n_sample": 417,
-      "n_articles": 516
-    },
-    {
-      "id": 54,
-      "name": "plane · tsunami · earthquake",
-      "keywords": [
         "plane",
-        "tsunami",
-        "earthquake",
-        "airport",
-        "crashed",
-        "crash",
-        "russian",
-        "bomb"
+        "quake",
+        "philippines",
+        "missing"
       ],
       "label": "World",
-      "label_share": 0.8348134991119005,
-      "n_sample": 563,
-      "n_articles": 1276
+      "label_share": 0.8989637305699482,
+      "n_sample": 1158,
+      "n_articles": 1606
     },
     {
-      "id": 55,
+      "id": 56,
+      "name": "thailand · thai · india",
+      "keywords": [
+        "thailand",
+        "thai",
+        "india",
+        "kashmir",
+        "killed",
+        "people",
+        "police",
+        "indian"
+      ],
+      "label": "World",
+      "label_share": 0.9878542510121457,
+      "n_sample": 494,
+      "n_articles": 1057
+    },
+    {
+      "id": 57,
+      "name": "china · imf · debt",
+      "keywords": [
+        "china",
+        "imf",
+        "debt",
+        "growth",
+        "economy",
+        "economic",
+        "monetary",
+        "fund"
+      ],
+      "label": "Business",
+      "label_share": 0.8312342569269522,
+      "n_sample": 794,
+      "n_articles": 990
+    },
+    {
+      "id": 58,
       "name": "oil · prices · crude",
       "keywords": [
         "oil",
@@ -1019,192 +1073,30 @@
         "futures"
       ],
       "label": "Business",
-      "label_share": 0.9051136363636364,
-      "n_sample": 1760,
-      "n_articles": 2381
-    },
-    {
-      "id": 56,
-      "name": "economy · consumer · jobless",
-      "keywords": [
-        "economy",
-        "consumer",
-        "jobless",
-        "growth",
-        "economic",
-        "confidence",
-        "claims",
-        "unemployment"
-      ],
-      "label": "Business",
-      "label_share": 0.967654986522911,
-      "n_sample": 742,
-      "n_articles": 880
-    },
-    {
-      "id": 57,
-      "name": "rates · mortgage · rate",
-      "keywords": [
-        "rates",
-        "mortgage",
-        "rate",
-        "reserve",
-        "fed",
-        "federal",
-        "orders",
-        "bank"
-      ],
-      "label": "Business",
-      "label_share": 0.9797843665768194,
-      "n_sample": 742,
-      "n_articles": 989
-    },
-    {
-      "id": 58,
-      "name": "china · trade · wto",
-      "keywords": [
-        "china",
-        "trade",
-        "wto",
-        "airbus",
-        "world",
-        "economy",
-        "imf",
-        "growth"
-      ],
-      "label": "Business",
-      "label_share": 0.845437616387337,
-      "n_sample": 1074,
-      "n_articles": 1407
+      "label_share": 0.9047065659500291,
+      "n_sample": 1721,
+      "n_articles": 2328
     },
     {
       "id": 59,
-      "name": "china · taiwan · kong",
+      "name": "economy · jobless · growth",
       "keywords": [
-        "china",
-        "taiwan",
-        "kong",
-        "hong",
-        "beijing",
-        "chen",
-        "trade",
-        "asean"
+        "economy",
+        "jobless",
+        "growth",
+        "economic",
+        "claims",
+        "unemployment",
+        "spending",
+        "rate"
       ],
-      "label": "World",
-      "label_share": 0.9229583975346687,
-      "n_sample": 649,
-      "n_articles": 979
+      "label": "Business",
+      "label_share": 0.968,
+      "n_sample": 625,
+      "n_articles": 793
     },
     {
       "id": 60,
-      "name": "apple · ipod · music",
-      "keywords": [
-        "apple",
-        "ipod",
-        "music",
-        "computer",
-        "player",
-        "digital",
-        "imac",
-        "sony"
-      ],
-      "label": "Sci/Tech",
-      "label_share": 0.9258883248730965,
-      "n_sample": 985,
-      "n_articles": 1388
-    },
-    {
-      "id": 61,
-      "name": "spam · microsoft · mail",
-      "keywords": [
-        "spam",
-        "microsoft",
-        "mail",
-        "spammers",
-        "sender",
-        "internet",
-        "lawsuits",
-        "aol"
-      ],
-      "label": "Sci/Tech",
-      "label_share": 0.895741556534508,
-      "n_sample": 681,
-      "n_articles": 1022
-    },
-    {
-      "id": 62,
-      "name": "music · file · sharing",
-      "keywords": [
-        "music",
-        "file",
-        "sharing",
-        "industry",
-        "peer",
-        "movie",
-        "piracy",
-        "lawsuits"
-      ],
-      "label": "Sci/Tech",
-      "label_share": 0.9019607843137255,
-      "n_sample": 714,
-      "n_articles": 971
-    },
-    {
-      "id": 63,
-      "name": "nasa · mars · space",
-      "keywords": [
-        "nasa",
-        "mars",
-        "space",
-        "shuttle",
-        "moon",
-        "rovers",
-        "water",
-        "agency"
-      ],
-      "label": "Sci/Tech",
-      "label_share": 0.9704579025110783,
-      "n_sample": 677,
-      "n_articles": 874
-    },
-    {
-      "id": 64,
-      "name": "space · nasa · prize",
-      "keywords": [
-        "space",
-        "nasa",
-        "prize",
-        "spaceshipone",
-        "genesis",
-        "earth",
-        "astronomers",
-        "rocket"
-      ],
-      "label": "Sci/Tech",
-      "label_share": 0.9506627393225331,
-      "n_sample": 1358,
-      "n_articles": 1714
-    },
-    {
-      "id": 65,
-      "name": "stewart · martha · radio",
-      "keywords": [
-        "stewart",
-        "martha",
-        "radio",
-        "satellite",
-        "sirius",
-        "prison",
-        "stern",
-        "howard"
-      ],
-      "label": "Business",
-      "label_share": 0.6993736951983298,
-      "n_sample": 479,
-      "n_articles": 627
-    },
-    {
-      "id": 66,
       "name": "game · nintendo · video",
       "keywords": [
         "game",
@@ -1217,156 +1109,210 @@
         "xbox"
       ],
       "label": "Sci/Tech",
-      "label_share": 0.9168067226890756,
-      "n_sample": 1190,
-      "n_articles": 1428
+      "label_share": 0.9224211423699915,
+      "n_sample": 1173,
+      "n_articles": 1431
+    },
+    {
+      "id": 61,
+      "name": "venezuela · chavez · cuba",
+      "keywords": [
+        "venezuela",
+        "chavez",
+        "cuba",
+        "hugo",
+        "president",
+        "mexico",
+        "castro",
+        "cuban"
+      ],
+      "label": "World",
+      "label_share": 0.7960088691796009,
+      "n_sample": 451,
+      "n_articles": 545
+    },
+    {
+      "id": 62,
+      "name": "airlines · airways · delta",
+      "keywords": [
+        "airlines",
+        "airways",
+        "delta",
+        "air",
+        "bankruptcy",
+        "pilots",
+        "airline",
+        "union"
+      ],
+      "label": "Business",
+      "label_share": 0.9175101214574899,
+      "n_sample": 1976,
+      "n_articles": 2150
+    },
+    {
+      "id": 63,
+      "name": "alitalia · trade · airbus",
+      "keywords": [
+        "alitalia",
+        "trade",
+        "airbus",
+        "wto",
+        "boeing",
+        "subsidies",
+        "european",
+        "union"
+      ],
+      "label": "Business",
+      "label_share": 0.9260969976905312,
+      "n_sample": 433,
+      "n_articles": 515
+    },
+    {
+      "id": 64,
+      "name": "bank · qantas · australia",
+      "keywords": [
+        "bank",
+        "qantas",
+        "australia",
+        "stake",
+        "zealand",
+        "australian",
+        "canada",
+        "america"
+      ],
+      "label": "Business",
+      "label_share": 0.9771949828962372,
+      "n_sample": 877,
+      "n_articles": 1775
+    },
+    {
+      "id": 65,
+      "name": "search · google · desktop",
+      "keywords": [
+        "search",
+        "google",
+        "desktop",
+        "engine",
+        "yahoo",
+        "microsoft",
+        "aol",
+        "msn"
+      ],
+      "label": "Sci/Tech",
+      "label_share": 0.9262851600387972,
+      "n_sample": 1031,
+      "n_articles": 1444
+    },
+    {
+      "id": 66,
+      "name": "security · phishing · trojan",
+      "keywords": [
+        "security",
+        "phishing",
+        "trojan",
+        "symantec",
+        "virus",
+        "online",
+        "internet",
+        "mcafee"
+      ],
+      "label": "Sci/Tech",
+      "label_share": 0.9578606158833063,
+      "n_sample": 617,
+      "n_articles": 1237
     },
     {
       "id": 67,
-      "name": "jobs · cut · outsourcing",
+      "name": "apple · ipod · music",
       "keywords": [
-        "jobs",
-        "cut",
-        "outsourcing",
-        "eds",
-        "tech",
-        "software",
-        "services",
-        "computer"
+        "apple",
+        "ipod",
+        "music",
+        "computer",
+        "player",
+        "digital",
+        "imac",
+        "sony"
       ],
       "label": "Sci/Tech",
-      "label_share": 0.5260416666666666,
-      "n_sample": 576,
-      "n_articles": 818
+      "label_share": 0.9290508149568553,
+      "n_sample": 1043,
+      "n_articles": 1422
     },
     {
       "id": 68,
-      "name": "colombia · peru · police",
+      "name": "music · file · sharing",
       "keywords": [
-        "colombia",
-        "peru",
-        "police",
-        "colombian",
-        "canadian",
-        "press",
-        "drug",
-        "rebels"
+        "music",
+        "file",
+        "sharing",
+        "piracy",
+        "industry",
+        "peer",
+        "internet",
+        "movie"
       ],
-      "label": "World",
-      "label_share": 0.8634361233480177,
-      "n_sample": 454,
-      "n_articles": 1313
+      "label": "Sci/Tech",
+      "label_share": 0.8869936034115139,
+      "n_sample": 938,
+      "n_articles": 1340
     },
     {
       "id": 69,
-      "name": "howard · australian · australia",
+      "name": "spam · microsoft · mail",
       "keywords": [
-        "howard",
-        "australian",
-        "australia",
-        "embassy",
-        "jakarta",
-        "indonesian",
-        "indonesia",
-        "ireland"
+        "spam",
+        "microsoft",
+        "mail",
+        "sender",
+        "spammers",
+        "lawsuits",
+        "aol",
+        "internet"
       ],
-      "label": "World",
-      "label_share": 0.972809667673716,
-      "n_sample": 993,
-      "n_articles": 1378
+      "label": "Sci/Tech",
+      "label_share": 0.9148936170212766,
+      "n_sample": 470,
+      "n_articles": 593
     },
     {
       "id": 70,
-      "name": "profit · quarter · earnings",
+      "name": "stewart · martha · radio",
       "keywords": [
-        "profit",
-        "quarter",
-        "earnings",
-        "percent",
-        "quarterly",
-        "sales",
-        "loss",
-        "revenue"
+        "stewart",
+        "martha",
+        "radio",
+        "satellite",
+        "sirius",
+        "prison",
+        "stern",
+        "howard"
       ],
       "label": "Business",
-      "label_share": 0.8923476005188068,
-      "n_sample": 1542,
-      "n_articles": 2671
+      "label_share": 0.7505567928730512,
+      "n_sample": 449,
+      "n_articles": 541
     },
     {
       "id": 71,
-      "name": "google · ipo · public",
+      "name": "stocks · oil · prices",
       "keywords": [
-        "google",
-        "ipo",
-        "public",
-        "shares",
-        "initial",
-        "offering",
-        "search",
-        "stock"
+        "stocks",
+        "oil",
+        "prices",
+        "york",
+        "higher",
+        "investors",
+        "wall",
+        "lower"
       ],
       "label": "Business",
-      "label_share": 0.5869565217391305,
-      "n_sample": 460,
-      "n_articles": 518
+      "label_share": 0.8765705838876571,
+      "n_sample": 1353,
+      "n_articles": 1708
     },
     {
       "id": 72,
-      "name": "airways · airlines · delta",
-      "keywords": [
-        "airways",
-        "airlines",
-        "delta",
-        "pilots",
-        "bankruptcy",
-        "airline",
-        "air",
-        "lines"
-      ],
-      "label": "Business",
-      "label_share": 0.975103734439834,
-      "n_sample": 1205,
-      "n_articles": 1240
-    },
-    {
-      "id": 73,
-      "name": "alitalia · strike · unions",
-      "keywords": [
-        "alitalia",
-        "strike",
-        "unions",
-        "workers",
-        "union",
-        "airline",
-        "attendants",
-        "airways"
-      ],
-      "label": "Business",
-      "label_share": 0.7688984881209503,
-      "n_sample": 463,
-      "n_articles": 553
-    },
-    {
-      "id": 74,
-      "name": "ford · boeing · motors",
-      "keywords": [
-        "ford",
-        "boeing",
-        "motors",
-        "airbus",
-        "jobs",
-        "sales",
-        "motor",
-        "volkswagen"
-      ],
-      "label": "Business",
-      "label_share": 0.8803921568627451,
-      "n_sample": 1020,
-      "n_articles": 1247
-    },
-    {
-      "id": 75,
       "name": "afghan · afghanistan · karzai",
       "keywords": [
         "afghan",
@@ -1384,6 +1330,60 @@
       "n_articles": 742
     },
     {
+      "id": 73,
+      "name": "nasa · space · mars",
+      "keywords": [
+        "nasa",
+        "space",
+        "mars",
+        "shuttle",
+        "moon",
+        "mission",
+        "rovers",
+        "water"
+      ],
+      "label": "Sci/Tech",
+      "label_share": 0.9697732997481109,
+      "n_sample": 794,
+      "n_articles": 1157
+    },
+    {
+      "id": 74,
+      "name": "space · prize · spaceshipone",
+      "keywords": [
+        "space",
+        "prize",
+        "spaceshipone",
+        "astronomers",
+        "rocket",
+        "earth",
+        "flight",
+        "planets"
+      ],
+      "label": "Sci/Tech",
+      "label_share": 0.9496738117427772,
+      "n_sample": 1073,
+      "n_articles": 1462
+    },
+    {
+      "id": 75,
+      "name": "pakistan · qaeda · laden",
+      "keywords": [
+        "pakistan",
+        "qaeda",
+        "laden",
+        "bin",
+        "guantanamo",
+        "pakistani",
+        "osama",
+        "ghraib"
+      ],
+      "label": "World",
+      "label_share": 0.9752475247524752,
+      "n_sample": 808,
+      "n_articles": 1111
+    },
+    {
       "id": 76,
       "name": "blair · british · tony",
       "keywords": [
@@ -1397,84 +1397,30 @@
         "prime"
       ],
       "label": "World",
-      "label_share": 0.9576988155668359,
-      "n_sample": 591,
-      "n_articles": 837
+      "label_share": 0.9585492227979274,
+      "n_sample": 579,
+      "n_articles": 840
     },
     {
       "id": 77,
-      "name": "pakistan · qaeda · laden",
+      "name": "howard · australian · australia",
       "keywords": [
-        "pakistan",
-        "qaeda",
-        "laden",
-        "bin",
-        "guantanamo",
-        "pakistani",
-        "osama",
-        "military"
+        "howard",
+        "australian",
+        "australia",
+        "embassy",
+        "jakarta",
+        "indonesian",
+        "indonesia",
+        "john"
       ],
       "label": "World",
-      "label_share": 0.9767711962833914,
-      "n_sample": 861,
-      "n_articles": 1268
+      "label_share": 0.9692513368983957,
+      "n_sample": 748,
+      "n_articles": 986
     },
     {
       "id": 78,
-      "name": "scientists · dna · human",
-      "keywords": [
-        "scientists",
-        "dna",
-        "human",
-        "fossil",
-        "humans",
-        "species",
-        "ancient",
-        "genetic"
-      ],
-      "label": "Sci/Tech",
-      "label_share": 0.9235294117647059,
-      "n_sample": 680,
-      "n_articles": 740
-    },
-    {
-      "id": 79,
-      "name": "bank · qantas · stake",
-      "keywords": [
-        "bank",
-        "qantas",
-        "stake",
-        "america",
-        "canada",
-        "wmc",
-        "banknorth",
-        "zealand"
-      ],
-      "label": "Business",
-      "label_share": 0.972972972972973,
-      "n_sample": 666,
-      "n_articles": 1270
-    },
-    {
-      "id": 80,
-      "name": "insurance · marsh · mclennan",
-      "keywords": [
-        "insurance",
-        "marsh",
-        "mclennan",
-        "spitzer",
-        "attorney",
-        "broker",
-        "york",
-        "eliot"
-      ],
-      "label": "Business",
-      "label_share": 0.9591397849462365,
-      "n_sample": 465,
-      "n_articles": 567
-    },
-    {
-      "id": 81,
       "name": "sales · mart · wal",
       "keywords": [
         "sales",
@@ -1487,30 +1433,30 @@
         "store"
       ],
       "label": "Business",
-      "label_share": 0.950207468879668,
-      "n_sample": 723,
-      "n_articles": 1198
+      "label_share": 0.9539748953974896,
+      "n_sample": 478,
+      "n_articles": 757
     },
     {
-      "id": 82,
-      "name": "enron · fund · funds",
+      "id": 79,
+      "name": "fossil · species · humans",
       "keywords": [
-        "enron",
-        "fund",
-        "funds",
-        "mutual",
-        "securities",
-        "executive",
-        "chief",
-        "citigroup"
+        "fossil",
+        "species",
+        "humans",
+        "ancient",
+        "human",
+        "scientists",
+        "discovered",
+        "dinosaur"
       ],
-      "label": "Business",
-      "label_share": 0.8969465648854962,
-      "n_sample": 1834,
-      "n_articles": 3198
+      "label": "Sci/Tech",
+      "label_share": 0.9381898454746137,
+      "n_sample": 453,
+      "n_articles": 557
     },
     {
-      "id": 83,
+      "id": 80,
       "name": "bush · kerry · president",
       "keywords": [
         "bush",
@@ -1523,261 +1469,261 @@
         "democratic"
       ],
       "label": "World",
-      "label_share": 0.6793197692074097,
-      "n_sample": 3293,
-      "n_articles": 3791
+      "label_share": 0.6780176345393737,
+      "n_sample": 3289,
+      "n_articles": 3657
+    },
+    {
+      "id": 81,
+      "name": "colombia · peru · police",
+      "keywords": [
+        "colombia",
+        "peru",
+        "police",
+        "colombian",
+        "canadian",
+        "press",
+        "court",
+        "taj"
+      ],
+      "label": "World",
+      "label_share": 0.8712121212121212,
+      "n_sample": 528,
+      "n_articles": 995
+    },
+    {
+      "id": 82,
+      "name": "profit · quarter · earnings",
+      "keywords": [
+        "profit",
+        "quarter",
+        "earnings",
+        "percent",
+        "quarterly",
+        "sales",
+        "loss",
+        "posted"
+      ],
+      "label": "Business",
+      "label_share": 0.8969344608879493,
+      "n_sample": 1892,
+      "n_articles": 3020
+    },
+    {
+      "id": 83,
+      "name": "google · ipo · public",
+      "keywords": [
+        "google",
+        "ipo",
+        "public",
+        "shares",
+        "initial",
+        "offering",
+        "search",
+        "stock"
+      ],
+      "label": "Business",
+      "label_share": 0.5878524945770065,
+      "n_sample": 461,
+      "n_articles": 519
     },
     {
       "id": 84,
-      "name": "palmone · treo · palmsource",
+      "name": "jobs · corp · cut",
       "keywords": [
-        "palmone",
-        "treo",
-        "palmsource",
-        "briefly",
-        "roundup",
-        "plus",
-        "palm",
-        "handheld"
+        "jobs",
+        "corp",
+        "cut",
+        "cendant",
+        "buy",
+        "eds",
+        "mondavi",
+        "orbitz"
       ],
-      "label": "Sci/Tech",
-      "label_share": 0.9397849462365592,
-      "n_sample": 465,
-      "n_articles": 695
+      "label": "Business",
+      "label_share": 0.8070796460176991,
+      "n_sample": 565,
+      "n_articles": 1671
     },
     {
       "id": 85,
-      "name": "buy · cendant · mylan",
+      "name": "ford · motors · motor",
       "keywords": [
-        "buy",
-        "cendant",
-        "mylan",
-        "mondavi",
-        "corp",
-        "icahn",
-        "orbitz",
-        "travel"
+        "ford",
+        "motors",
+        "motor",
+        "sales",
+        "general",
+        "volkswagen",
+        "daimlerchrysler",
+        "car"
       ],
       "label": "Business",
-      "label_share": 0.8779956427015251,
-      "n_sample": 459,
-      "n_articles": 1569
+      "label_share": 0.8564273789649416,
+      "n_sample": 599,
+      "n_articles": 773
     },
     {
       "id": 86,
-      "name": "wireless · cingular · warner",
+      "name": "fund · citigroup · funds",
       "keywords": [
-        "wireless",
-        "cingular",
-        "warner",
-        "telstra",
-        "time",
-        "telekom",
-        "billion",
-        "communications"
+        "fund",
+        "citigroup",
+        "funds",
+        "mutual",
+        "sec",
+        "securities",
+        "exchange",
+        "commission"
       ],
       "label": "Business",
-      "label_share": 0.7603485838779956,
-      "n_sample": 459,
-      "n_articles": 798
+      "label_share": 0.9439252336448598,
+      "n_sample": 749,
+      "n_articles": 1387
     },
     {
       "id": 87,
-      "name": "nobel · science · robot",
+      "name": "enron · executive · chief",
       "keywords": [
-        "nobel",
-        "science",
-        "robot",
-        "prize",
-        "robots",
-        "evolution",
-        "language",
-        "museum"
+        "enron",
+        "executive",
+        "chief",
+        "ceo",
+        "settle",
+        "pay",
+        "fraud",
+        "associates"
       ],
-      "label": "Sci/Tech",
-      "label_share": 0.7131011608623549,
-      "n_sample": 603,
-      "n_articles": 789
+      "label": "Business",
+      "label_share": 0.8757575757575757,
+      "n_sample": 990,
+      "n_articles": 2066
     },
     {
       "id": 88,
-      "name": "digital · internet · lcd",
+      "name": "insurance · marsh · spitzer",
       "keywords": [
-        "digital",
-        "internet",
-        "lcd",
-        "kodak",
-        "sony",
-        "web",
-        "camera",
-        "flat"
+        "insurance",
+        "marsh",
+        "spitzer",
+        "mclennan",
+        "attorney",
+        "broker",
+        "york",
+        "eliot"
       ],
-      "label": "Sci/Tech",
-      "label_share": 0.7982885085574573,
-      "n_sample": 818,
-      "n_articles": 1487
+      "label": "Business",
+      "label_share": 0.9716981132075472,
+      "n_sample": 424,
+      "n_articles": 488
     },
     {
       "id": 89,
-      "name": "mobile · nokia · phone",
-      "keywords": [
-        "mobile",
-        "nokia",
-        "phone",
-        "phones",
-        "vodafone",
-        "wireless",
-        "blackberry",
-        "cell"
-      ],
-      "label": "Sci/Tech",
-      "label_share": 0.7962046204620462,
-      "n_sample": 1212,
-      "n_articles": 1715
-    },
-    {
-      "id": 90,
-      "name": "broadband · internet · voip",
-      "keywords": [
-        "broadband",
-        "internet",
-        "voip",
-        "phone",
-        "wireless",
-        "verizon",
-        "fcc",
-        "service"
-      ],
-      "label": "Sci/Tech",
-      "label_share": 0.8189845474613686,
-      "n_sample": 906,
-      "n_articles": 1267
-    },
-    {
-      "id": 91,
-      "name": "drug · vioxx · merck",
-      "keywords": [
-        "drug",
-        "vioxx",
-        "merck",
-        "arthritis",
-        "heart",
-        "pfizer",
-        "drugs",
-        "fda"
-      ],
-      "label": "Business",
-      "label_share": 0.858739837398374,
-      "n_sample": 984,
-      "n_articles": 1141
-    },
-    {
-      "id": 92,
       "name": "holiday · ebay · shopping",
       "keywords": [
         "holiday",
         "ebay",
         "shopping",
+        "online",
         "christmas",
         "toys",
-        "online",
         "salvation",
         "retailers"
       ],
       "label": "Business",
-      "label_share": 0.6486175115207373,
-      "n_sample": 868,
-      "n_articles": 1168
+      "label_share": 0.6969050160085379,
+      "n_sample": 937,
+      "n_articles": 1331
     },
     {
-      "id": 93,
-      "name": "stem · cloning · cells",
+      "id": 90,
+      "name": "drug · vioxx · merck",
       "keywords": [
-        "stem",
-        "cloning",
-        "cells",
-        "cell",
-        "human",
-        "researchers",
-        "scientists",
-        "drug"
+        "drug",
+        "vioxx",
+        "merck",
+        "heart",
+        "drugs",
+        "arthritis",
+        "fda",
+        "study"
       ],
-      "label": "Sci/Tech",
-      "label_share": 0.6524896265560166,
-      "n_sample": 964,
-      "n_articles": 1278
+      "label": "Business",
+      "label_share": 0.4502032520325203,
+      "n_sample": 2952,
+      "n_articles": 3288
     },
     {
-      "id": 94,
-      "name": "hurricane · ivan · florida",
+      "id": 91,
+      "name": "hurricane · flu · warming",
       "keywords": [
         "hurricane",
-        "ivan",
-        "florida",
-        "frances",
-        "storm",
-        "charley",
-        "hurricanes",
-        "caribbean"
-      ],
-      "label": "World",
-      "label_share": 0.515702479338843,
-      "n_sample": 605,
-      "n_articles": 698
-    },
-    {
-      "id": 95,
-      "name": "flu · bird · whales",
-      "keywords": [
         "flu",
+        "warming",
+        "ivan",
         "bird",
-        "whales",
-        "thailand",
-        "shark",
-        "wildlife",
-        "whale",
+        "climate",
+        "florida",
         "species"
       ],
       "label": "Sci/Tech",
-      "label_share": 0.5161943319838057,
-      "n_sample": 494,
-      "n_articles": 632
+      "label_share": 0.528645043952713,
+      "n_sample": 3299,
+      "n_articles": 3591
     },
     {
-      "id": 96,
-      "name": "warming · climate · arctic",
+      "id": 92,
+      "name": "lcd · web · flat",
       "keywords": [
-        "warming",
-        "climate",
-        "arctic",
-        "global",
-        "change",
-        "emissions",
-        "pollution",
-        "greenhouse"
+        "lcd",
+        "web",
+        "flat",
+        "digital",
+        "electronics",
+        "internet",
+        "technology",
+        "television"
       ],
       "label": "Sci/Tech",
-      "label_share": 0.7582037996545768,
-      "n_sample": 579,
-      "n_articles": 791
+      "label_share": 0.8566775244299675,
+      "n_sample": 614,
+      "n_articles": 1152
     },
     {
-      "id": 97,
-      "name": "species · bird · fish",
+      "id": 93,
+      "name": "wireless · phone · internet",
       "keywords": [
-        "species",
-        "bird",
-        "fish",
-        "birds",
-        "scientists",
-        "study",
-        "endangered",
-        "extinction"
+        "wireless",
+        "phone",
+        "internet",
+        "broadband",
+        "cingular",
+        "voip",
+        "verizon",
+        "fcc"
       ],
       "label": "Sci/Tech",
-      "label_share": 0.9191729323308271,
-      "n_sample": 532,
-      "n_articles": 655
+      "label_share": 0.6878109452736318,
+      "n_sample": 1608,
+      "n_articles": 2377
+    },
+    {
+      "id": 94,
+      "name": "mobile · nokia · phone",
+      "keywords": [
+        "mobile",
+        "nokia",
+        "phone",
+        "vodafone",
+        "wireless",
+        "blackberry",
+        "docomo",
+        "phones"
+      ],
+      "label": "Sci/Tech",
+      "label_share": 0.7855153203342619,
+      "n_sample": 1077,
+      "n_articles": 1442
     }
   ]
 }

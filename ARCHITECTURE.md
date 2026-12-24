@@ -53,7 +53,7 @@ flowchart LR
 | Continuous training | Cổng duyệt `verified` + lọc spam/bỏ phiếu đa số (`min_consensus_ratio=0.67`), cách ly mẫu trùng `test` (giữ `test` bất biến), Replay phân tầng đa chiều + bộ nhớ feedback lịch sử, siết dung sai theo phương sai `fb_hold`, tính lại `reference_stats.json` & đồng bộ `dvc commit` | `src/docclass/feedback.py`, `scheduler.py`, `retrain.py` |
 | Fairness | Theo chủ đề, nguồn tin, counterfactual giới tính và quốc gia | `src/docclass/fairness.py` |
 | Semantic search | Chỉ mục vector cho toàn bộ bài AG News (không train lại), `POST /search` trả bài gần nhất theo cosine similarity | `src/docclass/search.py`, `api/main.py` |
-| Cụm chủ đề | t-SNE + HDBSCAN trên vector của chỉ mục tìm kiếm, tên cụm từ từ khoá; `GET /topics`, trường `topic` của `/search` | `src/docclass/topics.py`, `api/main.py` |
+| Cụm chủ đề | t-SNE + HDBSCAN trên vector của chỉ mục tìm kiếm, tên cụm từ từ khoá; `GET /topics`, `/topics/tree`, `/topics/{id}/examples`, `POST /topics/assign`, trường `topic` và `topic_label` của `/search` | `src/docclass/topics.py`, `api/main.py` |
 | Chủ đề con | Cột `sub_label` và bảng `subtopics` trong SQLite feedback, `GET/POST /feedback/subtopics`; chỉ lưu, không đưa vào train | `src/docclass/feedback.py`, `api/main.py` |
 | Hình chiếu 2D | t-SNE của TF-IDF (SVD 50 chiều) và `[CLS]` DistilBERT, silhouette trên không gian gốc | `src/docclass/projection.py` |
 
@@ -125,11 +125,24 @@ POST /search {query, k}
 2. Đặt tên cụm bằng 3 từ có TF-IDF trong cụm cao hơn phần còn lại nhiều nhất. Lấy hiệu thay vì lấy TF-IDF cao nhất, vì từ như *game* cao ở mọi cụm thể thao.
 3. Bài đã thuộc cụm thì giữ nguyên. Bài nhiễu được gán về tâm cụm gần nhất trong không gian 384 chiều; xa hơn 90% thành viên của cụm thì để trống. Không có bước này thì nhiều bài rõ chủ đề, như tin OPEC cắt sản lượng, không có tên cụm chỉ vì tạo thành nhóm nhỏ hơn `min_cluster_size`. Chạy nhanh bằng `python -m docclass.topics --n 12000`: tìm cụm trên mẫu phân tầng rồi gán các bài còn lại theo cùng cách.
 
-Kết quả hiện tại (98 cụm; HDBSCAN xếp được 69,3% bài, sau bước gán là 90,9%) nằm ở [reports/topics.md](reports/topics.md). Trên máy 4 nhân, t-SNE toàn bộ mất gần 12 phút, HDBSCAN hơn 1 phút; chạy trên mẫu 12.000 bài mất khoảng nửa phút.
+Kết quả hiện tại (95 cụm; HDBSCAN xếp được 70,6% bài, sau bước gán là 91,4%) nằm ở [reports/topics.md](reports/topics.md). Trên máy 4 nhân, t-SNE toàn bộ mất gần 12 phút, HDBSCAN hơn 1 phút; chạy trên mẫu 12.000 bài mất khoảng nửa phút.
 
 - **Vì sao HDBSCAN thay vì K-means:** không phải chọn trước số cụm, và không ép bài lạ vào cụm.
 - **Hạn chế:** t-SNE bóp méo mật độ nên số cụm phụ thuộc tham số và cỡ mẫu (thử trên toàn bộ bài với `min_samples=10`: 66 cụm khi `min_cluster_size=500`, 174 cụm khi bằng 200; `min_samples` từ 30 trở lên với `min_cluster_size=500` thì gần như mọi bài dồn vào một cụm). Tên cụm do máy ghép. Vì vậy cụm chỉ để khám phá và chú thích kết quả tìm kiếm, không phải nhãn, và không tự thêm vào danh sách chủ đề con của feedback.
 - Dựng lại chỉ mục thì phải chạy lại `make topics`; cụm của chỉ mục cũ bị bỏ qua khi nạp.
+
+### 3.8 Chủ đề lớn và chủ đề con
+
+`GET /topics/tree` xếp cụm thành hai tầng, tính từ `topics.json` đã có nên không phải phân cụm lại:
+
+- **Chủ đề lớn** là 4 nhãn AG News. **Chủ đề con** là các cụm HDBSCAN, mỗi cụm thuộc nhãn chiếm nhiều bài nhất trong cụm.
+- Cụm có nhãn chính dưới 70% (`MIXED_BELOW`) mang cờ `mixed`: 8 cụm, khoảng 17.000 bài, ví dụ *oracle · peoplesoft · takeover* chỉ có 50% là Business.
+- `GET /topics/{id}/examples` trả các bài gần tâm cụm nhất, bỏ bài trùng nội dung.
+- `/search` trả thêm `topic_label`, chủ đề lớn của cụm. Giá trị này có thể khác `label` của riêng bài: một bài về Sharapova có nhãn gốc World nhưng nằm trong cụm quần vợt thuộc Sports.
+- **Vì sao dùng 4 nhãn thay vì để máy gom cụm thành nhóm lớn:** khớp với model phân loại và không phải đặt tên thêm một tầng nhóm. Đổi lại, cụm nằm giữa hai nhãn vẫn phải xếp vào một nhãn, nên cần cờ `mixed`.
+- **Chủ đề con của bài mới** (`POST /topics/assign`, `/demo` gọi sau khi Predict): mã hoá bài bằng encoder của chỉ mục, lấy 15 bài gần nhất, chọn cụm chiếm ít nhất một nửa số bài đó, không đủ thì trả `null`. `/predict` và model phân loại không đổi, nên không phải train lại.
+- Đo trên 7.600 bài test, chỉ cho tìm lân cận trong train + val: gán được 82% số bài; trong các bài được gán và vốn có cụm, 96,1% đúng cụm (cách theo tâm cụm gần nhất: 86,0%). Cụm được tìm trên toàn bộ kho bài gồm cả test, nên đây là mức khớp với kết quả phân cụm, không phải độ chính xác trên nhãn chủ đề con do người gán.
+- Chủ đề con không bị ép theo nhãn dự đoán. Khi cụm chủ yếu thuộc nhãn khác, `/demo` ghi chú rõ.
 
 ## 4. Lựa chọn công nghệ
 

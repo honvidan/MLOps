@@ -50,7 +50,7 @@ Mỗi người trình bày **một khối liền nhau**: slide của mình rồi
 |---|---|---|---|---|---|
 | 0:00–4:30 | Lê Dũng Ngọc | 1–5 | Giới thiệu; bối cảnh 5.000 tin/ngày, use case, chỉ số 3 cấp; DataOps (loại 400 bài lỗi, pandera chặn pipeline) | Bước 1 | A, C |
 | 4:30–9:30 | Hớn Vĩ Dân | 6–13 | Kiến trúc 4 luồng, công nghệ, trade-off; RoBERTa 0,949 so với DistilBERT 0,943 và baseline 0,919, luật champion; thí nghiệm, so sánh 8 model, ma trận nhầm lẫn, bản đồ câu | Bước 2 | B, C |
-| 9:30–15:00 | Minh Trường | 14–18 | Đường đi của 1 request; semantic search và 98 cụm chủ đề; continuous training; 130 test, CI/CD | Bước 3, 4, 5 | C, D, F |
+| 9:30–15:00 | Minh Trường | 14–18 | Đường đi của 1 request; semantic search và 95 cụm chủ đề; continuous training; 133 test, CI/CD | Bước 3, 4, 5 | C, D, F |
 | 15:00–20:00 | Thắng Lợi | 19–25 | 11 cảnh báo, 4 nhóm metric; fairness, LIME, PII, đạo đức; hạn chế đã đo; kết quả; mời hỏi đáp | Bước 6, 7 | C, E |
 
 **Nếu bị chậm giờ:** slide 3, 7 và 10 mỗi slide chỉ nói 20 giây; bỏ qua slide 23 (ảnh demo dự phòng); bỏ demo bước 5.
@@ -76,7 +76,7 @@ Mỗi người trình bày **một khối liền nhau**: slide của mình rồi
 | c. `Preheat the oven to 180 degrees, whisk two eggs with sugar and fold in the flour gently.` | `unknown`, `human-review` |
 | d. `Oil prices climbed to a record high as investors worried about supply.` | `Business`, 95,7%, `business-desk` |
 
-Ô "Tìm bài gần nghĩa" trên `/demo` chỉ chạy khi có chỉ mục ở `models/search_index/`; chưa có thì báo lỗi, đừng bấm.
+Ô "Tìm bài gần nghĩa" trên `/demo` chỉ chạy khi có chỉ mục ở `models/search_index/`; chưa có thì báo lỗi, đừng bấm. Lần tìm đầu tiên mất vài giây để nạp model, nên tìm thử một câu trước khi trình bày. Cây "Chủ đề lớn và chủ đề con" cần thêm cụm từ `make topics`.
 
 **Lưu ý cho bước 4:** không chạy `make simulate-feedback` hay `docclass.scheduler --once` trong buổi demo, vì sẽ fine-tune RoBERTa trên CPU.
 
@@ -114,6 +114,6 @@ Mọi thành viên phải trả lời được câu hỏi về mọi phần; c�
 | Feedback bị đầu độc thì sao? | Feedback mặc định **chờ người duyệt**, chỉ người có `ADMIN_TOKEN` mới duyệt được. Sau đó còn gate trước khi promote, gộp spam, đồng thuận ≥ 0,67 khi cùng một bài có nhiều nhãn, cách ly mẫu trùng test | Minh Trường |
 | Có drift nhưng không có nhãn thì sao? | Chỉ cảnh báo, không retrain, vì retrain không có nhãn mới không sửa được model. Đo bằng PSI và Jensen-Shannon, nên không thấy được concept drift thuần tuý; việc đó dựa vào tỉ lệ người dùng sửa nhãn | Thắng Lợi |
 | Scale thế nào? | API gần như không trạng thái; nhiều replica cần PostgreSQL cho feedback và Redis cho cache, drift | Minh Trường |
-| CI/CD kiểm tra gì? | Lint; DVC pipeline với DistilBERT tí hon + 130 test; build image, train baseline trong container, smoke test; đẩy image lên GHCR | Minh Trường |
+| CI/CD kiểm tra gì? | Lint; DVC pipeline với DistilBERT tí hon + 133 test; build image, train baseline trong container, smoke test; đẩy image lên GHCR | Minh Trường |
 | Công bằng gì với bài toán tin tức? | Chất lượng không đều giữa lớp và nguồn tin; baseline học lối tắt "AFP", RoBERTa gần như không lệch AFP; đổi giới tính trong câu làm 0,2% tin đổi nhãn (baseline 3,0%) | Thắng Lợi |
 | Bảo vệ dữ liệu cá nhân thế nào? | Che email, số điện thoại, URL, số thẻ từ bước prepare; không log nội dung; còn thiếu NER cho tên riêng | Thắng Lợi |

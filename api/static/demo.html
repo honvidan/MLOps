@@ -17,6 +17,10 @@
   .samples button { font-size: 12px; }
   input[type=text] { font-size: 14px; padding: .4rem; }
   .hit { margin: .6rem 0; }
+  details > summary { cursor: pointer; padding: .35rem 0; }
+  details.sub { margin-left: 1.4rem; }
+  details.sub .hit { margin-left: 1.1rem; font-size: 14px; }
+  .badge { border: 1px solid #b35900; color: #b35900; border-radius: 4px; padding: 0 .35rem; font-size: 12px; }
   .score { display: inline-block; min-width: 3.2rem; font-weight: 600; }
 </style>
 </head>
@@ -38,13 +42,18 @@
 
 <h3 style="margin-top:2.5rem">Tìm bài gần nghĩa (semantic search)</h3>
 <p class="muted">Nhập một câu hoặc vài từ khoá. Hệ thống mã hoá câu thành vector rồi trả về các bài AG News trong dữ liệu
-có cosine similarity cao nhất. Tính năng này độc lập với phân loại. Chữ trong ngoặc vuông là cụm chủ đề tự tìm (HDBSCAN).</p>
+có cosine similarity cao nhất. Tính năng này độc lập với phân loại. Phần đầu mỗi kết quả là chủ đề lớn › chủ đề con của bài.</p>
 <div>
   <input type="text" id="q" style="width:70%" value="war bomb Iran kill people">
   <select id="k"><option>3</option><option selected>5</option></select>
   <button onclick="doSearch()">Tìm</button>
 </div>
 <div id="hits"></div>
+
+<h3 style="margin-top:2.5rem">Chủ đề lớn và chủ đề con</h3>
+<p class="muted">4 nhãn AG News là chủ đề lớn. Chủ đề con là các cụm bài do máy tự tìm (HDBSCAN), tên cụm là 3 từ khoá đặc trưng.
+Bấm vào từng dòng để mở; mỗi chủ đề con có 5 bài tiêu biểu.</p>
+<div id="tree" class="card muted">Đang tải…</div>
 <script>
 const SAMPLES = [
   "Manchester United came from behind to beat Chelsea 2-1 in the Premier League on Sunday.",
@@ -64,7 +73,8 @@ async function run(kind) {
   if (!r.ok) { document.getElementById('out').innerHTML = '<div class="card">' + esc(JSON.stringify(data)) + '</div>'; return; }
   const p = kind === 'explain' ? data.prediction : data;
   last = p;
-  let html = '<div class="card"><div class="label ' + (p.is_out_of_domain ? 'unknown' : '') + '">' + esc(p.label) + '</div>';
+  let html = '<div class="card"><div class="label ' + (p.is_out_of_domain ? 'unknown' : '') + '">' + esc(p.label) + '<span id="subtopic"></span></div>';
+  html += '<div class="muted" id="subnote"></div>';
   html += '<div class="muted">Chuyển đến: <b>' + esc(p.route_to) + '</b> · Độ tự tin ' + (p.confidence * 100).toFixed(1) + '%' + (p.ood_reason ? ' · Lý do OOD: ' + esc(p.ood_reason) : '') + ' · Model v' + esc(p.model_version) + '</div><br>';
   for (const t of p.top_k) {
     html += '<div class="row"><span>' + esc(t.label) + '</span><div class="bar" style="width:' + (t.probability * 100) + '%"></div><span>' + (t.probability * 100).toFixed(1) + '%</span></div>';
@@ -82,6 +92,24 @@ async function run(kind) {
     '<div class="muted">Chủ đề con chỉ được lưu lại để dùng về sau; model vẫn học 4 nhãn chính.</div></div>';
   document.getElementById('out').innerHTML = html;
   loadSubtopics();
+  showSubtopic(p, text);
+}
+async function showSubtopic(p, text) {
+  if (p.is_out_of_domain) return;
+  const put = (name, note) => {
+    if (last !== p) return;  // người dùng đã bấm Predict bài khác
+    document.getElementById('subtopic').textContent = name;
+    document.getElementById('subnote').textContent = note;
+  };
+  put('', 'Đang tìm chủ đề con…');
+  try {
+    const r = await fetch('/topics/assign', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text})});
+    const d = await r.json();
+    if (!r.ok) { put('', 'Chưa có chủ đề con: ' + (typeof d.detail === 'string' ? d.detail : 'lỗi ' + r.status)); return; }
+    if (!d.topic) { put('', 'Chủ đề con: không rõ (các bài gần nghĩa nhất không cùng một cụm)'); return; }
+    put(' › ' + d.topic.name, 'Chủ đề con theo ' + (d.support * 100).toFixed(0) + '% trong 15 bài gần nghĩa nhất' +
+      (d.topic.label !== p.label ? ' · cụm này chủ yếu là bài ' + d.topic.label : ''));
+  } catch (e) { put('', 'Không tải được chủ đề con.'); }
 }
 async function loadSubtopics(selected) {
   const label = document.getElementById('fix').value;
@@ -122,11 +150,45 @@ async function doSearch() {
   if (!r.ok) { document.getElementById('hits').innerHTML = '<div class="card">' + esc(JSON.stringify(d.detail || d)) + '</div>'; return; }
   let html = '<div class="card"><div class="muted">Encoder ' + esc(d.encoder) + ' · ' + d.index_size.toLocaleString() + ' bài trong chỉ mục</div>';
   for (const h of d.results) {
-    html += '<div class="hit"><span class="score">' + h.score.toFixed(3) + '</span> <b>' + esc(h.label) + '</b>' +
-      (h.topic ? ' <span class="muted">[' + esc(h.topic) + ']</span>' : '') + ' · ' + esc(h.text) + '</div>';
+    html += '<div class="hit"><span class="score">' + h.score.toFixed(3) + '</span> <b>' + esc(h.topic_label || h.label) + '</b>' +
+      (h.topic ? ' › ' + esc(h.topic) : '') +
+      (h.topic_label && h.topic_label !== h.label ? ' <span class="muted">(nhãn gốc: ' + esc(h.label) + ')</span>' : '') +
+      ' · ' + esc(h.text) + '</div>';
   }
   document.getElementById('hits').innerHTML = html + '</div>';
 }
+async function loadTree() {
+  const box = document.getElementById('tree');
+  try {
+    const r = await fetch('/topics/tree');
+    const d = await r.json();
+    if (!r.ok) { box.textContent = d.detail; return; }
+    box.classList.remove('muted');
+    box.innerHTML = d.groups.map(g => '<details><summary><b>' + esc(g.label) + '</b> <span class="muted">' + g.n_topics +
+      ' chủ đề con · ' + g.n_articles.toLocaleString('vi') + ' bài</span></summary>' +
+      g.topics.map(t => '<details class="sub" data-id="' + t.id + '"><summary>' + esc(t.name) + ' <span class="muted">' +
+        t.n_articles.toLocaleString('vi') + ' bài</span>' +
+        (t.mixed ? ' <span class="badge">lẫn nhãn: ' + (t.label_share * 100).toFixed(0) + '% ' + esc(g.label) + '</span>' : '') +
+        '</summary><div class="hit muted">Từ khoá: ' + esc(t.keywords.join(', ')) + '</div><div class="examples"></div></details>').join('') +
+      '</details>').join('');
+    box.querySelectorAll('details.sub').forEach(el => el.addEventListener('toggle', () => loadExamples(el)));
+  } catch (e) { box.textContent = 'Không tải được cây chủ đề.'; }
+}
+async function loadExamples(el) {
+  if (!el.open || el.dataset.loaded) return;
+  el.dataset.loaded = '1';
+  const box = el.querySelector('.examples');
+  box.innerHTML = '<div class="hit muted">Đang tải…</div>';
+  try {
+    const r = await fetch('/topics/' + el.dataset.id + '/examples?k=5');
+    if (!r.ok) throw new Error(r.status);
+    box.innerHTML = (await r.json()).examples.map(a => '<div class="hit"><b>' + esc(a.label) + '</b> · ' + esc(a.text) + '</div>').join('');
+  } catch (e) {
+    delete el.dataset.loaded;  // đóng rồi mở lại để thử lần nữa
+    box.innerHTML = '<div class="hit muted">Không tải được bài tiêu biểu.</div>';
+  }
+}
+loadTree();
 </script>
 </body>
 </html>

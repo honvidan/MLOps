@@ -32,6 +32,7 @@ log = logging.getLogger(__name__)
 
 NOISE = -1
 MIN_SAMPLES = 10
+MIXED_BELOW = 0.7  # nhãn chính chiếm ít hơn mức này thì cụm bị coi là lẫn nhãn
 # Tên hãng tin và mảnh HTML còn sót: xuất hiện khắp nơi nên không giúp phân biệt cụm
 NEWS_STOPWORDS = {"reuters", "ap", "afp", "said", "says", "new", "quot", "lt", "gt", "http", "www", "com", "href",
                   "fullquote", "year", "years", "ticker", "quote", "profile", "research"}
@@ -126,6 +127,35 @@ def build_topics(index, n: int | None = None, min_cluster_size: int | None = Non
     return info, all_ids, sample.assign(x=xy[:, 0], y=xy[:, 1], topic=ids)
 
 
+# ---------------------------------------------------------------- phân cấp: 4 nhãn -> cụm
+def topic_tree(topics: list[dict]) -> list[dict]:
+    """Hai tầng: 4 nhãn AG News là chủ đề lớn, cụm HDBSCAN là chủ đề con của nhãn chiếm nhiều bài nhất trong cụm."""
+    groups = []
+    for label in config.LABELS:
+        children = sorted((t for t in topics if t["label"] == label), key=lambda t: -t["n_articles"])
+        groups.append({"label": label, "n_topics": len(children), "n_articles": sum(t["n_articles"] for t in children),
+                       "topics": [{**t, "mixed": t["label_share"] < MIXED_BELOW} for t in children]})
+    return groups
+
+
+def representatives(vectors: np.ndarray, ids: np.ndarray, topic_id: int, texts, k: int = 5) -> list[int]:
+    """Vị trí `k` bài gần tâm cụm nhất, gần trước; bài trùng nội dung chỉ lấy một lần."""
+    rows = np.flatnonzero(ids == topic_id)
+    if not len(rows):
+        return []
+    X = vectors[rows]
+    out, seen = [], set()
+    for i in np.argsort(-(X @ X.mean(0)), kind="stable"):
+        row = int(rows[i])
+        if texts[row] in seen:
+            continue
+        seen.add(texts[row])
+        out.append(row)
+        if len(out) == k:
+            break
+    return out
+
+
 # ---------------------------------------------------------------- lưu / nạp
 def save_topics(info: dict, all_ids: np.ndarray, out_dir: Path) -> None:
     out = Path(out_dir)
@@ -176,7 +206,7 @@ def plot_topics(sample: pd.DataFrame, info: dict, out: Path, n_names: int = 24) 
 
 
 def to_markdown(info: dict) -> str:
-    p = info["params"]
+    p, tree = info["params"], topic_tree(info["topics"])
     lines = ["# Cụm chủ đề (HDBSCAN)", "",
              (f"Sinh bởi `make topics`: {info['method']} trên {p['n_sample']} bài, encoder `{info['encoder']}`, "
               f"`min_cluster_size={p['min_cluster_size']}`, `min_samples={p['min_samples']}`."), "",
@@ -185,11 +215,18 @@ def to_markdown(info: dict) -> str:
               "của chỉ mục có tên cụm."),
              (f"- Kiểm tra bước gán: với bài HDBSCAN đã xếp cụm, tâm gần nhất trỏ về đúng cụm đó ở "
               f"**{info['assign_agreement']:.1%}** số bài."), "",
+             "## Chủ đề lớn và chủ đề con", "",
+             ("4 nhãn AG News là chủ đề lớn, mỗi cụm là chủ đề con của nhãn chiếm nhiều bài nhất trong cụm. "
+              f"Cụm có nhãn chính dưới {MIXED_BELOW:.0%} được đánh dấu *lẫn nhãn*."), "",
+             "| Chủ đề lớn | Số chủ đề con | Số bài | Cụm lẫn nhãn |", "|---|---|---|---|",
+             *(f"| {g['label']} | {g['n_topics']} | {g['n_articles']} | {sum(t['mixed'] for t in g['topics'])} |"
+               for g in tree), "",
+             "## Danh sách cụm", "",
              "Tên cụm là 3 từ khoá đặc trưng nhất, do máy ghép. Tỉ lệ là phần bài trong cụm mang nhãn chính đó.", "",
              "| Cụm | Tên | Từ khoá | Số bài | Nhãn chính | Tỉ lệ |", "|---|---|---|---|---|---|"]
-    for t in sorted(info["topics"], key=lambda t: (config.LABELS.index(t["label"]), -t["n_articles"])):
+    for t in (t for g in tree for t in g["topics"]):
         lines.append(f"| {t['id']} | {t['name']} | {', '.join(t['keywords'])} | {t['n_articles']} | {t['label']} | "
-                     f"{t['label_share']:.0%} |")
+                     f"{t['label_share']:.0%}{' (lẫn nhãn)' if t['mixed'] else ''} |")
     return "\n".join(lines) + "\n"
 
 

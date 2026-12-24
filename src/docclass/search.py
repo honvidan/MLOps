@@ -210,12 +210,38 @@ class SemanticIndex:
                 "splits": sorted(articles["split"].unique().tolist()) if "split" in articles else []}
         return cls(vectors, articles, enc, meta)
 
-    def topic_of(self, row: int) -> str | None:
-        """Tên cụm của một bài; None nếu chưa phân cụm hoặc bài không thuộc cụm nào."""
-        if self.topic_ids is None:
+    def topic_of(self, row: int) -> dict | None:
+        """Cụm của một bài; None nếu chưa phân cụm hoặc bài không thuộc cụm nào."""
+        return None if self.topic_ids is None else self.topics.get(int(self.topic_ids[row]))
+
+    def assign_topic(self, text: str, k: int = 15, min_support: float = 0.5) -> dict | None:
+        """Chủ đề con của một bài mới: cụm được nhiều bài nhất trong `k` bài gần nhất ủng hộ.
+
+        None khi chưa phân cụm, hoặc cụm đó chiếm dưới `min_support` số bài lân cận (bài không rõ chủ đề con)."""
+        from docclass.text import normalize_text
+
+        text = normalize_text(text)
+        if not text.strip():
+            raise ValueError("text rỗng")
+        if self.topic_ids is None or not self.topics:
             return None
-        topic = self.topics.get(int(self.topic_ids[row]))
-        return topic["name"] if topic else None
+        k = min(k, len(self))
+        scores = self.vectors @ self.encoder.encode([text])[0]
+        near = self.topic_ids[np.argpartition(-scores, k - 1)[:k]]
+        found, counts = np.unique(near[near >= 0], return_counts=True)
+        if not len(found) or counts.max() / k < min_support:
+            return None
+        best = counts.argmax()
+        return {"topic": self.topics[int(found[best])], "support": float(counts[best] / k)}
+
+    def topic_examples(self, topic_id: int, k: int = 5) -> list[dict]:
+        """Các bài tiêu biểu (gần tâm nhất) của một cụm."""
+        from docclass.topics import representatives
+
+        if self.topic_ids is None:
+            return []
+        rows = representatives(self.vectors, self.topic_ids, topic_id, self.articles["text"].tolist(), k)
+        return self.articles.iloc[rows][["article_id", "title", "text", "label"]].astype(str).to_dict("records")
 
     def search(self, query: str, k: int = 5) -> list[dict]:
         if not str(query).strip():
@@ -226,9 +252,12 @@ class SemanticIndex:
         top = np.argpartition(-scores, k - 1)[:k]
         top = top[np.argsort(-scores[top], kind="stable")]
         rows = self.articles.iloc[top]
-        return [{"rank": r + 1, "score": float(scores[i]), "topic": self.topic_of(i),
-                 **{c: str(row[c]) for c in self.COLUMNS if c in row}}
-                for r, (i, (_, row)) in enumerate(zip(top, rows.iterrows()))]
+        hits = []
+        for r, (i, (_, row)) in enumerate(zip(top, rows.iterrows())):
+            topic = self.topic_of(i) or {}
+            hits.append({"rank": r + 1, "score": float(scores[i]), "topic": topic.get("name"),
+                         "topic_label": topic.get("label"), **{c: str(row[c]) for c in self.COLUMNS if c in row}})
+        return hits
 
     def save(self, out_dir: Path | None = None) -> Path:
         out = Path(out_dir or index_dir())
