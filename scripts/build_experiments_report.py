@@ -25,11 +25,12 @@ CELLS = [
     md("""# Báo cáo thí nghiệm: phân loại tin AG News
 
 Notebook này trình bày lại các thí nghiệm của dự án theo thứ tự: dữ liệu, chọn cấu hình baseline, learning curve,
-so sánh hai mô hình, lỗi nhầm lẫn, độ tin cậy, tỉ lệ tự động, phát hiện văn bản ngoài miền và công bằng.
+so sánh ba mô hình, lỗi nhầm lẫn, độ tin cậy, tỉ lệ tự động, phát hiện văn bản ngoài miền và công bằng.
 
 - **Không train hay dự đoán lại.** Mọi số liệu đọc từ `reports/*.json`, mọi biểu đồ lấy từ `reports/figures/`.
 - **Nguồn số liệu:** `python -m docclass.experiments` (9 cấu hình + learning curve baseline), lần train DistilBERT
-  đầy đủ trên Colab T4 ngày 20/12/2026, `select` đo lại latency trên CPU, `python -m docclass.figures`
+  (20/12/2026) và RoBERTa (22/12/2026) đầy đủ trên Colab T4, `select` đo lại latency trên CPU, `python -m
+  docclass.figures`
   (dự đoán lại tập test để vẽ).
 - **Giao thức:** chọn mọi thứ trên **validation** (11.960 bài); tập **test** chuẩn 7.600 bài chỉ để báo cáo.
 - Dựng lại notebook: `python scripts/build_experiments_report.py`. Tài liệu chữ đầy đủ: `docs/EXPERIMENTS.md`."""),
@@ -52,7 +53,7 @@ def show(png, width=760):
 
 
 pd.set_option("display.precision", 4)
-NAMES = {"baseline": "TF-IDF + LogReg", "distilbert": "DistilBERT"}"""),
+NAMES = {"baseline": "TF-IDF + LogReg", "distilbert": "DistilBERT", "roberta": "RoBERTa"}"""),
     md("""## 1. Dữ liệu
 
 AG News gồm 4 lớp cân bằng: World, Sports, Business, Sci/Tech. Chỉ làm sạch phía train (bỏ bài mâu thuẫn
@@ -103,57 +104,65 @@ show("learning_curve.png")
 lc.sort_index().style.format("{:.3f}", na_rep="–")"""),
     md("""**Đọc kết quả.** Baseline tăng đều nhưng chậm dần. DistilBERT chỉ với 8.000 bài đã ngang baseline dùng
 50.000 bài: lợi thế của transfer learning rõ nhất khi có ít dữ liệu có nhãn, đúng tình huống feedback mới về ít."""),
-    md("""## 4. So sánh hai mô hình trên cùng dữ liệu
+    md("""## 4. So sánh ba mô hình trên cùng dữ liệu
 
-Cả hai train trên cùng 107.640 bài, chấm trên cùng validation và test. Latency là **p95 một văn bản trên CPU**
+Cả ba train trên cùng 107.640 bài, chấm trên cùng validation và test. Latency là **p95 một văn bản trên CPU**
 (Apple M3 Pro, đo lại khi chọn champion), vì API phục vụ bằng CPU."""),
     code("""ch = load("champion.json")
 keys = ["val_macro_f1", "test_accuracy", "test_macro_f1", "test_ece", "ood_auroc", "ood_fpr95",
-        "latency_p95_ms", "train_time_s", "model_size_mb"]
-cmp_df = pd.DataFrame({NAMES[m]: {k: ch[f"{m}_{k}"] for k in keys} for m in ("baseline", "distilbert")})
+        "latency_p95_ms", "model_size_mb"]
+cmp_df = pd.DataFrame({NAMES[m]: {k: ch[f"{m}_{k}"] for k in keys} for m in NAMES})
+f1 = cmp_df.loc["test_macro_f1"]
 display(Markdown(f"Champion hiện tại: **{NAMES[ch['champion']]}**. "
-                 f"Chênh test macro-F1: {cmp_df.loc['test_macro_f1'].diff().iloc[-1] * 100:.1f} điểm."))
+                 f"Test macro-F1 của RoBERTa hơn DistilBERT {(f1['RoBERTa'] - f1['DistilBERT']) * 100:.1f} điểm, "
+                 f"hơn baseline {(f1['RoBERTa'] - f1['TF-IDF + LogReg']) * 100:.1f} điểm."))
 show("model_comparison.png", 820)
 cmp_df.style.format(precision=4)"""),
-    md("""**Đọc kết quả.** DistilBERT chính xác hơn và hiệu chỉnh xác suất tốt hơn (sau Temperature Scaling), vẫn nằm
-dưới ngân sách latency CPU 300 ms nên là champion. Đổi lại, nó phát hiện văn bản ngoài miền kém hơn baseline
-(OOD AUROC thấp hơn, FPR@95 cao hơn): mục 8 xem chi tiết."""),
+    md("""**Đọc kết quả.** RoBERTa có F1 cao nhất, phát hiện văn bản ngoài miền tốt nhất và p95 39 ms vẫn dưới ngân sách
+300 ms, nên là **champion**; DistilBERT đứng nhì nên là **challenger**. Hai mô hình có ECE gần bằng nhau
+(0,007). Đổi lại,
+RoBERTa chậm hơn DistilBERT khoảng 2 lần trên CPU và nặng gần gấp đôi."""),
     md("""## 5. Mô hình nhầm ở đâu
 
 Ma trận nhầm lẫn trên tập test, % theo hàng (mỗi hàng là một nhãn thật)."""),
     code("""fs = load("figures_summary.json")
-for m in ("baseline", "distilbert"):
+for m in NAMES:
     c = fs["confusion"].get(m)
     if c:
         display(Markdown(f"**{NAMES[m]}**"))
         display(pd.DataFrame(c["row_pct"], index=c["labels"], columns=c["labels"]).style.format("{:.1%}")
                 .background_gradient(cmap="Blues", vmin=0, vmax=1))"""),
-    code("""show("confusion_matrix_baseline.png", 420)
-show("confusion_matrix_distilbert.png", 420)"""),
-    md("""**Đọc kết quả.** Ở cả hai mô hình, Business và Sci/Tech nhầm sang nhau nhiều nhất: tin về công ty công nghệ
-(IPO, kết quả kinh doanh) nằm giữa hai chủ đề. Sports gần như không nhầm vì từ vựng rất riêng. DistilBERT giảm nhầm
-lẫn ở mọi hàng, rõ nhất ở World."""),
+    code("""for m in NAMES:
+    show(f"confusion_matrix_{m}.png", 420)"""),
+    md("""**Đọc kết quả.** Ở cả ba mô hình, Business và Sci/Tech nhầm sang nhau nhiều nhất: tin về công ty công nghệ
+(IPO, kết quả kinh doanh) nằm giữa hai chủ đề. Sports gần như không nhầm vì từ vựng rất riêng. So với DistilBERT,
+RoBERTa đoán đúng nhiều hơn ở World, Business và Sci/Tech, còn Sports thì ngang nhau."""),
     md("""## 6. Độ tin cậy (calibration)
 
 Đường càng gần đường chéo thì "mô hình nói 80% thì đúng khoảng 80%". ECE là sai lệch trung bình có trọng số."""),
     code("""show("reliability.png", 520)"""),
-    md("""**Đọc kết quả.** Cả hai đều được hiệu chỉnh khá tốt. Baseline hơi thiếu tự tin ở vùng 0,5–0,8.
-DistilBERT có ECE thấp hơn nhưng hơi quá tự tin ở vùng 0,5–0,7; vùng này ít bài nên ảnh hưởng nhỏ lên ECE tổng."""),
+    md("""**Đọc kết quả.** Cả ba đều được hiệu chỉnh khá tốt. Baseline hơi thiếu tự tin ở vùng 0,5–0,8.
+DistilBERT và RoBERTa có ECE thấp hơn (0,007 so với 0,014). DistilBERT hơi quá tự tin ở vùng 0,5–0,7, RoBERTa ở vùng
+dưới 0,5 và quanh 0,85; các vùng này ít bài nên ảnh hưởng nhỏ lên ECE tổng."""),
     md("""## 7. Tỉ lệ tự động và độ chính xác (coverage)
 
 Câu hỏi vận hành: muốn tự định tuyến bao nhiêu phần trăm tin, và chấp nhận độ chính xác bao nhiêu? Phần còn lại
-chuyển người duyệt. Ngưỡng `unknown` đang dùng được chọn trên validation để giữ 95% tin."""),
+chuyển người duyệt. Ngưỡng `unknown` đang dùng được chọn trên validation để giữ 95% tin. Đường cong xếp tin
+theo độ tự tin. RoBERTa từ chối tin
+theo khoảng cách Mahalanobis chứ không theo độ tự tin, nên không có chấm ngưỡng trên đường; hai dòng đầu của bảng lấy số
+đo lúc chọn champion."""),
     code("""cov = pd.DataFrame({NAMES[m]: {
-    "Tự động ở ngưỡng đang dùng": v["coverage_at_threshold"],
-    "Độ chính xác ở ngưỡng đó": v["accuracy_at_threshold"],
+    "Tự động ở ngưỡng đang dùng": ch[f"{m}_test_coverage"],
+    "Độ chính xác ở ngưỡng đó": ch[f"{m}_test_selective_accuracy"],
     **{f"Tự động tối đa để đúng ≥ {float(k):.0%}": x for k, x in v["max_coverage_for_accuracy"].items()},
 } for m, v in fs["coverage"].items()})
 show("coverage.png", 560)
 cov.style.format("{:.1%}")"""),
-    md("""**Đọc kết quả.** Ở ngưỡng đang dùng, cả hai tự định tuyến khoảng 95% tin; DistilBERT đúng 96,2% so với
-94,0% của baseline. Khác biệt lớn hơn khi đòi độ chính xác cao: để đúng ít nhất 97%, DistilBERT vẫn tự động được
-khoảng 92% tin, baseline chỉ còn khoảng 79%. Nghĩa là với cùng chất lượng, DistilBERT để lại ít việc hơn cho
-người duyệt."""),
+    md("""**Đọc kết quả.** Ở ngưỡng đang dùng, cả ba tự định tuyến khoảng 95% tin: RoBERTa đúng 95,9%, DistilBERT 96,2%,
+baseline 94,0%. Đây là điểm RoBERTa thua nhẹ DistilBERT, vì Mahalanobis loại tin lạ chứ không loại tin mà mô
+hình phân vân
+giữa hai chủ đề. Nếu xếp theo độ tự tin, RoBERTa lại tốt nhất: để đúng ít nhất 97%, RoBERTa tự động được khoảng 93% tin,
+DistilBERT 92%, baseline 79%."""),
     md("""## 8. Phát hiện văn bản ngoài miền (OOD)
 
 Đo trên bộ độc lập `src/docclass/resources/ood_samples.txt` (8 nhóm, 58 câu), so với 1.000 bài test trong miền.
@@ -166,13 +175,16 @@ ood_tbl.insert(0, "n", [fs["ood"]["baseline"]["groups"][g]["n"] for g in ood_tbl
 ood_tbl.loc["Tổng (ở ngưỡng phục vụ)"] = [fs["ood"]["baseline"]["n_ood"]] + [
     fs["ood"][m]["flagged_unknown_at_serving_threshold"] for m in fs["ood"]]
 ood_tbl.style.format({c: "{:.0%}" for c in ood_tbl.columns if c != "n"})"""),
-    md("""**Đọc kết quả.** Baseline bắt văn bản ngoài miền tốt hơn: từ lạ không có trong từ điển
-TF-IDF làm độ tin cậy tụt rõ, còn DistilBERT vẫn tự tin với văn bản lạ. DistilBERT để lọt toàn bộ
-nhóm mã nguồn/log và phần lớn chăm sóc khách hàng. Mỗi nhóm chỉ 5–11 câu nên tỉ lệ theo nhóm dao
+    md("""**Đọc kết quả.** RoBERTa bắt tốt nhất: 50/58 câu (86%), so với 66% của baseline và 53% của DistilBERT, nhờ đo
+khoảng cách Mahalanobis tới 4 chủ đề thay vì dựa vào độ tự tin. RoBERTa bắt hết 5 trong 8 nhóm. Điểm yếu còn lại là mã
+nguồn/log (2/6 câu, kém baseline 3/6) và văn phòng/IT (5/8 câu). Mỗi nhóm chỉ 5–11 câu nên tỉ lệ theo nhóm dao
 động lớn; xem như dấu hiệu, không phải số đo chính xác."""),
-    md("""## 9. Công bằng theo chủ đề và nguồn tin (DistilBERT, test)"""),
+    md("""## 9. Công bằng theo chủ đề và nguồn tin (champion RoBERTa, test)
+
+Số của baseline để so sánh: `reports/fairness_baseline.md`."""),
     code("""fair = load("fairness.json")
-display(Markdown(f"Accuracy tổng: **{fair['overall_accuracy']:.4f}**, chênh recall lớn nhất giữa các lớp: "
+display(Markdown(f"Model: **{NAMES[fair['model']]}**. "
+                 f"Accuracy tổng: **{fair['overall_accuracy']:.4f}**, chênh recall lớn nhất giữa các lớp: "
                  f"**{fair['topic_recall_gap']:.4f}**. Nguồn bị cảnh báo (lệch > 5 điểm): "
                  f"{fair['flagged_sources'] or 'không có'}."))
 display(pd.DataFrame(fair["by_topic"]).T[["precision", "recall", "f1", "unknown_rate", "support"]]
@@ -186,11 +198,17 @@ pd.DataFrame(fair["by_source"]).T[["n", "accuracy", "macro_f1", "unknown_rate", 
     {"Tỉ lệ đổi nhãn": "{:.1%}"}).hide(axis="index")"""),
     md("""## 10. Kết luận và giới hạn
 
-- **DistilBERT là champion:** chính xác hơn, hiệu chỉnh tốt hơn và vẫn dưới ngân sách latency CPU.
-- **Điểm yếu chính là phát hiện văn bản ngoài miền**; luật chọn champion hiện chưa xét điều này.
+- **RoBERTa là champion:** F1 cao nhất (0,949), phát hiện văn bản ngoài miền tốt nhất (AUROC 0,975) và p95 39 ms vẫn
+  dưới ngân sách 300 ms trên CPU. DistilBERT là challenger.
+- **Đổi lại:** RoBERTa chậm hơn DistilBERT khoảng 2 lần, và trên phần tin tự định tuyến thì đúng ít hơn một chút
+  (95,9% so với 96,2%).
+- **Điểm yếu còn lại:** mã nguồn và log, chỉ bắt 2/6 câu. Luật chọn champion chỉ xét F1 và độ trễ; khả năng phát hiện
+  ngoài miền được chặn riêng ở bộ test trước triển khai (phải bắt ít nhất 50%).
 - **Baseline C = 8** được chọn vì xác suất đáng tin hơn, đổi lấy một mức F1 không đáng kể.
-- **Giới hạn:** mỗi cấu hình chạy một seed (chênh dưới khoảng 0,002 điểm F1 nên xem là bằng nhau); DistilBERT chưa dò
-  siêu tham số; bộ OOD nhỏ (58 câu); chưa có kiểm định cặp (McNemar hoặc bootstrap) giữa hai mô hình.
+- **Giới hạn:** mỗi cấu hình chạy một seed (chênh dưới khoảng 0,002 điểm F1 nên xem là bằng nhau); DistilBERT và RoBERTa
+  chưa dò siêu tham số; bộ OOD nhỏ (58 câu). Kiểm định McNemar giữa RoBERTa và DistilBERT (p = 0,005) làm trong
+  notebook so
+  sánh 8 mô hình, với một lần train lại DistilBERT (F1 0,944).
 - Danh sách đầy đủ và việc còn lại: `docs/EXPERIMENTS.md`, mục 10."""),
 ]
 

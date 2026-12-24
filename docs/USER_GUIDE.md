@@ -21,9 +21,9 @@ Thứ tự khởi động: `mlflow` (healthy) → `trainer` (chạy `scripts/run
 | `FORCE_TRAIN` | `0` | `1` để train lại dù đã có `models/champion.json` |
 | `SKIP_DISTILBERT` | `0` | `1` để chỉ train baseline (demo nhanh) |
 | `DISTILBERT_ARGS` | rỗng | ghi đè params, vd `--train-sample 2000 --max-length 64` |
-| `MODEL_NAME` | rỗng (champion) | `baseline` hoặc `distilbert` để ép API dùng model đó |
+| `MODEL_NAME` | rỗng (champion) | `baseline`, `distilbert` hoặc `roberta` để ép API dùng model đó |
 | `MLFLOW_MODEL_URI` | rỗng | vd `models:/agnews-classifier@champion` để API nạp từ registry |
-| `INFERENCE_DEVICE` | tự chọn | `cpu` / `cuda` cho DistilBERT khi phục vụ |
+| `INFERENCE_DEVICE` | tự chọn | `cpu` / `cuda` cho DistilBERT, RoBERTa khi phục vụ |
 | `OOD_THRESHOLD` | lấy từ metadata | ghi đè ngưỡng OOD khi chạy |
 | `ADMIN_TOKEN` | rỗng | bật xác thực header `X-Admin-Token` cho `/admin/reload` (scheduler tự gửi) |
 | `DRIFT_WINDOW`, `DRIFT_EVERY` | 500, 50 | kích thước cửa sổ drift và tần suất tính lại |
@@ -98,10 +98,12 @@ curl -X POST localhost:8000/admin/reload
 
 Hoặc trên MLflow gán lại alias `champion` cho version cũ và chạy API với `MLFLOW_MODEL_URI=models:/agnews-classifier@champion`.
 
-## 5. Kịch bản demo (khoảng 10 phút)
+## 5. Tự chạy thử các tính năng
+
+> Đây là các bước để tự khám phá hệ thống. Kịch bản cho buổi thuyết trình là [DEMO_SCRIPT.md](DEMO_SCRIPT.md); trong buổi đó **không** chạy bước 6 dưới đây, vì sẽ fine-tune RoBERTa trên CPU.
 
 1. `dvc dag` và `reports/data_quality.md`: pipeline DataOps, các check pandera, số bài bị loại.
-2. MLflow: so sánh baseline với DistilBERT (accuracy, độ trễ, kích thước); Model Registry `agnews-classifier` với alias `champion` / `challenger`.
+2. MLflow: so sánh RoBERTa, DistilBERT và baseline (accuracy, độ trễ, kích thước); Model Registry `agnews-classifier` với alias `champion` / `challenger`.
 3. Trang http://localhost:8000/demo: dán một tin thể thao → Sports, `sports-desk`; bấm *Explain* để thấy từ quyết định. Dán công thức nấu ăn → `unknown`.
 4. `make simulate` rồi `make simulate-ood`: tỉ lệ unknown trên Grafana tăng, alert `HighOutOfDomainRate` bật sau khoảng 1 phút. Chỉ panel độ trễ request và độ trễ model.
 5. `make simulate-drift`: `curl localhost:8000/drift` báo `drift_detected: true`, alert `DriftDetected`.

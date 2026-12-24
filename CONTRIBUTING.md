@@ -7,7 +7,7 @@
 | Thành viên | Vai trò | Phụ trách chính | Thư mục/file |
 |---|---|---|---|
 | Lê Dũng Ngọc | Data Engineer | Ingestion AG News, làm sạch văn bản, che PII, data quality checks, EDA | `src/docclass/data.py`, `text.py`, `validation.py`, `tests/test_data_quality.py`, `tests/test_text.py`, `notebooks/` |
-| Hớn Vĩ Dân (@honvidan) | ML Engineer | TF-IDF baseline, phân cấp, DistilBERT, MLflow, đánh giá, ngưỡng OOD | `models.py`, `train.py`, `transformer.py`, `evaluate.py`, `ood.py`, `tests/test_model_validation.py` |
+| Hớn Vĩ Dân (@honvidan) | ML Engineer | TF-IDF baseline, phân cấp, DistilBERT, RoBERTa, MLflow, đánh giá, ngưỡng OOD | `models.py`, `train.py`, `transformer.py`, `evaluate.py`, `ood.py`, `tests/test_model_validation.py` |
 | Minh Trường | MLOps / Backend | FastAPI, feedback + retrain, Docker, Compose, CI/CD | `api/`, `feedback.py`, `retrain.py`, `Dockerfile`, `docker-compose.yml`, `.github/workflows/` |
 | Thắng Lợi | Monitoring & Responsible AI | Prometheus, Grafana, alert, text drift, LIME, fairness, tài liệu | `monitoring/`, `drift.py`, `explain.py`, `fairness.py`, `docs/` |
 
@@ -20,9 +20,9 @@ Mỗi người trình bày một khối slide liền nhau rồi demo phần mìn
 | Thứ tự | Thành viên | Slide | Nội dung | Demo |
 |---|---|---|---|---|
 | 1 | Lê Dũng Ngọc | 1–5 | A. Bài toán, use case, chỉ số; DataOps | DVC DAG, báo cáo chất lượng dữ liệu |
-| 2 | Hớn Vĩ Dân | 6–10 | B. Kiến trúc, công nghệ, trade-off; model, champion/challenger, thực nghiệm | MLflow run và Registry |
-| 3 | Minh Trường | 11–15 | Serving, continuous training; D. Test và CI/CD; F. Tài liệu | `/demo`, retrain từ feedback, GitHub Actions |
-| 4 | Thắng Lợi | 16–20 | Giám sát; E. AI có trách nhiệm; hạn chế, kết quả, hỏi đáp | OOD và drift trên Grafana, Prometheus |
+| 2 | Hớn Vĩ Dân | 6–13 | B. Kiến trúc, công nghệ, trade-off; model, champion/challenger, thực nghiệm | MLflow run và Registry |
+| 3 | Minh Trường | 14–18 | Serving, tìm kiếm và cụm chủ đề, continuous training; D. Test và CI/CD; F. Tài liệu | `/demo`, kết quả retrain đã chạy trước, GitHub Actions |
+| 4 | Thắng Lợi | 19–25 | Giám sát; E. AI có trách nhiệm; hạn chế, kết quả, hỏi đáp | OOD và drift trên Grafana, Prometheus |
 
 ## 2. Kế hoạch 4 tuần
 

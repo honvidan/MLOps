@@ -1,4 +1,4 @@
-# Siêu tham số chuẩn (Full Benchmark): cả Baseline và DistilBERT học trên CÙNG 100% tập train đã làm sạch
+# Siêu tham số chuẩn (Full Benchmark): cả Baseline, DistilBERT và RoBERTa học trên CÙNG 100% tập train đã làm sạch
 # (~107.640 bài) và chấm trên CÙNG 100% tập validation (~11.960 bài) + tập test chuẩn 7.600 bài.
 # Chạy trên máy chỉ có CPU (vẫn đối xứng 8.000 bài cho cả 2 model): PARAMS_FILE=params.cpu.yaml dvc repro
 
