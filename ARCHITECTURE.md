@@ -215,7 +215,7 @@ Thứ tự khởi động: `mlflow` healthy → `trainer` hoàn tất → `api` 
 flowchart LR
   PUSH["push / pull request"] --> LINT["lint<br/>ruff"]
   LINT --> TEST["test<br/>dvc repro (params.ci.yaml,<br/>DistilBERT tí hon) + pytest + coverage"]
-  LINT --> DOCKER["docker<br/>build image, train baseline,<br/>smoke test /predict /explain OOD /metrics"]
+  TEST --> DOCKER["docker<br/>build image, train baseline,<br/>smoke test /predict /explain OOD /metrics"]
   DOCKER -->|chỉ khi push vào main| GHCR["push image lên GHCR"]
   CRON["cron thứ Hai 02:00 UTC<br/>hoặc bấm tay"] --> RETRAIN["retrain.yml<br/>baseline đủ dữ liệu (lịch) hoặc DistilBERT CPU (bấm tay),<br/>model validation, upload models + reports"]
 ```

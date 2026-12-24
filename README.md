@@ -256,7 +256,7 @@ Dashboard Grafana có p50/p95/p99 theo endpoint, độ trễ model theo tên mod
 136 test, coverage khoảng 85%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler, thí nghiệm và biểu đồ, semantic search, cụm chủ đề, chủ đề con trong feedback.
 
 GitHub Actions:
-- [`ci.yml`](.github/workflows/ci.yml): `lint` (ruff), sau đó chạy song song `test` (cài torch CPU, `dvc repro` với `params.ci.yaml` và DistilBERT tí hon, pytest + coverage, upload báo cáo) và `docker` (build image, train baseline trong container, smoke test `/predict`, `/explain`, OOD, `/metrics`; đẩy image lên GHCR khi push vào `main`).
+- [`ci.yml`](.github/workflows/ci.yml): `lint` (ruff), sau đó `test` (cài torch CPU, `dvc repro` với `params.ci.yaml` và DistilBERT tí hon, pytest + coverage, upload báo cáo), đạt rồi mới tới `docker` (build image, train baseline trong container, smoke test `/predict`, `/explain`, OOD, `/metrics`; đẩy image lên GHCR khi push vào `main`).
 - [`retrain.yml`](.github/workflows/retrain.yml): **kiểm tra tái lập** hằng tuần (thứ Hai 02:00 UTC), train lại baseline trên đủ dữ liệu, chọn champion, model validation; bấm tay với `mode=distilbert-cpu` để fine-tune DistilBERT thật trên CPU. Continuous training thật (học từ feedback) chạy trong hệ thống ở `scheduler.py`, xem mục 7.
 
 ## 10. AI có trách nhiệm
