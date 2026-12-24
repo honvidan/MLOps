@@ -1,0 +1,98 @@
+{
+  "pair": [
+    "roberta",
+    "distilbert"
+  ],
+  "all": {
+    "rows": 7600,
+    "roberta_accuracy": 0.9492105263157895,
+    "distilbert_accuracy": 0.9435526315789474,
+    "roberta_macro_f1": 0.9492107673308601,
+    "distilbert_macro_f1": 0.9435522064895978,
+    "mcnemar": {
+      "both_correct": 7078,
+      "only_a": 136,
+      "only_b": 93,
+      "both_wrong": 293,
+      "p_value": 0.005397695612886754
+    },
+    "macro_f1_diff_ci95": [
+      0.001760698887865894,
+      0.00970016023107007
+    ]
+  },
+  "accuracy_at_coverage": {
+    "0.80": {
+      "roberta": 0.9856907894736842,
+      "distilbert": 0.9851973684210527
+    },
+    "0.90": {
+      "roberta": 0.9770467836257309,
+      "distilbert": 0.9732456140350877
+    },
+    "0.95": {
+      "roberta": 0.9657894736842105,
+      "distilbert": 0.9634349030470915
+    },
+    "1.00": {
+      "roberta": 0.9492105263157895,
+      "distilbert": 0.9435526315789474
+    }
+  },
+  "near_duplicates": {
+    "0.9": {
+      "rows": 602,
+      "share": 0.07921052631578947,
+      "without_them": {
+        "rows": 6998,
+        "roberta_accuracy": 0.9501286081737639,
+        "distilbert_accuracy": 0.944698485281509,
+        "roberta_macro_f1": 0.9494845561062426,
+        "distilbert_macro_f1": 0.943995552331399,
+        "mcnemar": {
+          "both_correct": 6525,
+          "only_a": 124,
+          "only_b": 86,
+          "both_wrong": 263,
+          "p_value": 0.010500559190189381
+        }
+      }
+    },
+    "0.8": {
+      "rows": 1003,
+      "share": 0.13197368421052633,
+      "without_them": {
+        "rows": 6597,
+        "roberta_accuracy": 0.9514931029255722,
+        "distilbert_accuracy": 0.9458844929513415,
+        "roberta_macro_f1": 0.9506184974014809,
+        "distilbert_macro_f1": 0.9449400388813939,
+        "mcnemar": {
+          "both_correct": 6160,
+          "only_a": 117,
+          "only_b": 80,
+          "both_wrong": 240,
+          "p_value": 0.010140042347625581
+        }
+      }
+    },
+    "0.7": {
+      "rows": 1372,
+      "share": 0.18052631578947367,
+      "without_them": {
+        "rows": 6228,
+        "roberta_accuracy": 0.951509312780989,
+        "distilbert_accuracy": 0.9458895311496468,
+        "roberta_macro_f1": 0.9502642746003865,
+        "distilbert_macro_f1": 0.9445156293154057,
+        "mcnemar": {
+          "both_correct": 5816,
+          "only_a": 110,
+          "only_b": 75,
+          "both_wrong": 227,
+          "p_value": 0.012220636571466615
+        }
+      }
+    }
+  }
+}

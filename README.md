@@ -32,7 +32,7 @@ Bối cảnh doanh nghiệp, use case, yêu cầu chức năng / phi chức năn
 | Model | Macro-F1 trên test | ≥ 0,90 (RoBERTa đạt 0,949, baseline 0,919) |
 | Model | F1 lớp thấp nhất | ≥ 0,85 |
 | Model | Phát hiện văn bản ngoài miền (58 mẫu không phải tin tức) | AUROC ≥ 0,8 (RoBERTa đạt 0,975) |
-| Hệ thống | p95 độ trễ `/predict` | < 250 ms (RoBERTa, CPU), cảnh báo `HighLatencyP95` |
+| Hệ thống | p95 độ trễ `/predict` | < 250 ms (RoBERTa trên CPU: 39 ms ở M3 Pro, nhưng 290 ms ở Colab, tức **chưa đạt trên CPU yếu**), cảnh báo `HighLatencyP95` |
 | Hệ thống | Tỉ lệ lỗi 5xx | < 5% |
 | Vận hành | Tỉ lệ dự đoán bị người dùng sửa | ≤ 10% / giờ, cảnh báo `HighCorrectionRate` |
 
@@ -86,7 +86,7 @@ Chi tiết thiết kế và trade-off: [ARCHITECTURE.md](ARCHITECTURE.md).
 │   ├── predictor.py, model_io.py   # nạp champion (local hoặc từ registry) và phục vụ
 │   └── fairness.py, feedback.py, text.py, evaluate.py, params.py, config.py
 ├── api/                      # FastAPI: endpoint, Prometheus metrics, trang /demo
-├── tests/                    # 120 test: data quality, model, API, retrain, DistilBERT, RoBERTa, scheduler, search
+├── tests/                    # 125 test: data quality, model, API, retrain, DistilBERT, RoBERTa, scheduler, search
 ├── monitoring/               # prometheus.yml, alert_rules.yml, alertmanager.yml, grafana/
 ├── notebooks/                # train_distilbert_colab.ipynb (GPU)
 ├── scripts/                  # run_pipeline.sh, simulate_traffic.py, build_dashboard.py, make_tiny_distilbert.py
@@ -111,7 +111,7 @@ dvc repro                # download → prepare → validate → train_baseline 
 dvc dag                  # xem DAG
 dvc metrics show         # bảng metric của mọi stage
 make mlflow-ui           # http://localhost:5000
-make test                # 120 test
+make test                # 125 test
 make serve               # http://localhost:8000/docs và /demo
 ```
 
@@ -198,16 +198,19 @@ Ba model học trên cùng tập train (107.640 bài) và được chấm trên 
 
 Kết quả (train trên Colab GPU T4, 20–22/12/2026; độ trễ đo trên CPU Apple M3 Pro, `batch_size=1`; bảng gốc ở [`reports/model_comparison.md`](reports/model_comparison.md)):
 
-| Model | Vai trò | Val macro-F1 | Test accuracy | Test macro-F1 | ECE | OOD AUROC | p95 / tin (CPU) |
-|---|---|---|---|---|---|---|---|
-| RoBERTa (2 epoch) | **champion** | 0,949 | 0,949 | **0,949** | 0,007 | 0,975 | 39,0 ms |
-| DistilBERT (2 epoch) | challenger | 0,944 | 0,943 | 0,943 | 0,007 | 0,883 | 19,9 ms |
-| TF-IDF + LogReg | mốc so sánh | 0,922 | 0,920 | 0,919 | 0,014 | 0,952 | 0,3 ms |
+| Model | Vai trò | Val macro-F1 | Test accuracy | Test macro-F1 | ECE | OOD AUROC (cách chấm) | Coverage | Đúng trên phần tự quyết | p95 / tin (CPU) | Train |
+|---|---|---|---|---|---|---|---|---|---|---|
+| RoBERTa (2 epoch) | **champion** | 0,949 | 0,949 | **0,949** | 0,007 | 0,975 (Mahalanobis) | 95,0% | 95,9% | 39,0 ms | 1.359 s (T4) |
+| DistilBERT (2 epoch) | challenger | 0,944 | 0,943 | 0,943 | 0,007 | 0,883 (độ tự tin) | 95,4% | 96,2% | 19,9 ms | 644 s (T4) |
+| TF-IDF + LogReg | mốc so sánh | 0,922 | 0,920 | 0,919 | 0,014 | 0,952 (độ tự tin) | 95,0% | 94,0% | 0,3 ms | 76 s (CPU) |
 
 - RoBERTa có val macro-F1 cao nhất và nằm trong ngân sách độ trễ, nên được chọn làm champion theo luật trên.
 - RoBERTa bắt được 50/58 văn bản ngoài miền ở ngưỡng phục vụ, nhờ khoảng cách Mahalanobis tới 4 chủ đề. DistilBERT và baseline vẫn dùng độ tự tin lớn nhất. Điểm yếu còn lại là mã nguồn và log: chỉ bắt 2/6 câu.
-- Đổi lại, RoBERTa chậm hơn DistilBERT khoảng 2 lần trên CPU, và trên phần tin máy tự quyết thì đúng ít hơn một chút (95,9% so với 96,2%).
-- Chưa đo trên máy chủ x86, nên đo lại trên máy đích khi triển khai.
+- **Mức hơn 0,006 F1 không phải do may rủi khi lấy mẫu test:** McNemar trên 7.600 bài cho p = 0,005 (136 bài chỉ RoBERTa đúng, 93 bài chỉ DistilBERT đúng). Mỗi model mới có một seed. Xem [`reports/significance.md`](reports/significance.md).
+- **Hai cột OOD và "tự quyết" chưa so ngang được** vì cách chấm khác nhau. Khi cùng chấm bằng độ tự tin ở coverage 95%, RoBERTa đúng 96,6%, DistilBERT 96,3%. Khi cùng dùng Mahalanobis, RoBERTa bắt 88% văn bản ngoài miền, DistilBERT 76%; nhưng nếu cùng dùng độ tự tin thì RoBERTa lại kém hơn (48% so với 53%).
+- **Đánh đổi thật ở cấu hình đang chạy:** Mahalanobis bắt văn bản lạ tốt hơn nhưng không lọc tin nằm giữa hai chủ đề, nên phần tự quyết của RoBERTa đúng ít hơn DistilBERT (95,9% so với 96,2%).
+- RoBERTa chậm hơn khoảng 2 lần trên CPU. Trên CPU Colab, p95 là 290 ms so với 146 ms: dưới ngân sách chọn champion (300 ms) nhưng vượt mục tiêu 250 ms. Phải đo lại trên máy đích; chưa có load test đồng thời.
+- Chi tiết và các giới hạn: [docs/EXPERIMENTS.md, mục 12](docs/EXPERIMENTS.md#12-roberta-và-distilbert-kiểm-định-và-giới-hạn-của-so-sánh).
 
 ![Confusion matrix của RoBERTa](reports/figures/confusion_matrix_roberta.png)
 
@@ -246,7 +249,7 @@ Dashboard Grafana có p50/p95/p99 theo endpoint, độ trễ model theo tên mod
 
 ## 9. Kiểm thử và CI/CD
 
-120 test, coverage khoảng 85%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler, thí nghiệm và biểu đồ, semantic search, cụm chủ đề, chủ đề con trong feedback.
+125 test, coverage khoảng 85%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler, thí nghiệm và biểu đồ, semantic search, cụm chủ đề, chủ đề con trong feedback.
 
 GitHub Actions:
 - [`ci.yml`](.github/workflows/ci.yml): `lint` (ruff), sau đó chạy song song `test` (cài torch CPU, `dvc repro` với `params.ci.yaml` và DistilBERT tí hon, pytest + coverage, upload báo cáo) và `docker` (build image, train baseline trong container, smoke test `/predict`, `/explain`, OOD, `/metrics`; đẩy image lên GHCR khi push vào `main`).

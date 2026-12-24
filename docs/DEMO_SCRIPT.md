@@ -49,7 +49,7 @@ Mỗi người trình bày **một khối liền nhau**: slide của mình rồi
 |---|---|---|---|---|---|
 | 0:00–4:30 | Lê Dũng Ngọc | 1–5 | Giới thiệu; bối cảnh 5.000 tin/ngày, use case, chỉ số 3 cấp; DataOps (loại 400 bài lỗi, pandera chặn pipeline) | Bước 1 | A, C |
 | 4:30–9:30 | Hớn Vĩ Dân | 6–13 | Kiến trúc 4 luồng, công nghệ, trade-off; RoBERTa 0,949 so với DistilBERT 0,943 và baseline 0,919, luật champion; thí nghiệm, so sánh 8 model, ma trận nhầm lẫn, bản đồ câu | Bước 2 | B, C |
-| 9:30–15:00 | Minh Trường | 14–18 | Đường đi của 1 request; semantic search và 98 cụm chủ đề; continuous training; 120 test, CI/CD | Bước 3, 4, 5 | C, D, F |
+| 9:30–15:00 | Minh Trường | 14–18 | Đường đi của 1 request; semantic search và 98 cụm chủ đề; continuous training; 125 test, CI/CD | Bước 3, 4, 5 | C, D, F |
 | 15:00–20:00 | Thắng Lợi | 19–25 | 11 cảnh báo, 4 nhóm metric; fairness, LIME, PII, đạo đức; hạn chế đã đo; kết quả; mời hỏi đáp | Bước 6, 7 | C, E |
 
 **Nếu bị chậm giờ:** slide 3, 7 và 10 mỗi slide chỉ nói 20 giây; bỏ qua slide 23 (ảnh demo dự phòng); bỏ demo bước 5.
@@ -100,15 +100,17 @@ Mọi thành viên phải trả lời được câu hỏi về mọi phần; c�
 | Câu hỏi | Ý chính để trả lời | Người trả lời chính |
 |---|---|---|
 | Vì sao cần ML, không dùng luật từ khoá? | Một hãng tin đưa mọi chủ đề; từ khoá trùng giữa chủ đề ("Apple" ở Business và Sci/Tech); có sẵn 120.000 bài gán nhãn | Lê Dũng Ngọc |
-| Làm sao biết không có rò rỉ train/test? | Loại 32 bài train trùng test; pandera kiểm tra leakage = 0; tập test 7.600 bài giữ nguyên | Lê Dũng Ngọc |
-| Vì sao chọn RoBERTa khi chậm hơn DistilBERT? | Bài toán ưu tiên độ chính xác; F1 0,949 so với 0,943; p95 39 ms trên CPU vẫn xa ngưỡng 300 ms; luật champion quyết định bằng số đo | Hớn Vĩ Dân |
+| Làm sao biết không có rò rỉ train/test? | Loại 32 bài train trùng test (khớp chính xác sau khi chuẩn hoá); pandera kiểm tra leakage = 0. Có 13% bài test **gần** giống bài train (cùng tin, hãng khác đăng); bỏ chúng thì F1 không giảm (0,951) và RoBERTa vẫn hơn | Lê Dũng Ngọc |
+| Vì sao chọn RoBERTa khi chậm hơn DistilBERT? | Bài toán ưu tiên độ chính xác; F1 0,949 so với 0,943, McNemar p = 0,005 nên không phải do may rủi. p95 39 ms trên máy demo; trên CPU Colab là 290 ms, vượt mục tiêu 250 ms, nên máy yếu thì cần GPU hoặc dùng DistilBERT | Hớn Vĩ Dân |
+| Phần máy tự quyết, DistilBERT đúng hơn (96,2% so với 95,9%), sao vẫn chọn RoBERTa? | Coverage gần như nhau (95,4% và 95,0%), khác ở cách chấm: DistilBERT loại tin có độ tự tin thấp, RoBERTa loại tin xa mọi chủ đề. Cùng chấm bằng độ tự tin ở coverage 95% thì RoBERTa 96,6%, DistilBERT 96,3%. Nhóm đổi 0,3 điểm này lấy khả năng bắt văn bản lạ (50/58 so với 31/58) | Hớn Vĩ Dân |
+| So OOD như vậy có công bằng không? | Bảng chính thì chưa, vì cách chấm khác nhau. Cùng Mahalanobis: RoBERTa bắt 88%, DistilBERT 76%. Cùng độ tự tin: RoBERTa 48%, DistilBERT 53%. Lợi thế chủ yếu đến từ Mahalanobis | Hớn Vĩ Dân |
 | Gõ thêm "Tech Tech" vào câu Apple thì nhãn đổi, sao vậy? | Câu này vốn gần ranh giới Business và Sci/Tech (slide 13), thêm từ là bị kéo sang. Đo trên 1.834 tin: 2,3% số lần chèn từ khoá làm lật sang nhãn sai. Hướng cải thiện: chuyển người duyệt khi hai nhãn sát điểm, bắt được khoảng một nửa số tin bị lật | Hớn Vĩ Dân |
 | RoBERTa còn để lọt văn bản ngoài miền nào? | Bắt 50/58 câu; yếu nhất là mã nguồn và log, chỉ bắt 2/6, nên câu SQL trong demo ra `unknown` không có nghĩa là mã nào cũng bắt được | Hớn Vĩ Dân |
 | OOD làm thế nào khi không có dữ liệu OOD lúc train? | RoBERTa đo khoảng cách Mahalanobis tới 4 chủ đề, ngưỡng chọn trên tập val để giữ 95% tin trong miền; cộng luật văn bản rỗng. DistilBERT và baseline dùng độ tự tin | Hớn Vĩ Dân |
 | Retrain có làm model tệ đi không? | Promote có điều kiện trên tập test cố định, không lớp nào tụt quá 2% F1; bản cũ lưu ở `models/archive/` và MLflow | Minh Trường |
-| Feedback bị đầu độc thì sao? | 4 lớp: cổng `verified`, đồng thuận ≥ 0,67 và gộp spam, cách ly mẫu trùng test, gate trước khi promote | Minh Trường |
-| Có drift nhưng không có nhãn thì sao? | Chỉ cảnh báo, không retrain, vì retrain không có nhãn mới không sửa được model | Thắng Lợi |
+| Feedback bị đầu độc thì sao? | Lớp chặn chính là gate trước khi promote; thêm gộp spam, đồng thuận ≥ 0,67 khi cùng một bài có nhiều nhãn, cách ly mẫu trùng test. Cổng duyệt `verified` có sẵn nhưng **bản demo đang để mở**, khi chạy thật phải đặt `FEEDBACK_DEFAULT_VERIFIED=0` và chặn người gọi tự đặt `verified` | Minh Trường |
+| Có drift nhưng không có nhãn thì sao? | Chỉ cảnh báo, không retrain, vì retrain không có nhãn mới không sửa được model. Đo bằng PSI và Jensen-Shannon, nên không thấy được concept drift thuần tuý; việc đó dựa vào tỉ lệ người dùng sửa nhãn | Thắng Lợi |
 | Scale thế nào? | API gần như không trạng thái; nhiều replica cần PostgreSQL cho feedback và Redis cho cache, drift | Minh Trường |
-| CI/CD kiểm tra gì? | Lint; DVC pipeline với DistilBERT tí hon + 120 test; build image, train baseline trong container, smoke test; đẩy image lên GHCR | Minh Trường |
+| CI/CD kiểm tra gì? | Lint; DVC pipeline với DistilBERT tí hon + 125 test; build image, train baseline trong container, smoke test; đẩy image lên GHCR | Minh Trường |
 | Công bằng gì với bài toán tin tức? | Chất lượng không đều giữa lớp và nguồn tin; baseline học lối tắt "AFP", RoBERTa gần như không lệch AFP; đổi giới tính trong câu làm 0,2% tin đổi nhãn (baseline 0,6%) | Thắng Lợi |
 | Bảo vệ dữ liệu cá nhân thế nào? | Che email, số điện thoại, URL, số thẻ từ bước prepare; không log nội dung; còn thiếu NER cho tên riêng | Thắng Lợi |

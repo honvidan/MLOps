@@ -136,7 +136,7 @@ Cột latency và throughput ở bảng trên lấy từ lúc train trên Colab.
 
 Hai lần đo chênh nhau dưới 4%. DistilBERT trên CPU chậm khoảng 2 lần so với GPU T4 nhưng vẫn thấp hơn nhiều so với ngân sách 300 ms, nên giữ vai trò champion (registry: distilbert v1 `@champion`, baseline v2 `@challenger`, không đổi). `reports/model_comparison.md` ghi kết quả lần 2. p95 gần gấp đôi p50, có thể do macOS đưa một số lần chạy sang nhân tiết kiệm điện. Máy chủ x86 phổ thông chạy Docker sẽ chậm hơn M3 Pro, nên khi triển khai cần đo lại trên máy đích.
 
-Với 7.600 bài test, khoảng tin cậy 95% của accuracy vào khoảng **±0,5 điểm**. DistilBERT cao hơn baseline **2,3 điểm**, vượt mức nhiễu này. Chưa làm kiểm định cặp (McNemar).
+Với 7.600 bài test, khoảng tin cậy 95% của accuracy vào khoảng **±0,5 điểm**. DistilBERT cao hơn baseline **2,3 điểm**, vượt mức nhiễu này. Kiểm định cặp giữa RoBERTa và DistilBERT ở mục 12.
 
 ### F1 từng lớp của DistilBERT (test)
 
@@ -199,7 +199,7 @@ Chạy lại phiên bản 1 trên Colab T4 ngày 20/12 (cùng code, cùng seed 4
 | Không nạp được DistilBERT từ registry trên máy không có CUDA: `python_model.pkl` (268 MB) chứa cả mô hình với tensor trên CUDA, nên `mlflow.pyfunc.load_model("models:/agnews-classifier@champion")` lỗi khi unpickle. API mặc định đọc `models/champion.json` nên không bị ảnh hưởng; `MLFLOW_MODEL_URI` thì có | Cần sửa `DistilBertPyfunc` để không pickle `clf`, rồi log lại model (không cần train lại) |
 | `tests/test_api.py::test_predict_out_of_domain` fail khi champion là DistilBERT: chuỗi vô nghĩa được đoán `Sci/Tech` với độ tự tin 0,97. DistilBERT không có kiểm tra tỷ lệ OOV theo từ vựng như TF-IDF. Pass khi `MODEL_NAME=baseline` | Cần thêm tín hiệu OOD cho DistilBERT hoặc sửa test |
 | Bộ OOD chỉ khoảng 60 câu, nên AUROC dao động lớn | Nên mở rộng bằng dữ liệu thật (ví dụ các nhóm 20 Newsgroups không trùng chủ đề AG News) |
-| Chưa có kiểm định cặp giữa hai mô hình | Thêm McNemar hoặc bootstrap |
+| Chưa có kiểm định cặp giữa hai mô hình | **Đã xong** (24/12/2026) cho RoBERTa và DistilBERT: McNemar p = 0,005, xem mục 12. Vẫn thiếu nhiều seed |
 | Chưa so sánh BERT-base, RoBERTa trong cùng pipeline | Cần tách chỗ lưu mô hình theo checkpoint |
 | Chưa có phân tích lỗi thủ công trên các bài DistilBERT đoán sai | Cần làm |
 | Biểu đồ còn thiếu: đường ROC cho OOD, và các biểu đồ của DistilBERT champion | **Đã xong** (21/12/2026): thêm `ood.png` (ROC + theo nhóm) và đường DistilBERT ở mục 4–5 |
@@ -213,3 +213,81 @@ INFERENCE_DEVICE=cpu python -m docclass.champion   # với rebenchmark_on_select
 INFERENCE_DEVICE=cpu python -m docclass.fairness
 dvc commit train_baseline train_distilbert select fairness
 ```
+
+## 12. RoBERTa và DistilBERT: kiểm định và giới hạn của so sánh
+
+Tái lập: `python -m docclass.significance` (khoảng 1 phút, không cần model hay GPU), kết quả ở [`reports/significance.md`](../reports/significance.md).
+
+**Nguồn số liệu.** Xác suất trên 7.600 bài test của cả hai model lấy từ notebook so sánh 8 model (Colab T4, 22/12/2026), lưu ở `reports/predictions/`. RoBERTa đúng là model đang phục vụ (cùng macro-F1 0,9492). DistilBERT ở đây là **lần train lại ngày 22/12** (0,9436), không phải bản challenger ngày 20/12 (0,9428), vì bản đó không lưu dự đoán từng bài.
+
+### Chênh lệch F1 có phải do ngẫu nhiên?
+
+| | DistilBERT đúng | DistilBERT sai |
+|---|---|---|
+| **RoBERTa đúng** | 7.078 | 136 |
+| **RoBERTa sai** | 93 | 293 |
+
+McNemar: **p = 0,0054**. Hiệu macro-F1 là 0,0057, khoảng 95% từ 0,0018 đến 0,0097. RoBERTa hơn thật nhưng mức hơn nhỏ. Kiểm định này chỉ tính sai số do lấy mẫu bài test, **chưa tính dao động giữa các seed**: mỗi cấu hình mới chạy một seed (hai lần train DistilBERT lệch nhau 0,0008).
+
+### Vì sao phần tự quyết của DistilBERT lại đúng hơn?
+
+| Ngưỡng đang phục vụ | Cách chấm | Coverage | Đúng trên phần tự quyết | Tự quyết đúng / 7.600 | Tự quyết sai |
+|---|---|---|---|---|---|
+| RoBERTa | Mahalanobis | 95,0% | 95,9% | 6.926 | 293 |
+| DistilBERT | Độ tự tin | 95,4% | 96,2% | 6.977 | 274 |
+
+Coverage không giải thích được chênh lệch này: DistilBERT nhỉnh hơn ở cả hai cột. Nguyên nhân là cách chấm. Độ tự tin loại những tin nằm giữa hai chủ đề, tức là đúng những tin dễ sai; Mahalanobis loại những bài xa mọi chủ đề, mà tin lưỡng lự thì không xa. Khi chấm cả hai bằng độ tự tin:
+
+| Coverage | RoBERTa | DistilBERT |
+|---|---|---|
+| 80% | 98,57% | 98,52% |
+| 90% | 97,70% | 97,32% |
+| 95% | 96,58% | 96,34% |
+| 100% | 94,92% | 94,36% |
+
+RoBERTa bằng hoặc hơn ở mọi mức. Hướng cải thiện: chuyển người duyệt khi bài xa mọi chủ đề **hoặc** độ tự tin thấp. Cách này chưa cài và chưa đo; coverage sẽ giảm.
+
+### OOD chấm cùng một cách
+
+Tỉ lệ văn bản ngoài miền bắt được khi giữ khoảng 95% tin thật ([`reports/ood_methods.csv`](../reports/ood_methods.csv), cùng notebook):
+
+| Cách chấm | RoBERTa, 58 câu | DistilBERT, 58 câu | RoBERTa, 4 nguồn ngoài | DistilBERT, 4 nguồn ngoài |
+|---|---|---|---|---|
+| Độ tự tin | 48,3% | **53,4%** | 28,8% | **37,7%** |
+| Mahalanobis | **87,9%** | 75,9% | **86,3%** | 66,6% |
+
+4 nguồn ngoài là câu hỏi trợ lý ảo, ngân hàng, đánh giá quán ăn và đề lập trình, mỗi nguồn 300 câu, dùng để chọn cách chấm. Phần lớn lợi thế OOD của RoBERTa trong bảng chính đến từ Mahalanobis, không phải từ kiến trúc: nếu chỉ dùng độ tự tin, RoBERTa còn kém DistilBERT. Dùng cùng Mahalanobis thì RoBERTa vẫn hơn. Bộ 58 câu nhỏ, mỗi câu đổi kết quả 1,7 điểm. Chưa đo TF-IDF với Mahalanobis.
+
+### Thời gian train và độ trễ
+
+| | RoBERTa | DistilBERT | Nguồn |
+|---|---|---|---|
+| Train, Colab T4, 2 epoch | 1.359 s | 699 s (22/12), 644 s (20/12) | `result.json` của notebook, `metrics_distilbert.json` |
+| p50 / p95, CPU Apple M3 Pro | 21,4 / 39,0 ms | 10,6 / 19,9 ms | `reports/model_comparison.md` |
+| p50 / p95, CPU của Colab | 181 / **290 ms** | 91 / 146 ms | `result.json` của notebook |
+
+Trên CPU Colab, RoBERTa chỉ vừa lọt ngân sách chọn champion (300 ms) và **vượt mục tiêu 250 ms** (NFR-01, cảnh báo `HighLatencyP95`). Số 39 ms chỉ đúng cho máy demo. Mọi số trên là một request mỗi lần: chưa có load test đồng thời, và chưa đo độ trễ GPU của hai model trên cùng một máy.
+
+### Ví dụ hai model bất đồng
+
+| Bài test | Nhãn thật | RoBERTa | DistilBERT |
+|---|---|---|---|
+| #4751 *Dow Chemical reports 86 percent increase in profit…* | Business | Business (99%) | World (76%) |
+| #7326 *EA Signs Five-Year Exclusive NFL Deal…* | Sports | Sports (91%) | Sci/Tech (87%) |
+| #6145 *World's oldest man dies aged 113…* | World | World (99%) | Sports (93%) |
+| #2516 *Barrichello Wins Chinese Grand Prix…* (ngược lại) | Sports | World (95%) | Sports (98%) |
+
+Trong 136 bài chỉ RoBERTa đúng, một nửa (68 bài) thuộc cặp Business và Sci/Tech. Ví dụ được chọn cho dễ hiểu, không đại diện cho tỉ lệ; confusion matrix của cả ba model ở `reports/figures/`.
+
+### Rò rỉ dữ liệu: khớp chính xác, chưa lọc gần trùng
+
+`prepare` bỏ bài train trùng test sau khi đưa về chữ thường và bỏ dấu câu; feedback trùng test cũng so theo cách đó. Đây là **khớp chính xác**, nên không bắt được cùng một tin do hai hãng đăng, chỉ khác vài từ. Đo bằng cosine TF-IDF, **1.003 bài test (13,2%) có bài train giống từ 0,8 trở lên**. Khi bỏ chúng, F1 không giảm (RoBERTa 0,9506, DistilBERT 0,9449) và khác biệt vẫn có ý nghĩa (p = 0,010), nên kết luận không đổi. Con số "leakage = 0" chỉ nên hiểu là không có bản trùng chính xác.
+
+### Những điểm chưa kiểm chứng
+
+- **Calibration khi có drift:** ECE 0,007 chỉ đo trên test cùng phân phối. Temperature học trên validation cùng nguồn, nên không có gì bảo đảm ECE giữ được khi dữ liệu đổi. Cần một tập tin tức khác nguồn hoặc khác thời kỳ có nhãn.
+- **Concept drift:** hệ thống dùng PSI (độ dài, nhãn dự đoán, độ tự tin) và Jensen-Shannon (từ vựng), không dùng embedding hay KS-test. Các độ đo này thấy đầu vào hoặc đầu ra đổi, **không thấy được** trường hợp cùng một bài nhưng nhãn đúng đã khác. Tín hiệu duy nhất cho việc đó là tỉ lệ sửa nhãn (`HighCorrectionRate`), tức là cần người duyệt.
+- **Đầu độc feedback:** đồng thuận 0,67 chỉ áp dụng khi cùng một văn bản có từ hai nhãn trở lên; một nhãn đơn lẻ luôn qua. Cổng `verified` **mặc định mở** (`FEEDBACK_DEFAULT_VERIFIED=1`), và người gọi `/feedback` tự đặt được `verified`. Cổng promote trên test cố định là lớp chặn chính.
+- **Tỉ lệ replay** (4.000 bài cũ, feedback mới nặng gấp 3 và tối đa 35%) là giá trị chọn theo kinh nghiệm, chưa có thí nghiệm so sánh các tỉ lệ.
+- **Đóng gói:** bản model trong MLflow đã chứa trọng số, tokenizer, temperature và tham số Mahalanobis. Ngưỡng OOD nằm ngoài gói đó: ở tag của version khi stage `select` đăng ký, và ở `model_meta/metadata.json` của run. Rollback phải lấy cả hai.
+- **Train** transformer đầy đủ vẫn chạy tay trên Colab; retrain từ feedback thì tự động.
