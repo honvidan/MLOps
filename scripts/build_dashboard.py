@@ -73,6 +73,12 @@ conf["targets"][0]["format"] = "heatmap"
 conf["options"] = {"orientation": "vertical", "displayMode": "basic"}
 conf["fieldConfig"]["defaults"].update({"color": {"mode": "fixed", "fixedColor": "blue"}, "decimals": 0})
 panels[11]["fieldConfig"]["defaults"].update({"min": 0, "max": 0.1})
+# Tỉ lệ (0-1) và số văn bản/giây khác đơn vị: để /s ở trục phải, kẻo bị so nhầm với ngưỡng 20%
+panels[7]["fieldConfig"]["defaults"].update({"unit": "percentunit", "min": 0})
+panels[7]["fieldConfig"]["overrides"] = [{
+    "matcher": {"id": "byRegexp", "options": "/ \\/s$/"},
+    "properties": [{"id": "unit", "value": "reqps"}, {"id": "custom.axisPlacement", "value": "right"},
+                   {"id": "custom.thresholdsStyle", "value": {"mode": "off"}}]}]
 
 INF = "docclass_model_inference_seconds_bucket"
 panels += [
@@ -93,6 +99,9 @@ panels += [
         f' - histogram_quantile(0.95, sum by (le) (rate({INF}{{batch="1"}}[1m])))'],
         12, 42, 12, 4, unit="s", legend=["overhead p95"]),
 ]
+
+# Chỉ có 1 series thì stat mặc định hiện giá trị (luôn là 1), phải ép hiện tên model
+next(p for p in panels if p["title"] == "Model đang phục vụ")["options"] = {"textMode": "name", "graphMode": "none"}
 
 dashboard = {
     "uid": "agnews-overview", "title": "AG News Classifier - Model & API Monitoring",

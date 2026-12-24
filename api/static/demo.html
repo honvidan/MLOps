@@ -57,7 +57,8 @@ function setText(i) { document.getElementById('text').value = SAMPLES[i]; }
 function esc(s) { return s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 async function run(kind) {
   const text = document.getElementById('text').value;
-  const body = kind === 'explain' ? {text, method: 'lime', top_k: 10} : {text};
+  const body = kind === 'explain' ? {text, method: 'lime', top_k: 10, num_samples: 200} : {text};
+  document.getElementById('out').innerHTML = '<div class="card muted">Đang xử lý…</div>';
   const r = await fetch('/' + kind, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
   const data = await r.json();
   if (!r.ok) { document.getElementById('out').innerHTML = '<div class="card">' + esc(JSON.stringify(data)) + '</div>'; return; }

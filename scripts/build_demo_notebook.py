@@ -252,7 +252,7 @@ display(exp[exp.group == "config"].set_index("name")[["val_macro_f1", "val_ece",
         .sort_values("val_macro_f1", ascending=False).style.format("{:.4f}").format("{:.0f}", subset=["train_time_s"]))
 ch = json.loads((ROOT / "reports/champion.json").read_text())
 keys = ["val_macro_f1", "test_macro_f1", "test_ece", "ood_auroc", "latency_p95_ms"]
-display(pd.DataFrame({m: {k: ch[f"{m}_{k}"] for k in keys} for m in ("baseline", "distilbert")})
+display(pd.DataFrame({m: {k: ch[f"{m}_{k}"] for k in keys} for m in ("baseline", "distilbert", "roberta")})
         .style.format("{:.4f}").set_caption(f"Champion: {ch['champion']} (latency đo trên CPU)"))
 for png in ["experiments_config", "learning_curve", "model_comparison", "confusion_matrix_distilbert",
             "reliability", "coverage", "ood"]:
@@ -300,7 +300,7 @@ display(pd.DataFrame(ex["top_words"]).set_index("word"))"""),
 | Thực nghiệm | `experiments.run_one` | Chọn theo val; giữ C = 8 vì xác suất đáng tin hơn |
 | Dự đoán | `Predictor` | Có `unknown`, nhưng còn bị lừa bằng từ khoá |
 
-Hệ thống chạy thật (API, MLflow, Prometheus, Grafana): `docker compose up -d --build`, xem `README.md`."""),
+Hệ thống chạy thật (API, MLflow, Prometheus, Grafana): tạo `ADMIN_TOKEN` trong `.env` rồi `docker compose up -d --build`, xem `README.md`."""),
 ]
 
 

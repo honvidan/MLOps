@@ -45,6 +45,8 @@ Thay từ nhạy cảm trong văn bản test và đo tỉ lệ đổi nhãn. Ch�
 | Giới tính (he↔she, man↔woman, king↔queen...) | 500 | 0,2% | 0,2 điểm % | 3,0% |
 | Quốc gia (Iraq, France, Vietnam, Nigeria, Brazil, China, the United States, India) | 300 | 1,0% | 1,6 điểm % | 2,4% |
 
+- Cách đo: lấy 500 và 300 bài đầu tiên của tập test có chứa các từ này. Mỗi bài nhắc quốc gia được thay bằng 3 nước đầu danh sách chưa có trong bài, nên thực tế chủ yếu là Iraq, France, Vietnam và Nigeria.
+- Giới hạn: phép đổi giới tính thay từng từ, chưa phân biệt "her" tân ngữ (thành "his" thay vì "him") và tên riêng như "Stephen King". Nên coi tỉ lệ này là ước lượng.
 - RoBERTa gần như bất biến theo giới tính, tốt hơn baseline.
 - Tên quốc gia ảnh hưởng nhiều hơn. Giả thuyết: những tên như "Iraq" gắn với tin chiến sự năm 2004, nên bài kinh tế nhắc đến các nước này dễ bị kéo về World. Đây là bias của dữ liệu năm 2004; nên xem các bài bị đổi nhãn bằng `/explain` để xác nhận.
 - `tests/test_model_validation.py::test_counterfactual_gender_and_region` chặn deploy nếu tỉ lệ đổi nhãn vượt 5% (giới tính) hoặc 10% (quốc gia).

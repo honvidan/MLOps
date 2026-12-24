@@ -41,6 +41,7 @@ def test_highlight_html_escapes():
     h = highlight_html("<script>goal</script> & team", {"goal": 1.0, "team": -0.5})
     assert "<script>" not in h and "&lt;script&gt;" in h
     assert "rgba(34,139,34" in h and "rgba(220,20,60" in h
+    assert "<mark" in highlight_html("Café", {"cafe": 1.0})  # TF-IDF bỏ dấu, văn bản gốc thì không
 
 
 def test_lime_empty_text():

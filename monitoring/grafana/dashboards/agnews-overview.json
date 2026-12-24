@@ -391,9 +391,34 @@
             "thresholdsStyle": {
               "mode": "line+area"
             }
-          }
+          },
+          "unit": "percentunit",
+          "min": 0
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/ \\/s$/"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "reqps"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.thresholdsStyle",
+                "value": {
+                  "mode": "off"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {}
     },
@@ -653,7 +678,10 @@
         "defaults": {},
         "overrides": []
       },
-      "options": {}
+      "options": {
+        "textMode": "name",
+        "graphMode": "none"
+      }
     },
     {
       "id": 15,

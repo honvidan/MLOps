@@ -12,6 +12,7 @@ import html
 import re
 
 import numpy as np
+from sklearn.feature_extraction.text import strip_accents_unicode
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.pipeline import Pipeline
 
@@ -109,12 +110,12 @@ class TextExplainer:
 
 def highlight_html(text: str, weights: dict[str, float]) -> str:
     """Tô màu từng từ: xanh = ủng hộ nhãn, đỏ = chống lại. Độ đậm theo |trọng số|."""
-    norm_weights = {clean_text(k): v for k, v in weights.items()}
+    norm_weights = {strip_accents_unicode(clean_text(k)): v for k, v in weights.items()}
     vmax = max((abs(v) for v in norm_weights.values()), default=0) or 1.0
 
     def repl(m: re.Match) -> str:
         w = m.group()
-        v = norm_weights.get(w.lower(), 0.0)
+        v = norm_weights.get(strip_accents_unicode(w.lower()), 0.0)  # TF-IDF đã bỏ dấu
         if abs(v) < 0.05 * vmax:
             return html.escape(w)
         alpha = round(min(abs(v) / vmax, 1.0) * 0.8 + 0.1, 2)

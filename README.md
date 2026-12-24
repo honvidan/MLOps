@@ -86,7 +86,7 @@ Chi tiết thiết kế và trade-off: [ARCHITECTURE.md](ARCHITECTURE.md).
 ├── api/                      # FastAPI: endpoint, Prometheus metrics, trang /demo
 ├── tests/                    # 130 test: data quality, model, API, retrain, DistilBERT, RoBERTa, scheduler, search
 ├── monitoring/               # prometheus.yml, alert_rules.yml, alertmanager.yml, grafana/
-├── notebooks/                # train_distilbert_colab.ipynb (GPU)
+├── notebooks/                # demo_pipeline_colab, experiments_report, train_distilbert_colab (GPU)
 ├── scripts/                  # run_pipeline.sh, simulate_traffic.py, build_dashboard.py, make_tiny_distilbert.py
 ├── .github/workflows/        # ci.yml (lint → DVC pipeline + test → Docker + GHCR), retrain.yml (kiểm tra tái lập hằng tuần)
 ├── Dockerfile, docker-compose.yml, Makefile
@@ -121,7 +121,7 @@ Không có mạng tới HuggingFace? `make ci-pipeline` chạy toàn bộ pipeli
 
 ### 4.2 Train DistilBERT trên GPU (Colab)
 
-Đặt `agnews-mlops.zip` và [notebooks/train_distilbert_colab.ipynb](notebooks/train_distilbert_colab.ipynb) vào `My Drive/agnews-mlops/`, mở notebook bằng Colab (Runtime → GPU T4) và Run all; kết quả lưu về `My Drive/agnews-mlops/results/`. Hoặc trên máy có GPU:
+Tạo file zip từ repo bằng `git archive --format=zip --prefix=agnews-mlops/ -o agnews-mlops.zip HEAD`. Đặt `agnews-mlops.zip` và [notebooks/train_distilbert_colab.ipynb](notebooks/train_distilbert_colab.ipynb) vào `My Drive/agnews-mlops/`, mở notebook bằng Colab (Runtime → GPU T4) và Run all; kết quả lưu về `My Drive/agnews-mlops/results/`. Hoặc trên máy có GPU:
 
 ```bash
 python -m docclass.train_distilbert --train-sample 0 --epochs 2 --batch-size 32   # 0 = toàn bộ 108k bài
