@@ -84,7 +84,7 @@ Chi tiết thiết kế và trade-off: [ARCHITECTURE.md](ARCHITECTURE.md).
 │   ├── predictor.py, model_io.py   # nạp champion (local hoặc từ registry) và phục vụ
 │   └── fairness.py, feedback.py, text.py, evaluate.py, params.py, config.py
 ├── api/                      # FastAPI: endpoint, Prometheus metrics, trang /demo
-├── tests/                    # 137 test: data quality, model, API, retrain, DistilBERT, RoBERTa, scheduler, search
+├── tests/                    # 139 test: data quality, model, API, retrain, DistilBERT, RoBERTa, scheduler, search
 ├── monitoring/               # prometheus.yml, alert_rules.yml, alertmanager.yml, grafana/
 ├── notebooks/                # demo_pipeline_colab, experiments_report, train_distilbert_colab (GPU)
 ├── scripts/                  # run_pipeline.sh, simulate_traffic.py, build_dashboard.py, make_tiny_distilbert.py
@@ -109,7 +109,7 @@ dvc repro                # download → prepare → validate → train_baseline 
 dvc dag                  # xem DAG
 dvc metrics show         # bảng metric của mọi stage
 make mlflow-ui           # http://localhost:5000
-make test                # 137 test
+make test                # 139 test
 make serve               # http://localhost:8000/docs và /demo
 ```
 
@@ -238,7 +238,7 @@ Hình chiếu dữ liệu xuống 2 chiều (cho slide phần dữ liệu): `mak
 
 - **Drift** (`src/docclass/drift.py`, tính trên cửa sổ 500 request gần nhất trong API): PSI độ dài văn bản, Jensen-Shannon divergence phân phối từ, tỉ lệ từ ngoài từ điển, PSI nhãn dự đoán, PSI độ tự tin. `GET /drift` trả `drift_detected` và các chỉ số vượt ngưỡng (`retrain.drift_thresholds`). Prometheus: `docclass_text_drift{metric}`, `docclass_drift_detected`.
 - **Trigger** (`src/docclass/scheduler.py`): đủ `min_feedback` (50) nhãn mới thì retrain; có drift và ít nhất `min_feedback_on_drift` (10) nhãn mới thì retrain; có drift nhưng chưa có nhãn thì chỉ cảnh báo, vì retrain không có nhãn mới không sửa được model. Ngoài ra `retrain.yml` chạy lại pipeline mỗi thứ Hai trên GitHub Actions.
-- **Retrain** (`src/docclass/retrain.py`): lọc spam trùng lặp, bỏ phiếu đa số (`min_consensus_ratio = 0,67`), chỉ nhận nhãn đã duyệt (`verified=1`), và cách ly mọi feedback trùng tập `test` để giữ tập `test` chuẩn (7.600 mẫu) bất biến tuyệt đối. DistilBERT hỗ trợ cả `incremental` (Replay đa chiều `label × source × độ dài` + bộ nhớ feedback lịch sử `1x` + `lr = 2e-5` + hiệu chỉnh lại Temperature Scaling) và `from_scratch` (đồng bộ 100% như Baseline). Promote có kiểm soát phương sai theo kích thước `fb_hold` và kiểm tra F1 từng lớp; sau khi promote hệ thống tự tính lại `reference_stats.json` theo dữ liệu mới, đồng bộ `dvc commit`, cập nhật alias `@champion` trên MLflow và hoán đổi nguyên tử `RuntimeBundle` qua `/admin/reload`.
+- **Retrain** (`src/docclass/retrain.py`): lọc spam trùng lặp, bỏ phiếu đa số (`min_consensus_ratio = 0,67`), chỉ nhận nhãn đã duyệt (`verified=1`), và cách ly mọi feedback trùng tập `test` để giữ tập `test` chuẩn (7.600 mẫu) bất biến tuyệt đối, cùng feedback trùng tập `validation`. DistilBERT hỗ trợ cả `incremental` (Replay đa chiều `label × source × độ dài` + bộ nhớ feedback lịch sử `1x` + `lr = 2e-5` + hiệu chỉnh lại Temperature Scaling) và `from_scratch` (đồng bộ 100% như Baseline). Promote có kiểm soát phương sai theo kích thước `fb_hold` và kiểm tra F1 từng lớp; sau khi promote hệ thống tự tính lại `reference_stats.json` theo dữ liệu mới, đồng bộ `dvc commit`, cập nhật alias `@champion` trên MLflow và hoán đổi nguyên tử `RuntimeBundle` qua `/admin/reload`.
 
 ## 8. Giám sát
 
@@ -253,7 +253,7 @@ Dashboard Grafana có p50/p95/p99 theo endpoint, độ trễ model theo tên mod
 
 ## 9. Kiểm thử và CI/CD
 
-137 test, coverage khoảng 85%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler, thí nghiệm và biểu đồ, semantic search, cụm chủ đề, chủ đề con trong feedback.
+139 test, coverage khoảng 85%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler, thí nghiệm và biểu đồ, semantic search, cụm chủ đề, chủ đề con trong feedback.
 
 GitHub Actions:
 - [`ci.yml`](.github/workflows/ci.yml): `lint` (ruff), sau đó `test` (cài torch CPU, `dvc repro` với `params.ci.yaml` và DistilBERT tí hon, pytest + coverage, upload báo cáo), đạt rồi mới tới `docker` (build image, train baseline trong container, smoke test `/predict`, `/explain`, OOD, `/metrics`; đẩy image lên GHCR khi push vào `main`).

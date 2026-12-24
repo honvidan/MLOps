@@ -71,6 +71,7 @@ retrain:
   require_verified: true
   min_consensus_ratio: 0.67
   block_test_leakage: true
+  block_val_leakage: true
   feedback_weight: 3
   max_feedback_ratio: 0.35
   replay_sample: 4000

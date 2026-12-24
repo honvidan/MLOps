@@ -18,8 +18,10 @@ def baseline_ws(workspace):
     from docclass import champion, train_baseline
     train_baseline.run(sample=3000, log_model=False)
     champion.run(use_registry=False)
-    _, val, test = eval_sets()
-    return workspace, val, test
+    train, _, test = eval_sets()
+    # Bài train không nằm trong mẫu 3.000 bài: đóng vai feedback mới (tập val và test đều bị chặn)
+    unseen = train[~train["text"].isin(eval_sets(3000)[0]["text"])]
+    return workspace, unseen, test
 
 
 def _fill(store, df, label_fn):
@@ -51,11 +53,12 @@ def test_two_of_three_votes_reach_consensus():
 def test_retrain_promotes_with_correct_feedback(baseline_ws):
     from docclass.model_io import load_model, read_metadata
     from docclass.retrain import run
-    tmp, val, test = baseline_ws
+    tmp, unseen, test = baseline_ws
     store = FeedbackStore(tmp / "fb.db")
-    # Feedback mô phỏng luồng vận hành từ dữ liệu ngoài tập test chuẩn (tập val chưa thấy lúc train 3k bài)
+    # Feedback mô phỏng luồng vận hành từ bài model chưa thấy lúc train 3k bài
     model, _ = load_model("baseline")
-    wrong = val[model.predict(val["text"].tolist()) != val["label"]]
+    pool = unseen.sample(5000, random_state=1)
+    wrong = pool[model.predict(pool["text"].tolist()) != pool["label"]]
     _fill(store, wrong.sample(40, random_state=1), lambda r: r["label"])
     res = run(min_feedback=20, store=store, register=True, train_sample=3000, trigger="feedback")
     assert res["status"] == "promoted", json.dumps(res)
@@ -82,11 +85,25 @@ def test_retrain_quarantines_test_overlap_without_mutating_test(baseline_ws):
     assert store.stats()["quarantined"] == 25 and store.stats()["unused"] == 0
 
 
+def test_retrain_quarantines_validation_overlap(baseline_ws):
+    from docclass.data import load_dataset
+    from docclass.retrain import run
+    tmp, _, _ = baseline_ws
+    store = FeedbackStore(tmp / "fb.db")
+    _fill(store, load_dataset()[1].head(25), lambda r: r["label"])
+    res = run(min_feedback=20, store=store, register=False, train_sample=3000)
+    assert res["status"] == "skipped"
+    assert res["curation"]["excluded_val_overlap"] == 25
+    assert res["curation"]["excluded_test_overlap"] == 0
+    assert store.get(1)["note"] == "overlaps_validation"
+    assert store.stats()["quarantined"] == 25 and store.stats()["new"] == 0
+
+
 def test_retrain_rejects_poisoned_feedback(baseline_ws):
     from docclass.retrain import run
-    tmp, val, _ = baseline_ws
+    tmp, unseen, _ = baseline_ws
     store = FeedbackStore(tmp / "fb.db")
-    _fill(store, val[val["label"] == "Sports"].sample(60, random_state=2), lambda r: "Business")
+    _fill(store, unseen[unseen["label"] == "Sports"].sample(60, random_state=2), lambda r: "Business")
     before = (config.MODELS_DIR / "baseline" / "model.joblib").read_bytes()
     res = run(min_feedback=20, feedback_weight=100, store=store, register=False, train_sample=3000)
     assert res["status"] == "rejected", json.dumps(res)
@@ -100,9 +117,9 @@ def test_rejected_model_does_not_take_challenger_alias(baseline_ws):
     import mlflow
 
     from docclass.retrain import run
-    tmp, val, _ = baseline_ws
+    tmp, unseen, _ = baseline_ws
     store = FeedbackStore(tmp / "fb.db")
-    _fill(store, val[val["label"] == "Sports"].sample(60, random_state=2), lambda r: "Business")
+    _fill(store, unseen[unseen["label"] == "Sports"].sample(60, random_state=2), lambda r: "Business")
     res = run(min_feedback=20, feedback_weight=100, store=store, register=True, train_sample=3000)
     assert res["status"] == "rejected", json.dumps(res)
     client = mlflow.MlflowClient(config.MLFLOW_TRACKING_URI)

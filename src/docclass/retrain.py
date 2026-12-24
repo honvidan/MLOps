@@ -5,6 +5,7 @@ Luồng chuẩn hoá:
 1. Chỉ nhận feedback đã xác thực (`verified=1`, `quarantined=0`).
 2. Bảo vệ tập `test` bất biến: nếu có feedback trùng với tập `test` chuẩn, cách ly bản ghi feedback đó
    (`quarantine`), TUYỆT ĐỐI không bao giờ xoá dòng khỏi tập `test` chuẩn.
+   Feedback trùng tập `validation` cũng bị cách ly, vì tập này dùng để hiệu chỉnh độ tự tin và chọn ngưỡng.
 3. Chống spam & nhãn nhiễu (`curate_feedback`): khử trùng lặp nội dung; nếu cùng văn bản bị gán nhiều nhãn,
    áp dụng bỏ phiếu đa số (`min_consensus_ratio=0.67`), không đạt đồng thuận thì cách ly.
 4. Bộ nhớ tích lũy & Replay đa chiều:
@@ -36,7 +37,7 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 
 from docclass import config
-from docclass.data import _dedup_key, stratified_sample
+from docclass.data import _dedup_key, load_dataset, stratified_sample
 from docclass.evaluate import classification_metrics
 from docclass.feedback import FeedbackStore
 from docclass.model_io import champion_name, load_model, model_dir, read_champion, write_champion
@@ -89,6 +90,12 @@ def curate_feedback(fb: pd.DataFrame, min_consensus_ratio: float = 0.67) -> tupl
         "quarantined_conflicts": int(len(quarantined_ids)),
     }
     return clean_df.reset_index(drop=True), quarantined_ids, stats
+
+
+def _split_overlap(fb: pd.DataFrame, reference: pd.DataFrame) -> tuple[pd.DataFrame, list[int]]:
+    """Tách feedback trùng nội dung với `reference`: trả về (phần còn lại, id bị trùng)."""
+    hit = _dedup_key(fb["text"].astype(str)).isin(set(_dedup_key(reference["text"].astype(str))))
+    return fb.loc[~hit].reset_index(drop=True), [int(i) for i in fb.loc[hit, "id"]]
 
 
 def multi_facet_replay(train: pd.DataFrame, n: int | None, seed: int = config.RANDOM_STATE) -> pd.DataFrame:
@@ -204,23 +211,25 @@ def run(min_feedback: int | None = None, force: bool = False, trigger: str = "ma
     raw_fb = store.to_frame(only_unused=True, only_verified=require_verified, exclude_quarantined=True)
     train, val, test = eval_sets(train_sample)
 
-    # 1. Bảo vệ tập test chuẩn BẤT BIẾN: cách ly feedback trùng với tập test thay vì xoá dòng của tập test
-    excluded_test_overlap = 0
-    if bool(p.get("block_test_leakage", True)) and not raw_fb.empty:
-        test_keys = set(_dedup_key(test["text"].astype(str)))
-        fb_keys = _dedup_key(raw_fb["text"].astype(str))
-        leak_mask = fb_keys.isin(test_keys)
-        if leak_mask.any():
-            leaked_ids = [int(i) for i in raw_fb.loc[leak_mask, "id"].tolist()]
-            store.quarantine(leaked_ids, note="overlaps_canonical_test")
-            excluded_test_overlap = len(leaked_ids)
-            raw_fb = raw_fb.loc[~leak_mask].reset_index(drop=True)
+    # 1. Cách ly feedback trùng tập test (giữ test bất biến) hoặc validation (dùng để hiệu chỉnh, chọn ngưỡng)
+    overlap = {"test": 0, "val": 0}
+    if not raw_fb.empty:
+        _, full_val, full_test = load_dataset()   # đủ tập, không phải mẫu con của `eval_sets`
+        for split, df, enabled, note in (
+            ("test", full_test, p.get("block_test_leakage", True), "overlaps_canonical_test"),
+            ("val", full_val, p.get("block_val_leakage", True), "overlaps_validation"),
+        ):
+            if enabled:
+                raw_fb, leaked_ids = _split_overlap(raw_fb, df)
+                store.quarantine(leaked_ids, note=note)
+                overlap[split] = len(leaked_ids)
 
     # 2. Khử spam trùng lặp & lọc mâu thuẫn nhãn (Majority Consensus)
     fb, conflict_ids, curation_stats = curate_feedback(raw_fb, float(p.get("min_consensus_ratio", 0.67)))
     if conflict_ids:
         store.quarantine(conflict_ids, note="low_consensus_conflict")
-    curation_stats["excluded_test_overlap"] = excluded_test_overlap
+    curation_stats["excluded_test_overlap"] = overlap["test"]
+    curation_stats["excluded_val_overlap"] = overlap["val"]
 
     need = min_feedback if min_feedback is not None else (
         p.get("min_feedback_on_drift", 10) if trigger == "drift" else p.get("min_feedback", 50))

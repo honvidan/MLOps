@@ -105,8 +105,8 @@ def test_retrain_distilbert_from_champion(distil_ws, monkeypatch):
     name = meta0["model_name"]
     write_champion({**info, "champion": name, "challenger": "baseline"})
     store = FeedbackStore(tmp / "fb.db")
-    # Lấy feedback từ tập val (ngoài tập test chuẩn) để kiểm thử đúng luồng chống leakage test
-    for _, row in eval_sets()[1].sample(30, random_state=0).iterrows():
+    # Lấy feedback từ tập train: feedback trùng tập val hoặc test sẽ bị cách ly
+    for _, row in eval_sets()[0].sample(30, random_state=0).iterrows():
         store.add(row["text"], row["label"], predicted_label="World")
     res = run(min_feedback=10, store=store, replay_sample=300, tolerance=1.0, trigger="drift",
               drift={"vocab_js": 0.3})

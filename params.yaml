@@ -72,6 +72,7 @@ retrain:
   require_verified: true         # chỉ học từ feedback đã qua kiểm duyệt / xác thực (chống đầu độc)
   min_consensus_ratio: 0.67      # ngưỡng đồng thuận tối thiểu khi nhiều người gán nhãn cùng 1 văn bản
   block_test_leakage: true       # chặn feedback trùng tập test chuẩn (không bao giờ xoá dòng của tập test)
+  block_val_leakage: true        # chặn feedback trùng tập validation (dùng để hiệu chỉnh độ tự tin, chọn ngưỡng)
   feedback_weight: 3             # trọng số cho đợt feedback mới vòng hiện tại (feedback lịch sử giữ trọng số 1)
   max_feedback_ratio: 0.35       # giới hạn tỉ lệ mẫu feedback mới tối đa so với replay buffer
   replay_sample: 4000            # DistilBERT incremental: số bài gốc lấy phân tầng đa chiều (label x source)

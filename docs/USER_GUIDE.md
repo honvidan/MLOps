@@ -109,5 +109,5 @@ Hoặc trên MLflow gán lại alias `champion` cho version cũ và chạy API v
 3. Trang http://localhost:8000/demo: dán một tin thể thao → Sports, `sports-desk`; bấm *Explain* để thấy từ quyết định. Dán công thức nấu ăn → `unknown`.
 4. `make simulate` rồi `make simulate-ood`: tỉ lệ unknown trên Grafana tăng, alert `HighOutOfDomainRate` bật sau khoảng 1 phút. Chỉ panel độ trễ request và độ trễ model.
 5. `make simulate-drift`: `curl localhost:8000/drift` báo `drift_detected: true`, alert `DriftDetected`.
-6. `export $(grep ADMIN_TOKEN .env)` rồi `make simulate-feedback`, chờ scheduler (hoặc `python -m docclass.scheduler --once`): xem quyết định trong log, version mới trên `/model/info` và MLflow, panel *Số lần nạp model mới* tăng.
+6. `export $(grep ADMIN_TOKEN .env)` rồi `make simulate-feedback`, chờ scheduler (hoặc `python -m docclass.scheduler --once`). Script lấy bài từ tập `validation` nên feedback bị cách ly và retrain trả `skipped`: `excluded_val_overlap` cho thấy lớp chống rò rỉ hoạt động. Muốn thấy retrain thật thì cần đủ feedback đã duyệt từ bài ngoài AG News; khi được promote, `/model/info` và MLflow có version mới, panel *Số lần nạp model mới* tăng.
 7. GitHub Actions: CI chạy `dvc repro` + test + Docker; `retrain.yml` kiểm tra tái lập hằng tuần (baseline đủ dữ liệu), bấm tay để fine-tune DistilBERT thật trên CPU.
