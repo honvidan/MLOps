@@ -2,7 +2,7 @@
 
 ## 1. Tổng quan
 
-Hệ thống nhận tin tức (tiêu đề + đoạn mô tả), gán 1 trong 4 chủ đề AG News bằng một model phẳng, hoặc trả `unknown` và đẩy sang hàng đợi người xử lý khi văn bản nằm ngoài miền. Nhãn người xử lý sửa được thu lại; scheduler theo dõi drift và feedback để retrain tự động, model mới chỉ thay model cũ khi tốt hơn.
+Hệ thống nhận tin tức (tiêu đề + đoạn mô tả), gán 1 trong 4 chủ đề AG News bằng một model phẳng, hoặc trả `unknown` và đẩy sang hàng đợi người xử lý khi văn bản nằm ngoài miền. Nhãn người xử lý sửa được thu lại; scheduler theo dõi drift và feedback để retrain tự động, model mới chỉ thay model cũ khi không kém hơn.
 
 ```mermaid
 flowchart LR
@@ -30,7 +30,7 @@ flowchart LR
     SCH[scheduler] -->|GET /drift, /feedback/stats| API
     SCH --> RT[retrain<br/>challenger từ champion]
     FB --> RT
-    RT -->|promote nếu tốt hơn| R
+    RT -->|promote nếu không kém hơn| R
     RT -->|POST /admin/reload| API
   end
   API -->|/metrics| P[Prometheus] --> AM[Alertmanager]
@@ -161,7 +161,7 @@ Kết quả hiện tại (98 cụm; HDBSCAN xếp được 69,3% bài, sau bư�
 |---|---|---|---|
 | Phục vụ | 1 container API, 1 worker uvicorn | Vẫn đủ với baseline (khoảng 10.000 tin/giây theo lô). Với RoBERTa (khoảng 36 tin/giây theo lô) vẫn đủ cho lưu lượng trung bình; giờ cao điểm cần nhiều replica sau load balancer, hoặc 1 GPU nhỏ | Thêm replica cần chuyển cache `request_id` và cửa sổ drift ra Redis |
 | Lưu feedback | SQLite trên volume chung | PostgreSQL | Thêm 1 service, cần migration |
-| Train | CPU local hoặc Colab GPU khi cần | Job GPU theo lịch (cloud spot instance) | Baseline gần như miễn phí (khoảng 40 giây CPU); DistilBERT, RoBERTa đầy đủ cần GPU vài chục phút mỗi lần |
+| Train | CPU local hoặc Colab GPU khi cần | Job GPU theo lịch (cloud spot instance) | Baseline gần như miễn phí (khoảng 76 giây CPU); DistilBERT, RoBERTa đầy đủ cần GPU vài chục phút mỗi lần |
 | Điều phối | Scheduler tự viết + cron GitHub Actions | Prefect hoặc Airflow khi có nhiều pipeline | Ít service hơn đổi lại ít tính năng retry và lịch sử chạy hơn |
 | Giám sát | 1 Prometheus, 1 Grafana | Đủ ở quy mô này; thêm remote storage khi cần giữ dữ liệu lâu | Gần như không đổi |
 

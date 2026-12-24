@@ -65,7 +65,7 @@ services:
     restart: unless-stopped
 
   # Retrain tự động: mỗi retrain.check_interval_s giây hỏi API /drift và /feedback/stats,
-  # retrain khi đủ feedback hoặc có drift + đủ nhãn, promote nếu tốt hơn rồi gọi /admin/reload.
+  # retrain khi đủ feedback hoặc có drift + đủ nhãn, promote nếu không kém hơn rồi gọi /admin/reload.
   scheduler:
     <<: *app
     command: ["python", "-m", "docclass.scheduler", "--api-url", "http://api:8000"]

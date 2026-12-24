@@ -20,7 +20,7 @@ Bối cảnh doanh nghiệp, use case, yêu cầu chức năng / phi chức năn
 | **Kiểu bài toán** | Phân loại văn bản **phẳng, đơn nhãn** (1 model, 4 lớp). |
 | **Model chính** | `roberta-base` fine-tune, `max_length=256` kèm Head+Tail truncation & Temperature Scaling, phát hiện ngoài miền bằng khoảng cách Mahalanobis. Học trên toàn bộ tập train (107.640 bài). |
 | **Challenger** | `distilbert-base-uncased` fine-tune (66M tham số), cùng tập train; máy không GPU dùng `PARAMS_FILE=params.cpu.yaml` (8.000 bài). |
-| **Baseline** | TF-IDF (1-2 gram) + Logistic Regression: train khoảng 40 giây, suy luận dưới 1 ms. |
+| **Baseline** | TF-IDF (1-2 gram) + Logistic Regression: train khoảng 76 giây, suy luận dưới 1 ms. |
 | **Đầu ra API** | Nhãn, độ tự tin, top-3, bộ phận nhận tin (`route_to`), cờ ngoài miền (`unknown` → `human-review`). |
 
 ### Chỉ số thành công
@@ -84,7 +84,7 @@ Chi tiết thiết kế và trade-off: [ARCHITECTURE.md](ARCHITECTURE.md).
 │   ├── predictor.py, model_io.py   # nạp champion (local hoặc từ registry) và phục vụ
 │   └── fairness.py, feedback.py, text.py, evaluate.py, params.py, config.py
 ├── api/                      # FastAPI: endpoint, Prometheus metrics, trang /demo
-├── tests/                    # 129 test: data quality, model, API, retrain, DistilBERT, RoBERTa, scheduler, search
+├── tests/                    # 130 test: data quality, model, API, retrain, DistilBERT, RoBERTa, scheduler, search
 ├── monitoring/               # prometheus.yml, alert_rules.yml, alertmanager.yml, grafana/
 ├── notebooks/                # train_distilbert_colab.ipynb (GPU)
 ├── scripts/                  # run_pipeline.sh, simulate_traffic.py, build_dashboard.py, make_tiny_distilbert.py
@@ -109,7 +109,7 @@ dvc repro                # download → prepare → validate → train_baseline 
 dvc dag                  # xem DAG
 dvc metrics show         # bảng metric của mọi stage
 make mlflow-ui           # http://localhost:5000
-make test                # 129 test
+make test                # 130 test
 make serve               # http://localhost:8000/docs và /demo
 ```
 
@@ -251,7 +251,7 @@ Dashboard Grafana có p50/p95/p99 theo endpoint, độ trễ model theo tên mod
 
 ## 9. Kiểm thử và CI/CD
 
-129 test, coverage khoảng 85%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler, thí nghiệm và biểu đồ, semantic search, cụm chủ đề, chủ đề con trong feedback.
+130 test, coverage khoảng 85%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler, thí nghiệm và biểu đồ, semantic search, cụm chủ đề, chủ đề con trong feedback.
 
 GitHub Actions:
 - [`ci.yml`](.github/workflows/ci.yml): `lint` (ruff), sau đó chạy song song `test` (cài torch CPU, `dvc repro` với `params.ci.yaml` và DistilBERT tí hon, pytest + coverage, upload báo cáo) và `docker` (build image, train baseline trong container, smoke test `/predict`, `/explain`, OOD, `/metrics`; đẩy image lên GHCR khi push vào `main`).

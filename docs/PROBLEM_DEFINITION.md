@@ -24,7 +24,7 @@ Xây dựng hệ thống **tự động phân loại tin tức tiếng Anh vào 
 
 1. Tự nhận biết khi không chắc chắn hoặc khi văn bản nằm ngoài phạm vi, và chuyển những tin đó cho người duyệt thay vì đoán.
 2. Học lại từ nhãn mà biên tập viên sửa.
-3. Tự phát hiện khi dòng tin thay đổi (drift) để retrain, và chỉ thay model khi model mới tốt hơn.
+3. Tự phát hiện khi dòng tin thay đổi (drift) để retrain, và chỉ thay model khi model mới không kém hơn (F1 trên test giảm tối đa 0,002).
 4. Có thể giải thích vì sao một tin được xếp vào chủ đề đó.
 
 ### 1.3 Vì sao dùng ML
@@ -56,7 +56,7 @@ Xây dựng hệ thống **tự động phân loại tin tức tiếng Anh vào 
 | UC5 | Sửa nhãn sai | Biên tập viên | Gửi nhãn đúng kèm `request_id`; văn bản được che PII trước khi lưu | `POST /feedback` |
 | UC6 | Duyệt feedback trước khi dùng để train | Kỹ sư MLOps | Đánh dấu feedback đã xác thực để chống đầu độc dữ liệu | `POST /admin/feedback/verify` |
 | UC7 | Theo dõi và nhận cảnh báo | Kỹ sư MLOps, trưởng ban | Dashboard độ trễ, lỗi, drift, OOD, tỉ lệ sửa nhãn; cảnh báo qua Alertmanager | Prometheus, Grafana, Alertmanager |
-| UC8 | Retrain và promote tự động | Scheduler | Có drift hoặc đủ feedback thì train challenger, so với champion trên tập test cố định, chỉ promote khi tốt hơn, rồi nạp lại API | `docclass.scheduler`, `docclass.retrain`, `POST /admin/reload` |
+| UC8 | Retrain và promote tự động | Scheduler | Có drift hoặc đủ feedback thì train challenger, so với champion trên tập test cố định, chỉ promote khi không kém hơn, rồi nạp lại API | `docclass.scheduler`, `docclass.retrain`, `POST /admin/reload` |
 | UC9 | Rollback model | Kỹ sư MLOps | Trỏ alias `@champion` về version cũ trong MLflow Registry rồi nạp lại | MLflow Registry, `POST /admin/reload` (xem `docs/USER_GUIDE.md`) |
 
 ### 2.3 User story tiêu biểu

@@ -72,7 +72,7 @@ ci-pipeline:          ## Pipeline nhanh như CI (20k bài, DistilBERT tí hon), 
 	$(PY) -m docclass.champion && $(PY) -m docclass.fairness
 
 # ---- Continuous training ----
-retrain:             ## Retrain champion với feedback, chỉ thay nếu tốt hơn
+retrain:             ## Retrain champion với feedback, chỉ thay nếu không kém hơn (dung sai 0,002 F1)
 	$(PY) -m docclass.retrain --reload-url http://localhost:8000/admin/reload
 
 schedule:            ## Scheduler tự retrain theo drift / feedback (API phải đang chạy)

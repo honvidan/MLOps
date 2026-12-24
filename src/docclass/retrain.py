@@ -72,7 +72,7 @@ def curate_feedback(fb: pd.DataFrame, min_consensus_ratio: float = 0.67) -> tupl
     for _, grp in work.groupby("_key", sort=False):
         counts = grp["correct_label"].value_counts()
         top_label = str(counts.index[0])
-        consensus = float(counts.iloc[0] / len(grp))
+        consensus = round(float(counts.iloc[0] / len(grp)), 2)   # 2/3 phiếu = 0,67, đạt ngưỡng 0,67
         if len(grp) > 1 and consensus < min_consensus_ratio:
             quarantined_ids.extend(int(i) for i in grp["id"].tolist())
             continue

@@ -59,7 +59,7 @@ Khi bấm **Gửi feedback** (`POST /feedback` trong `api/main.py`), dữ liệu
    * Tăng bộ đếm `docclass_feedback_total{kind="corrected"}` (nếu sửa khác nhãn dự đoán) hoặc `kind="confirmed"` (nếu trùng nhãn dự đoán).
    * Nếu tỉ lệ sửa nhãn vượt ngưỡng, Alertmanager sẽ kích hoạt cảnh báo `HighCorrectionRate`.
 
-> **Lưu ý**: Gửi feedback **không** thay đổi model ngay lập tức. Khi đủ số lượng feedback chưa dùng (`min_feedback = 50`, hoặc `10` nếu có drift), `scheduler` (hoặc `python -m docclass.retrain`) sẽ train model challenger mới, chỉ *promote* nếu tốt hơn champion hiện tại, đánh dấu `used_in_training = 1` và tự nạp lại model qua `/admin/reload`.
+> **Lưu ý**: Gửi feedback **không** thay đổi model ngay lập tức. Khi đủ số lượng feedback chưa dùng (`min_feedback = 50`, hoặc `10` nếu có drift), `scheduler` (hoặc `python -m docclass.retrain`) sẽ train model challenger mới, chỉ *promote* nếu không kém hơn champion hiện tại, đánh dấu `used_in_training = 1` và tự nạp lại model qua `/admin/reload`.
 
 ---
 

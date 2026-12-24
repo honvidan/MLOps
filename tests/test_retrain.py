@@ -41,6 +41,13 @@ def test_curate_feedback_blocks_spam_and_conflicts():
     assert stats["duplicates_collapsed"] == 2 and stats["quarantined_conflicts"] == 2
 
 
+def test_two_of_three_votes_reach_consensus():
+    rows = pd.DataFrame([{"id": i, "text": "Same contested article", "correct_label": lab}
+                         for i, lab in enumerate(["World", "World", "Business"], start=1)])
+    clean, quarantined, _ = curate_feedback(rows, min_consensus_ratio=0.67)
+    assert clean["correct_label"].tolist() == ["World"] and quarantined == []
+
+
 def test_retrain_promotes_with_correct_feedback(baseline_ws):
     from docclass.model_io import load_model, read_metadata
     from docclass.retrain import run
