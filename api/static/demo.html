@@ -2,58 +2,96 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AG News Classification Demo</title>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1f2328; }
-  textarea { width: 100%; height: 120px; font-size: 15px; padding: .6rem; box-sizing: border-box; }
-  button, select { font-size: 14px; padding: .45rem .9rem; margin: .4rem .3rem .4rem 0; cursor: pointer; }
-  .card { border: 1px solid #d0d7de; border-radius: 8px; padding: 1rem; margin-top: 1rem; }
+  :root { --line: #d0d7de; --muted: #59636e; --accent: #0969da; --warn: #b35900; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; margin: 0; color: #1f2328; background: #f6f8fa; line-height: 1.5; }
+  header { background: #fff; border-bottom: 1px solid var(--line); }
+  header > div, main { max-width: 900px; margin: 0 auto; padding: 0 1rem; }
+  header > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; }
+  header strong { padding: .8rem 0; }
+  nav { display: flex; gap: 1.2rem; }
+  nav a { padding: .8rem 0; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+  nav a:hover { color: #1f2328; }
+  nav a[aria-current] { color: #1f2328; font-weight: 600; border-color: var(--accent); }
+  .count { background: var(--warn); color: #fff; border-radius: 1rem; padding: 0 .45rem; font-size: 12px; font-weight: 600; }
+  main { padding-bottom: 3rem; }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 1.2rem; margin-top: 1.2rem; }
+  h1 { font-size: 1.15rem; margin: 0 0 .3rem; }
+  h2 { font-size: 1.15rem; margin: 0 0 .3rem; }
+  p { margin: 0 0 .8rem; }
+  button, select, input, textarea { font: inherit; font-size: 15px; border: 1px solid var(--line); border-radius: 6px; padding: .45rem .8rem; background: #fff; color: inherit; }
+  button { cursor: pointer; }
+  button:hover { background: #f3f4f6; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #0757b5; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .muted { color: var(--muted); font-size: 14px; }
+  a { color: var(--accent); }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 1rem; margin-top: 1rem; }
+  textarea { width: 100%; height: 110px; resize: vertical; margin: .6rem 0; }
+  .samples button { font-size: 13px; padding: .25rem .6rem; }
   .label { font-size: 1.4rem; font-weight: 600; }
-  .unknown { color: #b35900; }
-  .bar { height: 14px; background: #2f81f7; border-radius: 3px; }
-  .row { display: grid; grid-template-columns: 110px 1fr 60px; gap: .5rem; align-items: center; margin: .2rem 0; }
-  .hl { line-height: 1.9; font-size: 15px; }
-  .muted { color: #59636e; font-size: 13px; }
-  .samples button { font-size: 12px; }
-  input[type=text] { font-size: 14px; padding: .4rem; }
+  .unknown { color: var(--warn); }
+  .bar { height: 12px; background: #2f81f7; border-radius: 3px; }
+  .row { display: grid; grid-template-columns: 80px 1fr 60px; gap: .5rem; align-items: center; margin: .2rem 0; }
+  .hl { line-height: 1.9; font-size: 15px; margin: .5rem 0 0; }
   .hit { margin: .6rem 0; }
   details > summary { cursor: pointer; padding: .35rem 0; }
   details.sub { margin-left: 1.4rem; }
   details.sub .hit { margin-left: 1.1rem; font-size: 14px; }
-  .badge { border: 1px solid #b35900; color: #b35900; border-radius: 4px; padding: 0 .35rem; font-size: 12px; }
+  .badge { border: 1px solid var(--warn); color: var(--warn); border-radius: 4px; padding: 0 .35rem; font-size: 12px; }
   .score { display: inline-block; min-width: 3.2rem; font-weight: 600; }
+  #q { flex: 1 1 260px; min-width: 0; }
 </style>
 </head>
 <body>
-<h2>AG News Classification</h2>
-<p class="muted">Nhập tin tức / email. Model gán chủ đề, chuyển đến bộ phận phù hợp, hoặc trả <b>unknown</b> nếu văn bản ngoài miền.</p>
-<div class="samples">
-  <button onclick="setText(0)">Ví dụ Sports</button>
-  <button onclick="setText(1)">Ví dụ Business</button>
-  <button onclick="setText(2)">Ví dụ Sci/Tech</button>
-  <button onclick="setText(3)">Ví dụ ngoài miền</button>
-</div>
-<textarea id="text">Apple shares jumped 6% after the company reported record iPhone sales in the holiday quarter.</textarea>
-<div>
-  <button onclick="run('predict')">Predict</button>
-  <button onclick="run('explain')">Explain (LIME)</button>
-</div>
-<div id="out"></div>
+<header><div>
+  <strong>AG News</strong>
+  <nav aria-label="Trang">
+    <a href="/demo" aria-current="page">Demo</a>
+    <a href="/review">Duyệt feedback <span id="pending" class="count" title="Feedback chờ duyệt" hidden></span></a>
+  </nav>
+</div></header>
+<main>
+<section>
+  <h1>Phân loại tin tức</h1>
+  <p class="muted">Dán một bản tin hoặc email tiếng Anh. Model gán chủ đề và chuyển đến bộ phận phù hợp, hoặc trả <b>unknown</b> nếu văn bản ngoài miền.</p>
+  <div class="actions samples"><span class="muted">Thử nhanh:</span>
+    <button onclick="setText(0)">Sports</button>
+    <button onclick="setText(1)">Business</button>
+    <button onclick="setText(2)">Sci/Tech</button>
+    <button onclick="setText(3)">Ngoài miền</button>
+  </div>
+  <textarea id="text" aria-label="Văn bản cần phân loại">Apple shares jumped 6% after the company reported record iPhone sales in the holiday quarter.</textarea>
+  <div class="actions">
+    <button class="primary" onclick="run('predict')">Predict</button>
+    <button onclick="run('explain')">Explain (LIME)</button>
+  </div>
+  <div id="out" aria-live="polite"></div>
+</section>
 
-<h3 style="margin-top:2.5rem">Tìm bài gần nghĩa (semantic search)</h3>
-<p class="muted">Nhập một câu hoặc vài từ khoá. Hệ thống mã hoá câu thành vector rồi trả về các bài AG News trong dữ liệu
-có cosine similarity cao nhất. Tính năng này độc lập với phân loại. Phần đầu mỗi kết quả là chủ đề lớn › chủ đề con của bài.</p>
-<div>
-  <input type="text" id="q" style="width:70%" value="war bomb Iran kill people">
-  <select id="k"><option>3</option><option selected>5</option></select>
-  <button onclick="doSearch()">Tìm</button>
-</div>
-<div id="hits"></div>
+<section>
+  <h2>Tìm bài gần nghĩa</h2>
+  <p class="muted">Nhập một câu hoặc vài từ khoá để tìm các bài AG News gần nghĩa nhất (semantic search, cosine similarity). Đầu mỗi kết quả là chủ đề lớn › chủ đề con.</p>
+  <form class="actions" onsubmit="event.preventDefault(); doSearch()">
+    <input type="text" id="q" aria-label="Câu tìm kiếm" value="war bomb Iran kill people">
+    <select id="k" aria-label="Số kết quả"><option value="3">3 bài</option><option value="5" selected>5 bài</option></select>
+    <button class="primary">Tìm</button>
+  </form>
+  <div id="hits" aria-live="polite"></div>
+</section>
 
-<h3 style="margin-top:2.5rem">Chủ đề lớn và chủ đề con</h3>
-<p class="muted">4 nhãn AG News là chủ đề lớn. Chủ đề con là các cụm bài do máy tự tìm (HDBSCAN), tên cụm là 3 từ khoá đặc trưng.
-Bấm vào từng dòng để mở; mỗi chủ đề con có 5 bài tiêu biểu.</p>
-<div id="tree" class="card muted">Đang tải…</div>
+<section>
+  <h2>Chủ đề lớn và chủ đề con</h2>
+  <p class="muted">4 nhãn AG News là chủ đề lớn. Chủ đề con là các cụm bài do máy tự tìm (HDBSCAN), tên cụm là 3 từ khoá đặc trưng. Bấm từng dòng để mở; mỗi chủ đề con có 5 bài tiêu biểu.</p>
+  <div id="tree" class="muted">Đang tải…</div>
+</section>
+</main>
 <script>
 const SAMPLES = [
   "Manchester United came from behind to beat Chelsea 2-1 in the Premier League on Sunday.",
@@ -83,9 +121,10 @@ async function run(kind) {
   if (kind === 'explain') {
     html += '<div class="card"><b>Từ quyết định nhãn "' + esc(data.label) + '"</b> <span class="muted">(' + esc(data.method) + '; xanh = ủng hộ, đỏ = chống lại)</span><p class="hl">' + data.html + '</p></div>';
   }
-  html += '<div class="card">Nhãn đúng: <select id="fix">' +
+  html += '<div class="card"><b>Model đoán sai?</b> <span class="muted">Chọn nhãn đúng rồi gửi. Người quản trị duyệt xong thì bài mới được dùng để retrain.</span>' +
+    '<div class="actions" style="margin-top:.6rem"><label for="fix">Nhãn đúng</label> <select id="fix">' +
     ['World', 'Sports', 'Business', 'Sci/Tech'].map(l => '<option' + (l === p.predicted_class ? ' selected' : '') + '>' + l + '</option>').join('') +
-    '</select> <button onclick="sendFeedback()">Gửi feedback</button> <span id="fbres" class="muted"></span> <a class="muted" href="/review">Trang duyệt</a></div>';
+    '</select> <button onclick="sendFeedback()">Gửi feedback</button> <span id="fbres" class="muted" role="status"></span></div></div>';
   document.getElementById('out').innerHTML = html;
   showSubtopic(p, text);
 }
@@ -111,7 +150,10 @@ async function sendFeedback() {
     body: JSON.stringify({request_id: last.request_id, correct_label: document.getElementById('fix').value,
                           text: document.getElementById('text').value})});
   const d = await r.json();
-  document.getElementById('fbres').textContent = r.ok ? 'Đã lưu (#' + d.feedback_id + ', ' + (d.verified ? d.total_unused + ' feedback chờ retrain)' : 'chờ duyệt)') : JSON.stringify(d);
+  const res = document.getElementById('fbres');
+  if (!r.ok) { res.textContent = JSON.stringify(d); return; }
+  res.innerHTML = 'Đã lưu #' + d.feedback_id + (d.verified ? ', ' + d.total_unused + ' feedback chờ retrain.' : ', đang chờ duyệt. <a href="/review">Mở trang duyệt</a>');
+  showPending();
 }
 async function doSearch() {
   const query = document.getElementById('q').value;
@@ -159,7 +201,16 @@ async function loadExamples(el) {
     box.innerHTML = '<div class="hit muted">Không tải được bài tiêu biểu.</div>';
   }
 }
+async function showPending() {  // số bài chờ duyệt cạnh link, không cần token
+  try {
+    const n = (await (await fetch('/feedback/stats')).json()).unverified;
+    const badge = document.getElementById('pending');
+    badge.textContent = n;
+    badge.hidden = !n;
+  } catch (e) { /* chỉ là con số phụ, thiếu cũng không sao */ }
+}
 loadTree();
+showPending();
 </script>
 </body>
 </html>

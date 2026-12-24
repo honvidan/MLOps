@@ -211,6 +211,12 @@ def test_only_admin_can_mark_feedback_verified(client, monkeypatch):
     assert client.post("/feedback", json=body, headers={"X-Admin-Token": "s3cret"}).json()["verified"] is True
 
 
+def test_demo_and_review_pages_link_to_each_other(client):
+    for page in ("/demo", "/review"):
+        nav = client.get(page).text.split("<nav", 1)[1].split("</nav>", 1)[0]
+        assert 'href="/demo"' in nav and 'href="/review"' in nav
+
+
 def test_docs_and_demo(client):
     assert client.get("/openapi.json").status_code == 200
     assert "AG News" in client.get("/demo").text
