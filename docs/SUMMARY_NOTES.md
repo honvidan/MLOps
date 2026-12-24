@@ -1,5 +1,7 @@
 # Tổng hợp trao đổi: Hệ thống AG News Classification (MLOps)
 
+> **Ghi chú cũ, chỉ để tham khảo.** Các số liệu và model ở đây (baseline v1, `colab-roberta-v1` chấm trên 300 mẫu) là của giai đoạn đầu, không phải hệ thống hiện tại. Số hiện tại: [README](../README.md) mục 6 và [reports/model_comparison.md](../reports/model_comparison.md).
+
 Tài liệu này tóm tắt toàn bộ các nội dung đã kiểm tra, triển khai và giải thích trong phiên làm việc.
 
 ---

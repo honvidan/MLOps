@@ -1,6 +1,6 @@
 # Thực nghiệm và đánh giá
 
-Tài liệu này tổng hợp các thí nghiệm của nhóm và đọc kết quả. Số liệu gốc nằm trong `reports/`, biểu đồ trong `reports/figures/`, mọi run baseline được log vào MLflow (experiment `agnews-classification-experiments`).
+Tài liệu này tổng hợp các thí nghiệm của nhóm và đọc kết quả. **Kết luận chính: RoBERTa là champion** (test macro-F1 0,949), DistilBERT là challenger (0,943), TF-IDF + LogReg là mốc so sánh (0,919). Số liệu gốc nằm trong `reports/`, biểu đồ trong `reports/figures/`, mọi run baseline được log vào MLflow (experiment `agnews-classification-experiments`).
 
 **Giao thức chung.** Mọi run học trên cùng tập train đã làm sạch (107.640 bài, hoặc tập con phân tầng với seed 42), chọn cấu hình theo **macro-F1 trên tập validation** (11.960 bài), sau đó mới báo cáo trên tập test chuẩn 7.600 bài. Tập test không dùng để chọn bất cứ thứ gì.
 
@@ -9,7 +9,7 @@ Tài liệu này tổng hợp các thí nghiệm của nhóm và đọc kết qu
 ```bash
 export PYTHONPATH=src:.
 python -m docclass.experiments    # 9 cấu hình + learning curve, khoảng 10 phút trên CPU 4 nhân
-python -m docclass.figures        # vẽ lại toàn bộ biểu đồ + reports/figures_summary.json; cần models/ để có cả DistilBERT
+python -m docclass.figures        # vẽ lại toàn bộ biểu đồ + reports/figures_summary.json; cần models/ để có đủ ba model
 python scripts/build_experiments_report.py   # notebook trình bày (cần nbformat, nbclient, ipykernel)
 ```
 
@@ -45,38 +45,51 @@ Baseline với cấu hình đang dùng, train trên 2.000 đến 107.640 bài. H
 - Baseline vẫn tăng đều khi thêm dữ liệu nhưng chậm dần: từ 50k lên 108k chỉ thêm 0,9 điểm.
 - **DistilBERT chỉ với 8.000 bài (0,910) đã ngang baseline dùng 50.000 bài (0,910)**. Lợi thế của transfer learning rõ nhất khi ít dữ liệu có nhãn, đúng với tình huống feedback mới về ít.
 - Hai điểm DistilBERT khác cả số epoch lẫn phần cứng nên không nối thành đường; chúng chỉ cho thấy mức chất lượng ở hai đầu.
-- Hệ quả cho vận hành: retrain theo lịch trên CPU vẫn có thể dùng DistilBERT với tập nhỏ (0,910 > baseline 0,886 ở cùng 8.000 bài), nhưng lần chạy đó **bị gate chặn** vì chỉ bắt được 43% văn bản ngoài miền (ngưỡng 50%). Vì vậy champion vẫn là bản fine-tune đầy đủ trên GPU.
+- Hệ quả cho vận hành: retrain theo lịch trên CPU vẫn có thể dùng DistilBERT với tập nhỏ (0,910 > baseline 0,886 ở cùng 8.000 bài), nhưng lần chạy đó **bị gate chặn** vì chỉ bắt được 43% văn bản ngoài miền (ngưỡng 50%). Vì vậy champion phải là model fine-tune đầy đủ trên GPU.
 
-## 3. So sánh hai model trên cùng dữ liệu
+## 3. So sánh ba model trên cùng dữ liệu
 
 ![So sánh model](../reports/figures/model_comparison.png)
 
-- DistilBERT hơn 2,3 điểm macro-F1 trên test (0,943 so với 0,919) và hiệu chỉnh tốt hơn (ECE 0,007 so với 0,014).
-- Baseline phát hiện văn bản ngoài miền tốt hơn (OOD AUROC 0,952 so với 0,883): từ lạ không có trong từ điển TF-IDF làm độ tin cậy tụt rõ, còn DistilBERT vẫn tự tin với văn bản lạ. Đây là lý do baseline được giữ làm challenger và là hạn chế đã ghi ở slide.
+| Model | Vai trò | Val macro-F1 | Test macro-F1 | ECE | OOD AUROC | p95 / tin (CPU) |
+|---|---|---|---|---|---|---|
+| RoBERTa | **champion** | 0,949 | **0,949** | 0,007 | **0,975** | 39,0 ms |
+| DistilBERT | challenger | 0,944 | 0,943 | 0,007 | 0,883 | 19,9 ms |
+| TF-IDF + LogReg | mốc so sánh | 0,922 | 0,919 | 0,014 | 0,952 | 0,3 ms |
+
+- RoBERTa hơn DistilBERT 0,6 điểm macro-F1 và hơn baseline 3,0 điểm, vẫn dưới ngân sách p95 300 ms nên được chọn làm champion. Đổi lại, nó chậm hơn DistilBERT khoảng 2 lần.
+- RoBERTa phát hiện văn bản ngoài miền tốt nhất nhờ khoảng cách Mahalanobis tới 4 chủ đề. DistilBERT và baseline dùng độ tự tin: ở baseline, từ lạ không có trong từ điển TF-IDF làm độ tin cậy tụt rõ, còn DistilBERT vẫn tự tin với văn bản lạ.
+- **Hai số F1 của DistilBERT:** 0,943 là bản đang dùng trong hệ thống (train 20/12). Bảng so sánh 8 model trên slide ghi 0,944 vì đó là một lần train lại (22/12). Kiểm định McNemar (p = 0,005) so RoBERTa với lần train lại này.
 
 ## 4. Mô hình nhầm ở đâu
 
 ![Confusion matrix baseline](../reports/figures/confusion_matrix_baseline.png)
 ![Confusion matrix DistilBERT](../reports/figures/confusion_matrix_distilbert.png)
+![Confusion matrix RoBERTa](../reports/figures/confusion_matrix_roberta.png)
+
+Các tỉ lệ ở ba ý đầu là của baseline:
 
 - **Business và Sci/Tech nhầm lẫn nhiều nhất**: 7,4% tin Business bị đoán là Sci/Tech và 6,2% ngược lại. Đây là tin về công ty công nghệ (IPO của Google, kết quả kinh doanh của Amazon), nằm giữa hai chủ đề. Ví dụ phân tích từng bước ở bài test #3800 cho thấy baseline còn bị kéo về Business bởi mẫu mã cổ phiếu của Reuters "(GOOG.O: Quote, Profile, Research)".
 - **Sports gần như không nhầm** (97,8% đúng): từ vựng thể thao rất riêng.
 - World bị rải đều sang ba lớp còn lại (2,6–3,7%), vì tin thế giới hay chứa yếu tố kinh tế hoặc khoa học.
 - **DistilBERT giảm nhầm lẫn ở mọi hàng**, rõ nhất ở World (đúng 94,5% so với 90,6%). Cặp Business và Sci/Tech vẫn là chỗ yếu nhất (6,7% và 5,3%), đúng như dự đoán vì đây là chồng lấn về chủ đề chứ không phải về từ vựng.
+- **RoBERTa (champion) sai 386/7.600 bài, trong đó 203 bài là nhầm giữa Business và Sci/Tech** (6,1% và 4,6%). So với DistilBERT, RoBERTa đúng nhiều hơn ở World (95,8%), Sci/Tech (93,5%) và Business (91,7%); Sports ngang nhau (98,7%).
 
 ## 5. Độ tin cậy, tỉ lệ tự động và văn bản ngoài miền
 
 ![Reliability diagram](../reports/figures/reliability.png)
 
-Đường gần với đường chéo nghĩa là "model nói 80% thì đúng khoảng 80%". Baseline hơi **thiếu tự tin** ở vùng 0,5–0,8 (đúng nhiều hơn mức nó báo), nhưng ECE tổng chỉ 0,014. DistilBERT có ECE thấp hơn (0,007) nhưng hơi **quá tự tin** ở vùng 0,5–0,7 (báo 55% mà chỉ đúng khoảng 49%); vùng này ít bài nên ảnh hưởng nhỏ lên ECE tổng.
+Đường gần với đường chéo nghĩa là "model nói 80% thì đúng khoảng 80%". Baseline hơi **thiếu tự tin** ở vùng 0,5–0,8 (đúng nhiều hơn mức nó báo), nhưng ECE tổng chỉ 0,014. DistilBERT có ECE thấp hơn (0,007) nhưng hơi **quá tự tin** ở vùng 0,5–0,7 (báo 55% mà chỉ đúng khoảng 49%); vùng này ít bài nên ảnh hưởng nhỏ lên ECE tổng. RoBERTa có ECE ngang DistilBERT (0,007), lệch nhiều nhất ở vùng dưới 0,5, nơi có rất ít bài.
 
 ![Coverage curve](../reports/figures/coverage.png)
 
 Đường này trả lời câu hỏi vận hành: muốn tự động định tuyến bao nhiêu phần trăm tin và chấp nhận độ chính xác bao nhiêu. Ở ngưỡng OOD đang dùng (chọn trên val để giữ 95% tin), baseline tự định tuyến **95% tin với độ chính xác 94,0%**; 5% còn lại chuyển người duyệt. Muốn chính xác 97% thì chỉ tự động được khoảng 79% tin, muốn 98% thì còn khoảng 64%. DistilBERT ở ngưỡng của nó tự định tuyến **95% tin với độ chính xác 96,2%**; để đúng ít nhất 97% vẫn tự động được khoảng 92% tin, 98% thì khoảng 85%. Với cùng chất lượng, DistilBERT để lại ít việc hơn hẳn cho người duyệt.
 
+RoBERTa ở ngưỡng đang dùng tự định tuyến **95,0% tin với độ chính xác 95,9%**, thấp hơn DistilBERT một chút, vì ngưỡng Mahalanobis loại tin lạ chứ không loại tin model phân vân giữa hai chủ đề. Nếu xếp theo độ tự tin thì RoBERTa tốt nhất: đúng ít nhất 97% vẫn tự động được khoảng 93% tin, 98% thì khoảng 87%. Ngưỡng Mahalanobis không cùng thang với độ tự tin nên biểu đồ không có chấm ngưỡng của RoBERTa.
+
 ![Phát hiện văn bản ngoài miền](../reports/figures/ood.png)
 
-Đo trên bộ độc lập `ood_samples.txt` (8 nhóm, 58 câu) so với 1.000 bài test trong miền; bộ này không dùng để train hay chọn ngưỡng. Khi giữ 95% tin trong miền, baseline bắt được 67% văn bản ngoài miền, DistilBERT 53%. Ở ngưỡng API đang dùng, tỉ lệ bị gắn `unknown` là 66% và 53%. Theo nhóm, DistilBERT bắt hết công thức nấu ăn nhưng **để lọt toàn bộ nhóm mã nguồn/log** (baseline bắt 50%), và cả hai chỉ bắt 20% nhóm chăm sóc khách hàng. Mỗi nhóm chỉ 5–11 câu nên tỉ lệ theo nhóm dao động lớn; xem như dấu hiệu chứ không phải số đo chính xác. Số liệu: `reports/figures_summary.json`.
+Đo trên bộ độc lập `ood_samples.txt` (8 nhóm, 58 câu) so với 1.000 bài test trong miền; bộ này không dùng để train hay chọn ngưỡng. Khi giữ 95% tin trong miền, RoBERTa bắt được 88% văn bản ngoài miền, baseline 67%, DistilBERT 53%. Ở ngưỡng API đang dùng, tỉ lệ bị gắn `unknown` là 86% (50/58 câu), 66% và 53%. RoBERTa bắt hết 5 nhóm; còn yếu ở mã nguồn/log (2/6 câu) và văn phòng/IT (5/8 câu). Theo nhóm, DistilBERT bắt hết công thức nấu ăn nhưng **để lọt toàn bộ nhóm mã nguồn/log** (baseline bắt 50%), và hai model này chỉ bắt 20% nhóm chăm sóc khách hàng. Mỗi nhóm chỉ 5–11 câu nên tỉ lệ theo nhóm dao động lớn; xem như dấu hiệu chứ không phải số đo chính xác. Số liệu: `reports/figures_summary.json`.
 
 ## 6. Thiết lập chi tiết
 
@@ -92,14 +105,15 @@ Baseline với cấu hình đang dùng, train trên 2.000 đến 107.640 bài. H
 
 ### Mô hình và siêu tham số
 
-| | Baseline | DistilBERT (champion) |
-|---|---|---|
-| Biểu diễn | TF-IDF 1–2 gram, `max_features` 300.000, `min_df` 2, `sublinear_tf` | `distilbert-base-uncased` (6 lớp, hidden 768), fine-tune toàn bộ |
-| Bộ phân loại | Logistic Regression, `C` = 8 | Lớp phân loại 768 → 4 |
-| Huấn luyện | – | 2 epoch, batch 32, AdamW lr 5e-5, weight decay 0,01, warmup 10%, fp16 |
-| Độ dài đầu vào | – | `max_length` 256, cắt head + tail (75% / 25%) |
-| Hậu xử lý | – | Temperature Scaling trên validation |
-| Seed | 42 | 42 |
+| | Baseline | DistilBERT (challenger) | RoBERTa (champion) |
+|---|---|---|---|
+| Biểu diễn | TF-IDF 1–2 gram, `max_features` 300.000, `min_df` 2, `sublinear_tf` | `distilbert-base-uncased` (6 lớp, hidden 768), fine-tune toàn bộ | `roberta-base` (12 lớp, hidden 768), fine-tune toàn bộ |
+| Bộ phân loại | Logistic Regression, `C` = 8 | Lớp phân loại 768 → 4 | Lớp phân loại 768 → 4 |
+| Huấn luyện | – | 2 epoch, batch 32, AdamW lr 5e-5, weight decay 0,01, warmup 10%, fp16 | 2 epoch, batch 32, AdamW lr 2e-5, weight decay 0,01, warmup 10%, fp16 |
+| Độ dài đầu vào | – | `max_length` 256, cắt head + tail (75% / 25%) | như DistilBERT |
+| Hậu xử lý | – | Temperature Scaling trên validation | Temperature Scaling trên validation |
+| Phát hiện ngoài miền | Độ tự tin, tỉ lệ từ lạ | Độ tự tin | Khoảng cách Mahalanobis tới 4 chủ đề |
+| Seed | 42 | 42 | 42 |
 
 ### Môi trường
 
@@ -117,12 +131,14 @@ Google Colab, GPU **Tesla T4**, `torch 2.14.1+cu130`, thư viện theo `requirem
 
 ## 7. Kết quả chi tiết DistilBERT và baseline (Colab T4, 20/12/2026)
 
+> Mục 7 và 8 ghi lại giai đoạn 20–21/12, khi DistilBERT còn là champion. RoBERTa thay thế từ ngày 23/12; số hiện tại của cả ba model ở mục 3 và [`reports/model_comparison.md`](../reports/model_comparison.md).
+
 | Model | Val macro-F1 | Test accuracy | Test macro-F1 | ECE | Temperature | OOD AUROC | FPR@95 | Coverage | Selective acc. | p50 / p95 (ms) | Throughput (bài/s) | Train (s) | Kích thước (MB) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | TF-IDF + LogReg | 0,9215 | 0,9196 | 0,9194 | 0,0141 | 1,00 | **0,952** | **0,328** | 0,950 | 0,940 | **1,0 / 1,2** (CPU Colab) | **6.114** | **76** | **21,9** |
 | **DistilBERT** | **0,9443** | **0,9428** | **0,9428** | **0,0069** | 1,26 | 0,883 | 0,466 | 0,954 | **0,962** | 7,9 / 10,1 (GPU T4) | 177 | 644 | 268,6 |
 
-Champion là **DistilBERT**, kể cả sau khi đo lại latency trên CPU (xem bên dưới). Cả hai mô hình train trên cùng 107.640 bài (`data_symmetry`: đối xứng).
+Ở thời điểm đó champion là **DistilBERT**, kể cả sau khi đo lại latency trên CPU (xem bên dưới). Cả hai mô hình train trên cùng 107.640 bài (`data_symmetry`: đối xứng).
 
 ### Latency trên CPU (đo lại khi chọn champion)
 
@@ -134,9 +150,9 @@ Cột latency và throughput ở bảng trên lấy từ lúc train trên Colab.
 | DistilBERT | CPU M3 Pro | 11,1 / 21,3 | 10,9 / 20,6 | 68,8 / 69,5 | 300 ms |
 | DistilBERT (tham khảo) | GPU T4 | 7,9 / 10,1 | – | 177 | 50 ms (CUDA) |
 
-Hai lần đo chênh nhau dưới 4%. DistilBERT trên CPU chậm khoảng 2 lần so với GPU T4 nhưng vẫn thấp hơn nhiều so với ngân sách 300 ms, nên giữ vai trò champion (registry: distilbert v1 `@champion`, baseline v2 `@challenger`, không đổi). `reports/model_comparison.md` ghi kết quả lần 2. p95 gần gấp đôi p50, có thể do macOS đưa một số lần chạy sang nhân tiết kiệm điện. Máy chủ x86 phổ thông chạy Docker sẽ chậm hơn M3 Pro, nên khi triển khai cần đo lại trên máy đích.
+Hai lần đo chênh nhau dưới 4%. DistilBERT trên CPU chậm khoảng 2 lần so với GPU T4 nhưng vẫn thấp hơn nhiều so với ngân sách 300 ms, nên lúc đó giữ vai trò champion. Lần chọn champion ngày 23/12 đo lại cả ba model: baseline 0,3 ms, DistilBERT 19,9 ms, RoBERTa 39,0 ms (`reports/model_comparison.md`). p95 gần gấp đôi p50, có thể do macOS đưa một số lần chạy sang nhân tiết kiệm điện. Máy chủ x86 phổ thông chạy Docker sẽ chậm hơn M3 Pro, nên khi triển khai cần đo lại trên máy đích.
 
-Với 7.600 bài test, khoảng tin cậy 95% của accuracy vào khoảng **±0,5 điểm**. DistilBERT cao hơn baseline **2,3 điểm**, vượt mức nhiễu này. Chưa làm kiểm định cặp (McNemar).
+Với 7.600 bài test, khoảng tin cậy 95% của accuracy vào khoảng **±0,5 điểm**. DistilBERT cao hơn baseline **2,3 điểm**, vượt mức nhiễu này. Kiểm định cặp giữa hai model này chưa làm.
 
 ### F1 từng lớp của DistilBERT (test)
 
@@ -147,7 +163,7 @@ Với 7.600 bài test, khoảng tin cậy 95% của accuracy vào khoảng **±0
 | Business | 0,9175 | 0,9126 | **0,9150** | 6,6% |
 | Sci/Tech | 0,9110 | 0,9263 | 0,9186 | 7,2% |
 
-Chênh lệch recall lớn nhất giữa các lớp là 0,0747. Business và Sci/Tech là hai lớp yếu nhất và bị đẩy sang `unknown` nhiều nhất. Điều này khớp với việc hai chủ đề chồng lấn nhau (tin về công ty công nghệ, cổ phiếu công nghệ). Báo cáo đầy đủ theo lớp và theo nguồn tin: `reports/fairness.md`.
+Chênh lệch recall lớn nhất giữa các lớp là 0,0747. Business và Sci/Tech là hai lớp yếu nhất và bị đẩy sang `unknown` nhiều nhất. Điều này khớp với việc hai chủ đề chồng lấn nhau (tin về công ty công nghệ, cổ phiếu công nghệ). `reports/fairness.md` giờ là báo cáo của RoBERTa: chênh recall 0,0695, F1 thấp nhất 0,922 (Business).
 
 ### Theo nguồn tin và kiểm tra counterfactual (DistilBERT, test)
 
@@ -189,27 +205,29 @@ Chạy lại phiên bản 1 trên Colab T4 ngày 20/12 (cùng code, cùng seed 4
 ## 10. Giới hạn và việc còn lại
 
 - Mỗi cấu hình chạy một lần với một seed; chưa có khoảng tin cậy. Chênh lệch dưới khoảng 0,002 điểm F1 nên xem là bằng nhau.
-- DistilBERT chưa dò siêu tham số (learning rate, số epoch, độ dài) vì mỗi lần fine-tune đầy đủ cần GPU.
-- Biểu đồ dự đoán lại (confusion matrix, reliability, coverage, OOD) cần model trong `models/` (kết quả Colab, quản lý bằng DVC). Bản hiện tại vẽ ngày 21/12/2026 với cả hai model.
+- DistilBERT và RoBERTa chưa dò siêu tham số (learning rate, số epoch, độ dài) vì mỗi lần fine-tune đầy đủ cần GPU.
+- Biểu đồ dự đoán lại (confusion matrix, reliability, coverage, OOD) cần model trong `models/` (kết quả Colab, quản lý bằng DVC). Bản hiện tại vẽ ngày 23/12/2026 với cả ba model.
 
 | Vấn đề | Trạng thái |
 |---|---|
-| Latency DistilBERT mới đo trên GPU, trong khi API chạy CPU (`Dockerfile`) | **Đã xong** (20/12/2026): p95 CPU 21,3 và 20,6 ms trên Apple M3 Pro, dưới ngân sách 300 ms, DistilBERT vẫn là champion. Xem mục 7 |
-| DistilBERT phát hiện OOD kém hơn baseline (FPR@95 0,47 so với 0,33). Luật chọn champion chưa xét OOD | Cần bổ sung điều kiện OOD vào cổng chọn |
+| Latency DistilBERT mới đo trên GPU, trong khi API chạy CPU (`Dockerfile`) | **Đã xong** (20/12/2026): p95 CPU 21,3 và 20,6 ms trên Apple M3 Pro, dưới ngân sách 300 ms. RoBERTa đo ngày 23/12: 39,0 ms |
+| DistilBERT phát hiện OOD kém hơn baseline (FPR@95 0,47 so với 0,33). Luật chọn champion chưa xét OOD | Champion RoBERTa đã khắc phục (FPR@95 0,12). Luật chọn vẫn chỉ xét F1 và độ trễ; OOD được chặn ở `tests/test_model_validation.py` (bắt ít nhất 50%) |
 | Không nạp được DistilBERT từ registry trên máy không có CUDA: `python_model.pkl` (268 MB) chứa cả mô hình với tensor trên CUDA, nên `mlflow.pyfunc.load_model("models:/agnews-classifier@champion")` lỗi khi unpickle. API mặc định đọc `models/champion.json` nên không bị ảnh hưởng; `MLFLOW_MODEL_URI` thì có | Cần sửa `DistilBertPyfunc` để không pickle `clf`, rồi log lại model (không cần train lại) |
-| `tests/test_api.py::test_predict_out_of_domain` fail khi champion là DistilBERT: chuỗi vô nghĩa được đoán `Sci/Tech` với độ tự tin 0,97. DistilBERT không có kiểm tra tỷ lệ OOV theo từ vựng như TF-IDF. Pass khi `MODEL_NAME=baseline` | Cần thêm tín hiệu OOD cho DistilBERT hoặc sửa test |
+| `tests/test_api.py::test_predict_out_of_domain` fail khi champion là DistilBERT (trước 23/12): chuỗi vô nghĩa được đoán `Sci/Tech` với độ tự tin 0,97. DistilBERT không có kiểm tra tỷ lệ OOV theo từ vựng như TF-IDF. Pass khi `MODEL_NAME=baseline` | Champion RoBERTa dùng Mahalanobis nên không còn dựa vào độ tự tin. Vẫn còn nếu ép `MODEL_NAME=distilbert` |
 | Bộ OOD chỉ khoảng 60 câu, nên AUROC dao động lớn | Nên mở rộng bằng dữ liệu thật (ví dụ các nhóm 20 Newsgroups không trùng chủ đề AG News) |
-| Chưa có kiểm định cặp giữa hai mô hình | Thêm McNemar hoặc bootstrap |
-| Chưa so sánh BERT-base, RoBERTa trong cùng pipeline | Cần tách chỗ lưu mô hình theo checkpoint |
+| Kiểm định cặp giữa hai mô hình đứng đầu | **Đã xong** (22/12/2026): McNemar RoBERTa so với DistilBERT train lại, p = 0,005 |
+| So sánh RoBERTa trong cùng pipeline | **Đã xong** (23/12/2026): RoBERTa lưu ở `models/roberta`, là champion. BERT-base chỉ so trong notebook 8 model (0,941) |
 | Chưa có phân tích lỗi thủ công trên các bài DistilBERT đoán sai | Cần làm |
-| Biểu đồ còn thiếu: đường ROC cho OOD, và các biểu đồ của DistilBERT champion | **Đã xong** (21/12/2026): thêm `ood.png` (ROC + theo nhóm) và đường DistilBERT ở mục 4–5 |
+| Biểu đồ còn thiếu: đường ROC cho OOD, và các biểu đồ của DistilBERT | **Đã xong** (21/12/2026): thêm `ood.png` (ROC + theo nhóm) và đường DistilBERT ở mục 4–5 |
 
-## 11. Cách tái hiện DistilBERT và chọn champion
+## 11. Cách tái hiện và chọn champion
 
 ```bash
+# RoBERTa đã train sẵn (Colab T4, 22/12): hiệu chỉnh, học ngưỡng ngoài miền, chấm lại
+python -m docclass.train_roberta --pretrained <thư mục model>
 # Trên Colab T4: mở notebooks/train_distilbert_colab.ipynb, Runtime → Run all
 # Trên máy local, sau khi giải nén agnews_results.zip vào repo:
 INFERENCE_DEVICE=cpu python -m docclass.champion   # với rebenchmark_on_select: true; ép CPU để không dùng MPS/CUDA
 INFERENCE_DEVICE=cpu python -m docclass.fairness
-dvc commit train_baseline train_distilbert select fairness
+dvc commit train_baseline train_distilbert train_roberta select fairness
 ```

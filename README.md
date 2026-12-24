@@ -10,8 +10,6 @@
 | **DevOps** | Quản lý mã nguồn, đóng gói, CI/CD, giám sát hệ thống (request rate, lỗi, **độ trễ request và độ trễ model**) | Git, **Docker / Compose**, **GitHub Actions**, **Prometheus + Grafana + Alertmanager** |
 | **MLOps** | Theo dõi thí nghiệm, Model Registry (alias `champion` / `challenger`), **phát hiện drift**, **retrain tự động**, quality gate trước khi deploy | **MLflow**, FastAPI, scheduler |
 
-> Ảnh dashboard Grafana khi chạy demo: lưu vào `docs/images/grafana-dashboard.png`.
-
 ## 1. Bài toán
 
 Bối cảnh doanh nghiệp, use case, yêu cầu chức năng / phi chức năng, chỉ số thành công cấp kinh doanh, phạm vi và ràng buộc: xem [docs/PROBLEM_DEFINITION.md](docs/PROBLEM_DEFINITION.md).
@@ -32,7 +30,7 @@ Bối cảnh doanh nghiệp, use case, yêu cầu chức năng / phi chức năn
 | Model | Macro-F1 trên test | ≥ 0,90 (RoBERTa đạt 0,949, baseline 0,919) |
 | Model | F1 lớp thấp nhất | ≥ 0,85 |
 | Model | Phát hiện văn bản ngoài miền (58 mẫu không phải tin tức) | AUROC ≥ 0,8 (RoBERTa đạt 0,975) |
-| Hệ thống | p95 độ trễ `/predict` | < 250 ms (RoBERTa, CPU), cảnh báo `HighLatencyP95` |
+| Hệ thống | p95 độ trễ `/predict` | < 250 ms cho cả request (RoBERTa, CPU), cảnh báo `HighLatencyP95`. Ngưỡng 300 ms ở mục 6 là cho riêng model khi chọn champion |
 | Hệ thống | Tỉ lệ lỗi 5xx | < 5% |
 | Vận hành | Tỉ lệ dự đoán bị người dùng sửa | ≤ 10% / giờ, cảnh báo `HighCorrectionRate` |
 

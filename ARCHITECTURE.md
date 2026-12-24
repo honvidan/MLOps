@@ -13,11 +13,13 @@ flowchart LR
   subgraph Train["Training (DVC)"]
     C --> D1[train_baseline<br/>TF-IDF + LogReg]
     C --> D2[train_distilbert<br/>fine-tune DistilBERT]
+    C --> D3[train_roberta<br/>fine-tune RoBERTa]
     D1 --> S[select<br/>champion / challenger]
     D2 --> S
+    D3 --> S
     S --> F[fairness]
   end
-  D1 & D2 --> E[(MLflow tracking)]
+  D1 & D2 & D3 --> E[(MLflow tracking)]
   S --> R[(Model Registry<br/>@champion @challenger)]
   subgraph Online["Phục vụ"]
     U[Client] --> API[FastAPI]
@@ -41,9 +43,9 @@ flowchart LR
 |---|---|---|
 | Ingestion + làm sạch | Tải AG News, giải mã ký tự lỗi, **che PII lũy đẳng (`mask_pii`) ngay từ bước prepare**, bảo toàn nguyên vẹn 7.600 mẫu `test` chuẩn (`preserve_test: true`), chỉ loại trùng / mâu thuẫn nhãn / leakage ở tập `train`, chia train/val 90/10 | `src/docclass/data.py`, `text.py` |
 | Data quality | Schema pandera (`10..1000` ký tự khớp max thực tế 976 ký tự ~ 200 tokens của AG News) + thống kê phân vị ký tự/token (`p50, p95, p99, max`) + leakage = 0 | `src/docclass/validation.py` |
-| Cấu hình đối xứng | Mọi siêu tham số ở `params.yaml` (cả 2 model học đối xứng 100% tập train & chấm trên 100% tập val); `params.cpu.yaml` (đối xứng 8.000 mẫu cho CPU); `params.ci.yaml` (đối xứng 4.000 mẫu cho CI) | `params.yaml`, `params.cpu.yaml`, `params.ci.yaml` |
+| Cấu hình đối xứng | Mọi siêu tham số ở `params.yaml` (cả 3 model học đối xứng 100% tập train & chấm trên 100% tập val); `params.cpu.yaml` (đối xứng 8.000 mẫu cho CPU); `params.ci.yaml` (đối xứng 4.000 mẫu cho CI) | `params.yaml`, `params.cpu.yaml`, `params.ci.yaml` |
 | Baseline | TF-IDF 1-2 gram + Logistic Regression (đồng bộ `train_sample` và `mask_pii` với DistilBERT) | `src/docclass/models.py`, `train_baseline.py` |
-| Model chính | DistilBERT fine-tune (`max_length=256`, **Head+Tail truncation 75%/25%** cho văn bản dài, lưu best epoch theo `val_loss`, hậu hiệu chỉnh **Temperature Scaling** trên tập `val`); wrapper MLflow pyfunc | `src/docclass/transformer.py`, `train_distilbert.py` |
+| Model chính | RoBERTa fine-tune (champion) và DistilBERT fine-tune (challenger), cùng cách làm (`max_length=256`, **Head+Tail truncation 75%/25%** cho văn bản dài, lưu best epoch theo `val_loss`, hậu hiệu chỉnh **Temperature Scaling** trên tập `val`); RoBERTa phát hiện ngoài miền bằng khoảng cách **Mahalanobis**; wrapper MLflow pyfunc | `src/docclass/transformer.py`, `train_roberta.py`, `train_distilbert.py` |
 | Đánh giá chung | Toàn bộ tập `val` (~11.960 mẫu) và `test` chuẩn (7.600 mẫu): accuracy, macro-F1, F1 từng lớp, ECE trước/sau calibration, OOD threshold không giám sát trên ID `val` + kiểm định zero-shot độc lập (`ood_auroc`, `ood_fpr95`), độ trễ `batch_size=1` có warm-up kèm ngữ cảnh phần cứng | `src/docclass/training.py`, `evaluate.py`, `ood.py` |
 | Chọn model | Kiểm tra đối xứng `train_rows`, xét ngân sách độ trễ theo thiết bị (`p95_cpu <= 300ms`, `p95_cuda <= 50ms`, hỗ trợ `rebenchmark_on_select`), đăng ký MLflow Registry kèm `model_meta/` | `src/docclass/champion.py` |
 | Serving | Nạp `@champion` trực tiếp từ MLflow Registry (Single Source of Truth) hoặc local fallback; hoán đổi con trỏ nguyên tử `RuntimeBundle` khi `/admin/reload` | `src/docclass/predictor.py`, `model_io.py`, `api/main.py` |
@@ -65,7 +67,7 @@ Ba stage train phụ thuộc `reports/data_quality.json`, nên dữ liệu khôn
 
 ### 3.2 Chọn champion
 
-1. Mỗi stage train log params, metrics, classification report, confusion matrix và model lên MLflow (baseline: flavor sklearn; DistilBERT: pyfunc chứa checkpoint HF).
+1. Mỗi stage train log params, metrics, classification report, confusion matrix và model lên MLflow (baseline: flavor sklearn; DistilBERT, RoBERTa: pyfunc chứa checkpoint HF).
 2. `select` đọc metrics, loại model không đạt ngưỡng (val macro-F1, p95 độ trễ), chọn model có val macro-F1 cao nhất.
 3. Đăng ký hai model tốt nhất vào `agnews-classifier`, gán alias `champion` / `challenger`; ghi version vào `models/champion.json` (không sửa thư mục model vì đó là output của stage train).
 4. Sao chép `reference_stats.json` của champion làm mốc so drift.
@@ -133,21 +135,21 @@ Kết quả hiện tại (98 cụm; HDBSCAN xếp được 69,3% bài, sau bư�
 
 | Lựa chọn | Lý do | Phương án khác |
 |---|---|---|
-| DistilBERT làm model chính | Nhỏ hơn BERT-base 40%, nhanh hơn khoảng 60%, giữ phần lớn độ chính xác; train được trên CPU với tập con | BERT-base, RoBERTa-base: chính xác hơn chút nhưng chậm hơn khoảng 2 lần khi phục vụ trên CPU. Nhóm đã thử RoBERTa-base trên Colab A100 (xem `docs/SUMMARY_NOTES.md`); nó chỉ nên thay DistilBERT nếu vượt qua cùng luật chọn champion, kể cả ngưỡng độ trễ |
-| Baseline TF-IDF + LogReg | Mốc so sánh rẻ, giải thích được chính xác, dự phòng khi DistilBERT chậm | LinearSVM, Naive Bayes |
+| RoBERTa làm model chính | Chính xác nhất trong 8 model đã thử (macro-F1 0,949), phát hiện ngoài miền tốt nhất, p95 39 ms trên CPU vẫn dưới ngưỡng 300 ms | DistilBERT (challenger): nhanh gấp khoảng 2 lần, macro-F1 0,943, train được trên CPU với tập con. BERT-base: 0,941, kém cả hai |
+| Baseline TF-IDF + LogReg | Mốc so sánh rẻ, giải thích được chính xác, dự phòng khi model Transformer chậm | LinearSVM, Naive Bayes |
 | Vòng lặp train tự viết thay `Trainer` | Ngắn, dễ trình bày, ít phụ thuộc (không cần `accelerate`, `datasets`) | HuggingFace `Trainer` |
 | pandera | Schema khai báo bằng Python, gom lỗi theo từng check, nhẹ | Great Expectations: mạnh hơn nhưng cấu hình nhiều |
 | DVC | Version dữ liệu + pipeline tái lập được, `dvc exp` so sánh thí nghiệm | Chỉ dùng MLflow; Airflow cho orchestration |
 | MLflow | Tracking + registry + alias champion/challenger | Weights & Biases |
 | Scheduler đơn giản (`scheduler.py`) cho continuous training; GitHub Actions cron (`.github/workflows/retrain.yml`) kiểm tra tái lập hằng tuần | Đủ cho đồ án, không thêm service nặng | Airflow / Prefect, webhook từ Alertmanager |
 | GitHub Actions cho CI/CD (`.github/workflows/ci.yml`) | Miễn phí cho repo public, tích hợp sẵn với GitHub và GHCR | GitLab CI, Jenkins |
-| Ngưỡng max-probability cho OOD | Không cần dữ liệu OOD lúc train, chọn theo coverage | Energy score, Mahalanobis trên embedding |
+| Khoảng cách Mahalanobis cho OOD (RoBERTa) | Không cần dữ liệu OOD lúc train, ngưỡng chọn theo coverage; bắt 86% văn bản ngoài miền so với 47% nếu dùng max-probability | Max-probability (DistilBERT, baseline đang dùng), energy score |
 | SQLite feedback | Không thêm service | PostgreSQL khi nhiều replica |
 | FastAPI + Prometheus + Grafana | Chuẩn phổ biến, cấu hình bằng file | BentoML, ELK |
 
 ## 5. Trade-off
 
-- **Độ chính xác vs độ trễ:** baseline phục vụ hàng nghìn văn bản/giây trên 1 CPU; DistilBERT chậm hơn hàng chục lần trên CPU. Luật chọn champion có ngưỡng p95 (`select.max_latency_p95_ms`) để model chính xác hơn nhưng quá chậm không được deploy.
+- **Độ chính xác vs độ trễ:** baseline phục vụ hàng nghìn văn bản/giây trên 1 CPU; DistilBERT (p95 19,9 ms) và RoBERTa (39,0 ms) chậm hơn hàng chục đến hơn trăm lần trên CPU. Luật chọn champion có ngưỡng p95 (`select.max_latency_p95_ms`) để model chính xác hơn nhưng quá chậm không được deploy.
 - **Train trên CPU:** DistilBERT trên 8.000 bài có thể chưa thắng baseline trên 107.640 bài; GPU với toàn bộ dữ liệu mới thể hiện đúng sức của model. Champion/challenger giúp quyết định dựa trên số đo thay vì giả định.
 - **Coverage vs độ chính xác:** ngưỡng OOD cao hơn thì nhiều văn bản sang human-review hơn nhưng văn bản tự động định tuyến chính xác hơn. Mặc định giữ 95% văn bản trong miền (`eval.ood_target_coverage`).
 - **Học liên tục vs ổn định:** retrain tự động có thể học theo nhãn sai; luật promote có điều kiện và tập test cố định đổi lại tốc độ cập nhật chậm hơn. Fine-tune tiếp DistilBERT có replay dữ liệu gốc để hạn chế quên.
@@ -157,9 +159,9 @@ Kết quả hiện tại (98 cụm; HDBSCAN xếp được 69,3% bài, sau bư�
 
 | Khía cạnh | Thiết kế hiện tại | Khi tải tăng 10 lần (khoảng 50.000 tin/ngày) | Chi phí và độ phức tạp |
 |---|---|---|---|
-| Phục vụ | 1 container API, 1 worker uvicorn | Vẫn đủ với baseline (khoảng 10.000 tin/giây theo lô). Với DistilBERT: nhiều replica sau load balancer, hoặc 1 GPU nhỏ | Thêm replica cần chuyển cache `request_id` và cửa sổ drift ra Redis |
+| Phục vụ | 1 container API, 1 worker uvicorn | Vẫn đủ với baseline (khoảng 10.000 tin/giây theo lô). Với RoBERTa (khoảng 36 tin/giây theo lô) vẫn đủ cho lưu lượng trung bình; giờ cao điểm cần nhiều replica sau load balancer, hoặc 1 GPU nhỏ | Thêm replica cần chuyển cache `request_id` và cửa sổ drift ra Redis |
 | Lưu feedback | SQLite trên volume chung | PostgreSQL | Thêm 1 service, cần migration |
-| Train | CPU local hoặc Colab GPU khi cần | Job GPU theo lịch (cloud spot instance) | Baseline gần như miễn phí (khoảng 40 giây CPU); DistilBERT đầy đủ cần GPU vài chục phút mỗi lần |
+| Train | CPU local hoặc Colab GPU khi cần | Job GPU theo lịch (cloud spot instance) | Baseline gần như miễn phí (khoảng 40 giây CPU); DistilBERT, RoBERTa đầy đủ cần GPU vài chục phút mỗi lần |
 | Điều phối | Scheduler tự viết + cron GitHub Actions | Prefect hoặc Airflow khi có nhiều pipeline | Ít service hơn đổi lại ít tính năng retry và lịch sử chạy hơn |
 | Giám sát | 1 Prometheus, 1 Grafana | Đủ ở quy mô này; thêm remote storage khi cần giữ dữ liệu lâu | Gần như không đổi |
 

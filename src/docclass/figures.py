@@ -6,8 +6,8 @@
   (sinh bởi `python -m docclass.experiments`) và `reports/reported_runs.json`.
 - `model_comparison.png`: từ `reports/reported_runs.json` (số liệu các lần chạy đã báo cáo).
 - `confusion_matrix_<model>.png`, `reliability.png`, `coverage.png`, `ood.png`: dự đoán lại tập test
-  (và bộ OOD độc lập `ood_samples.txt`) bằng các model đang có trong `models/` (baseline, distilbert).
-  Muốn có đường DistilBERT thì giải nén kết quả Colab vào `models/distilbert/` trước khi chạy.
+  (và bộ OOD độc lập `ood_samples.txt`) bằng các model đang có trong `models/` (baseline, distilbert, roberta).
+  Muốn có đủ ba đường thì đặt model đã train vào `models/distilbert/` và `models/roberta/` trước khi chạy.
 - `reports/figures_summary.json`: số liệu đứng sau các biểu đồ trên (đọc lại được mà không cần model).
 """
 from __future__ import annotations
@@ -119,11 +119,11 @@ def plot_learning_curve(rows: list[dict], reported: list[dict], out_dir: Path) -
 def plot_model_comparison(reported: list[dict], out_dir: Path) -> Path:
     """3 ô nhỏ, mỗi ô một chỉ số (thang khác nhau nên không gộp trục)."""
     plt = _plt()
-    runs = [r for r in reported if r["key"] in ("baseline", "distilbert")]
+    runs = [r for r in reported if r["key"] in ("baseline", "distilbert", "roberta")]
     panels = [("test_macro_f1", "Test macro-F1", "cao hơn tốt hơn", "{:.3f}"),
               ("test_ece", "ECE (sai lệch độ tin cậy)", "thấp hơn tốt hơn", "{:.3f}"),
               ("ood_auroc", "OOD AUROC", "cao hơn tốt hơn", "{:.3f}")]
-    fig, axes = plt.subplots(1, 3, figsize=(10, 3.6))
+    fig, axes = plt.subplots(1, 3, figsize=(12, 3.6))
     for ax, (k, title, hint, fmt) in zip(axes, panels):
         vals = [r[k] for r in runs]
         bars = ax.bar([LABELS[r["key"]] for r in runs], vals, width=0.6,
@@ -136,7 +136,7 @@ def plot_model_comparison(reported: list[dict], out_dir: Path) -> Path:
         ax.set_ylim(0, max(vals) * 1.18)
         ax.grid(axis="x", visible=False)
         ax.tick_params(axis="x", labelsize=9.5)
-    fig.suptitle("DistilBERT và baseline trên cùng dữ liệu (train 107.640 bài, test 7.600 bài)",
+    fig.suptitle("Ba model trên cùng dữ liệu (train 107.640 bài, test 7.600 bài)",
                  fontweight="bold", color=TEXT, y=1.04)
     fig.tight_layout()
     return _save(fig, out_dir / "model_comparison.png")

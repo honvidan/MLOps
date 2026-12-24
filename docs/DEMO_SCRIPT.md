@@ -101,6 +101,8 @@ Mọi thành viên phải trả lời được câu hỏi về mọi phần; c�
 |---|---|---|
 | Vì sao cần ML, không dùng luật từ khoá? | Một hãng tin đưa mọi chủ đề; từ khoá trùng giữa chủ đề ("Apple" ở Business và Sci/Tech); có sẵn 120.000 bài gán nhãn | Lê Dũng Ngọc |
 | Làm sao biết không có rò rỉ train/test? | Loại 32 bài train trùng test; pandera kiểm tra leakage = 0; tập test 7.600 bài giữ nguyên | Lê Dũng Ngọc |
+| Sao chỗ ghi ngưỡng 250 ms, chỗ ghi 300 ms? | Hai ngưỡng khác nhau: 250 ms cho cả request `/predict` (cảnh báo `HighLatencyP95`), 300 ms cho riêng model khi chọn champion. RoBERTa: cả request 100–148 ms, riêng model 39 ms | Hớn Vĩ Dân |
+| Sao F1 của DistilBERT lúc 0,943, lúc 0,944? | Hai lần train: 0,943 là bản trong hệ thống (slide 9), 0,944 là lần train lại để so 8 model (slide 11) | Hớn Vĩ Dân |
 | Vì sao chọn RoBERTa khi chậm hơn DistilBERT? | Bài toán ưu tiên độ chính xác; F1 0,949 so với 0,943; p95 39 ms trên CPU vẫn xa ngưỡng 300 ms; luật champion quyết định bằng số đo | Hớn Vĩ Dân |
 | Gõ thêm "Tech Tech" vào câu Apple thì nhãn đổi, sao vậy? | Câu này vốn gần ranh giới Business và Sci/Tech (slide 13), thêm từ là bị kéo sang. Đo trên 1.834 tin: 2,3% số lần chèn từ khoá làm lật sang nhãn sai. Hướng cải thiện: chuyển người duyệt khi hai nhãn sát điểm, bắt được khoảng một nửa số tin bị lật | Hớn Vĩ Dân |
 | RoBERTa còn để lọt văn bản ngoài miền nào? | Bắt 50/58 câu; yếu nhất là mã nguồn và log, chỉ bắt 2/6, nên câu SQL trong demo ra `unknown` không có nghĩa là mã nào cũng bắt được | Hớn Vĩ Dân |
@@ -110,5 +112,5 @@ Mọi thành viên phải trả lời được câu hỏi về mọi phần; c�
 | Có drift nhưng không có nhãn thì sao? | Chỉ cảnh báo, không retrain, vì retrain không có nhãn mới không sửa được model | Thắng Lợi |
 | Scale thế nào? | API gần như không trạng thái; nhiều replica cần PostgreSQL cho feedback và Redis cho cache, drift | Minh Trường |
 | CI/CD kiểm tra gì? | Lint; DVC pipeline với DistilBERT tí hon + 120 test; build image, train baseline trong container, smoke test; đẩy image lên GHCR | Minh Trường |
-| Công bằng gì với bài toán tin tức? | Chất lượng không đều giữa lớp và nguồn tin; baseline học lối tắt "AFP", RoBERTa gần như không lệch AFP; đổi giới tính trong câu làm 0,2% tin đổi nhãn (baseline 0,6%) | Thắng Lợi |
+| Công bằng gì với bài toán tin tức? | Chất lượng không đều giữa lớp và nguồn tin; baseline học lối tắt "AFP", RoBERTa gần như không lệch AFP; đổi giới tính trong câu làm 0,2% tin đổi nhãn (baseline 3,0%) | Thắng Lợi |
 | Bảo vệ dữ liệu cá nhân thế nào? | Che email, số điện thoại, URL, số thẻ từ bước prepare; không log nội dung; còn thiếu NER cho tên riêng | Thắng Lợi |

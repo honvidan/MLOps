@@ -1,6 +1,6 @@
 # Phần A: Định nghĩa bài toán và yêu cầu
 
-> Bối cảnh doanh nghiệp dưới đây là **giả định** để đặt bài toán vào tình huống thực tế. Các con số về lưu lượng, chi phí nhân sự là ước lượng; các con số về model lấy từ `reports/metrics_baseline.json` (tập test chuẩn AG News, 7.600 bài).
+> Bối cảnh doanh nghiệp dưới đây là **giả định** để đặt bài toán vào tình huống thực tế. Các con số về lưu lượng, chi phí nhân sự là ước lượng; các con số về model là của champion RoBERTa, lấy từ `reports/model_comparison.md` (tập test chuẩn AG News, 7.600 bài).
 
 ## 1. Phát biểu bài toán
 
@@ -51,7 +51,7 @@ Xây dựng hệ thống **tự động phân loại tin tức tiếng Anh vào 
 |---|---|---|---|---|
 | UC1 | Phân loại và định tuyến một tin | Hệ thống nhận tin | Gửi tiêu đề và mô tả, nhận nhãn, độ tự tin, top-3, `route_to` | `POST /predict` |
 | UC2 | Phân loại theo lô | Hệ thống nhận tin | Gửi tối đa 256 tin mỗi lần | `POST /predict/batch` |
-| UC3 | Chuyển tin ngoài phạm vi cho người duyệt | Hệ thống, người duyệt | Văn bản rỗng, nhiều từ lạ hoặc độ tự tin dưới ngưỡng thì trả `unknown` và `route_to = human-review` | `OODDetector` |
+| UC3 | Chuyển tin ngoài phạm vi cho người duyệt | Hệ thống, người duyệt | Văn bản rỗng, nhiều từ lạ hoặc quá xa 4 chủ đề thì trả `unknown` và `route_to = human-review` | `OODDetector` |
 | UC4 | Giải thích quyết định | Biên tập viên, người duyệt | Xem các từ ủng hộ hoặc phản đối nhãn | `POST /explain`, trang `/demo` |
 | UC5 | Sửa nhãn sai | Biên tập viên | Gửi nhãn đúng kèm `request_id`; văn bản được che PII trước khi lưu | `POST /feedback` |
 | UC6 | Duyệt feedback trước khi dùng để train | Kỹ sư MLOps | Đánh dấu feedback đã xác thực để chống đầu độc dữ liệu | `POST /admin/feedback/verify` |
@@ -74,7 +74,7 @@ Xây dựng hệ thống **tự động phân loại tin tức tiếng Anh vào 
 |---|---|---|
 | FR-01 | Phân loại một văn bản tiếng Anh vào World, Sports, Business, Sci/Tech, trả về nhãn, độ tự tin, top-3 xác suất và bàn nhận tin | UC1 |
 | FR-02 | Hỗ trợ phân loại theo lô tối đa 256 văn bản | UC2 |
-| FR-03 | Trả `unknown` và chuyển `human-review` khi văn bản rỗng, có tỉ lệ từ ngoài từ điển > 75% hoặc độ tự tin dưới ngưỡng hiệu chỉnh | UC3 |
+| FR-03 | Trả `unknown` và chuyển `human-review` khi văn bản rỗng, có tỉ lệ từ ngoài từ điển > 75% (chỉ baseline) hoặc điểm trong miền dưới ngưỡng (RoBERTa: khoảng cách Mahalanobis; DistilBERT, baseline: độ tự tin) | UC3 |
 | FR-04 | Giải thích dự đoán bằng LIME hoặc trọng số tuyến tính | UC4 |
 | FR-05 | Nhận feedback sửa nhãn, che PII trước khi lưu | UC5 |
 | FR-06 | Chỉ dùng feedback đã xác thực và đạt đồng thuận để train lại | UC6, UC8 |
@@ -87,7 +87,7 @@ Xây dựng hệ thống **tự động phân loại tin tức tiếng Anh vào 
 
 | ID | Yêu cầu | Cách kiểm tra |
 |---|---|---|
-| NFR-01 | p95 độ trễ `/predict` < 250 ms trên CPU | Alert `HighLatencyP95`, test độ trễ trong `tests/test_model_validation.py` |
+| NFR-01 | p95 độ trễ cả request `/predict` < 250 ms trên CPU. Riêng model: p95 ≤ 300 ms mới được làm champion | Alert `HighLatencyP95` (cả request); luật chọn champion và `tests/test_model_validation.py` (riêng model) |
 | NFR-02 | Tỉ lệ lỗi 5xx < 5% | Alert `HighErrorRate` |
 | NFR-03 | Chạy được trên 1 máy 4 vCPU, 4–8 GB RAM, không cần GPU khi phục vụ | `docker compose up` |
 | NFR-04 | Tái lập được: cùng dữ liệu và tham số cho cùng kết quả | DVC (`dvc.yaml`, `params.yaml`), `seed: 42` |
@@ -99,10 +99,10 @@ Xây dựng hệ thống **tự động phân loại tin tức tiếng Anh vào 
 
 ### 4.1 Cấp kinh doanh
 
-| Chỉ số | Mục tiêu | Hiện tại (baseline) | Cách đo |
+| Chỉ số | Mục tiêu | Hiện tại (RoBERTa) | Cách đo |
 |---|---|---|---|
-| Tỉ lệ tin tự động định tuyến (không phải `human-review`) | ≥ 90% | **95,1%** (`test_coverage`) | `docclass_ood_total` / tổng dự đoán |
-| Độ chính xác trên phần tự động định tuyến | ≥ 93% | **94,0%** (`test_selective_accuracy`) | Đánh giá trên tập test, feedback thực tế |
+| Tỉ lệ tin tự động định tuyến (không phải `human-review`) | ≥ 90% | **95,0%** (`test_coverage`) | `docclass_ood_total` / tổng dự đoán |
+| Độ chính xác trên phần tự động định tuyến | ≥ 93% | **95,9%** (`test_selective_accuracy`) | Đánh giá trên tập test, feedback thực tế |
 | Tỉ lệ tin bị biên tập viên sửa nhãn | ≤ 10% mỗi giờ | Theo dõi khi vận hành | Alert `HighCorrectionRate` |
 | Thời gian tin đến bàn biên tập | < 5 giây (so với 30–60 phút giờ cao điểm) | < 1 giây | Độ trễ API |
 | Giờ công phân loại tiết kiệm | ≥ 30 giờ/ngày | Khoảng 33 giờ/ngày *(ước lượng)* | 5.000 tin × 95% tự động × 25 giây |
@@ -111,19 +111,19 @@ Xây dựng hệ thống **tự động phân loại tin tức tiếng Anh vào 
 
 | Chỉ số | Mục tiêu | Hiện tại | Cách đo |
 |---|---|---|---|
-| p95 độ trễ `/predict` | < 250 ms | 0,9 ms (baseline, chỉ thời gian model) | `docclass_api_request_latency_seconds`, `docclass_model_inference_seconds` |
+| p95 độ trễ `/predict` | < 250 ms | 100–148 ms cả request trong Docker, riêng model 39,0 ms (M3 Pro) | `docclass_api_request_latency_seconds`, `docclass_model_inference_seconds` |
 | Tỉ lệ lỗi 5xx | < 5% | Theo dõi khi vận hành | `docclass_api_requests_total{status}` |
-| Thông lượng | ≥ 100 tin/giây trên 1 CPU | Khoảng 10.000 tin/giây (baseline, theo lô) | `throughput_docs_per_s` |
+| Thông lượng | ≥ 100 tin/giây trên 1 CPU | **Chưa đạt:** khoảng 36 tin/giây (RoBERTa, theo lô); baseline 19.000. Lưu lượng 5.000 tin/ngày trung bình chỉ cần khoảng 0,06 tin/giây | `throughput_docs_per_s` |
 | Thời gian phát hiện drift | ≤ 1 chu kỳ scheduler (10 phút) | 10 phút | `retrain.check_interval_s` |
 
 ### 4.3 Cấp model
 
-| Chỉ số | Mục tiêu | Hiện tại (baseline) |
+| Chỉ số | Mục tiêu | Hiện tại (RoBERTa) |
 |---|---|---|
-| Macro-F1 trên test | ≥ 0,90 | **0,919** |
-| F1 lớp thấp nhất | ≥ 0,85 | **0,891** (Business) |
-| Calibration (ECE) | ≤ 0,05 | **0,014** |
-| Phát hiện văn bản ngoài miền (AUROC) | ≥ 0,80 | **0,955** |
+| Macro-F1 trên test | ≥ 0,90 | **0,949** |
+| F1 lớp thấp nhất | ≥ 0,85 | **0,922** (Business) |
+| Calibration (ECE) | ≤ 0,05 | **0,007** |
+| Phát hiện văn bản ngoài miền (AUROC) | ≥ 0,80 | **0,975** |
 
 ## 5. Phạm vi và ràng buộc
 
@@ -131,7 +131,7 @@ Xây dựng hệ thống **tự động phân loại tin tức tiếng Anh vào 
 
 - Văn bản tiếng Anh ngắn (tiêu đề + mô tả, tối đa 1.000 ký tự khi train), đơn nhãn, 4 chủ đề cố định.
 - Pipeline dữ liệu, train, đánh giá, chọn champion, phục vụ qua REST API, giám sát, retrain từ feedback.
-- Hai model: TF-IDF + Logistic Regression (baseline) và DistilBERT fine-tune (model chính), chọn bằng số đo.
+- Ba model: RoBERTa fine-tune (champion), DistilBERT fine-tune (challenger) và TF-IDF + Logistic Regression (mốc so sánh), chọn bằng số đo.
 
 ### 5.2 Ngoài phạm vi
 
@@ -157,5 +157,5 @@ Xây dựng hệ thống **tự động phân loại tin tức tiếng Anh vào 
 | Dòng tin thay đổi theo mùa hoặc sự kiện (World Cup, bầu cử) | Cao | Tụt độ chính xác, lệch phân phối nhãn | Giám sát drift, retrain khi có nhãn mới |
 | Business và Sci/Tech dễ nhầm với nhau | Cao | Chuyển nhầm giữa 2 bàn | Theo dõi F1 từng lớp, ngưỡng OOD đưa tin mơ hồ sang người duyệt |
 | Feedback sai hoặc bị đầu độc | Trung bình | Model học sai | Chỉ dùng feedback đã xác thực, đồng thuận ≥ 0,67, kiểm tra trên tập test cố định |
-| DistilBERT quá chậm trên CPU | Trung bình | Vi phạm NFR-01 | Ngưỡng độ trễ trong luật chọn champion, baseline làm dự phòng |
+| RoBERTa quá chậm trên CPU của máy đích | Trung bình | Vi phạm NFR-01 | Ngưỡng độ trễ trong luật chọn champion; DistilBERT và baseline làm dự phòng |
 | Thiên lệch theo nguồn tin hoặc khu vực | Trung bình | Đối xử không đều giữa các tin | Báo cáo fairness và counterfactual (xem `docs/RESPONSIBLE_AI.md`) |

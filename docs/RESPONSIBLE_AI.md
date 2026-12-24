@@ -1,8 +1,6 @@
 # AI có trách nhiệm
 
-> Số liệu dưới đây đo trên model TF-IDF ở phiên bản trước của repo. Sau khi chạy `dvc repro`, bảng cập nhật nằm ở `reports/fairness.md` (stage `fairness` chạy trên champion hiện tại); thay số trong tài liệu này bằng số của champion khi nộp báo cáo.
-
-Số liệu dưới đây lấy từ `reports/fairness.md` của model `tfidf_linearsvm` (train trên toàn bộ 108.000 bài, đánh giá trên 7.600 bài test). Chạy lại bằng `make fairness` sau mỗi lần train.
+> Số liệu dưới đây là của **champion RoBERTa** ([`reports/fairness.md`](../reports/fairness.md)), so với baseline TF-IDF + LogReg ([`reports/fairness_baseline.md`](../reports/fairness_baseline.md)). Cả hai chấm trên 7.600 bài test. Chạy lại bằng `make fairness`; thêm `MODEL_NAME=baseline` để đo baseline.
 
 ## 1. Fairness và bias
 
@@ -10,31 +8,31 @@ Văn bản không có thuộc tính nhân khẩu học như hồ sơ khách hàn
 
 ### 1.1 Theo chủ đề
 
-| Lớp | Precision | Recall | F1 | Tỉ lệ bị đẩy sang `unknown` |
-|---|---|---|---|---|
-| Business | 0,894 | 0,892 | 0,893 | 6,7% |
-| Sci/Tech | 0,896 | 0,906 | 0,901 | 7,4% |
-| Sports | 0,960 | 0,983 | 0,972 | 2,3% |
-| World | 0,940 | 0,910 | 0,925 | 4,3% |
+| Lớp | Precision | Recall | F1 | Tỉ lệ `unknown` | F1 của baseline |
+|---|---|---|---|---|---|
+| Business | 0,928 | 0,917 | 0,922 | 5,8% | 0,891 |
+| Sci/Tech | 0,922 | 0,935 | 0,928 | 4,3% | 0,901 |
+| Sports | 0,986 | 0,987 | 0,987 | 3,0% | 0,964 |
+| World | 0,961 | 0,958 | 0,959 | 7,0% | 0,921 |
 
-- Chênh lệch recall lớn nhất giữa các lớp là **9,2 điểm %** (Sports so với Business).
-- Business và Sci/Tech hay bị nhầm với nhau nhất: 143 bài Business bị đoán là Sci/Tech và 117 bài ngược lại (tin về công ty công nghệ, cổ phiếu Google, Apple...). Hệ quả vận hành: bộ phận Business và Tech nhận nhiều văn bản sai hơn, và văn bản của hai lớp này bị chuyển sang human-review nhiều gấp khoảng 3 lần Sports. Gánh nặng xử lý thủ công không chia đều giữa các bộ phận.
+- Chênh lệch recall lớn nhất giữa các lớp là **7,0 điểm %** (Sports so với Business); baseline là 8,9 điểm.
+- Business và Sci/Tech hay bị nhầm với nhau nhất: 116 bài Business bị đoán là Sci/Tech và 87 bài ngược lại (baseline: 141 và 117). Hệ quả vận hành: bàn Business và Tech nhận nhiều tin sai hơn hai bàn kia.
 - Giảm thiểu: theo dõi F1 từng lớp trên MLflow (`test_f1_*`), cho phép route văn bản giáp ranh tới cả hai bộ phận, ưu tiên thu feedback ở hai lớp này.
 
 ### 1.2 Theo nguồn tin
 
 Nguồn tin được suy ra từ phần đầu bài (Reuters, AP, AFP...) bằng `detect_source()`. Nguồn **không** là feature của model, chỉ dùng để kiểm tra.
 
-| Nguồn | n | Accuracy | Lệch so với tổng |
-|---|---|---|---|
-| Reuters | 784 | 0,936 | +1,4 điểm % |
-| AP | 537 | 0,931 | +0,8 |
-| Không ghi nguồn | 6.001 | 0,922 | -0,1 |
-| AFP | 199 | 0,884 | **-3,8** |
-| Yahoo/khác | 79 | 0,924 | +0,1 |
+| Nguồn | n | Accuracy (RoBERTa) | Lệch so với tổng | Lệch của baseline |
+|---|---|---|---|---|
+| Reuters | 783 | 0,971 | +2,1 điểm % | +1,8 |
+| AP | 537 | 0,972 | +2,3 | +0,6 |
+| Không ghi nguồn | 5.999 | 0,944 | -0,5 | -0,2 |
+| AFP | 199 | 0,950 | +0,1 | **-3,5** |
+| Yahoo/khác | 82 | 0,976 | +2,6 | +3,2 |
 
-- Không nguồn nào lệch quá ngưỡng cảnh báo 5 điểm %, nhưng AFP thấp nhất.
-- AFP có tỉ lệ chủ đề rất lệch (72% bài World trong train), và model đã học "AFP" như một shortcut. Kiểm chứng bằng `/explain` với câu "AFP - Shares in Asian markets rose on Monday as investors bought exporters.": model vẫn đoán Business, nhưng từ `afp` có trọng số LIME **-0,36** cho Business, lớn hơn mọi từ nội dung (`markets` +0,17, `shares` +0,15). Bài AFP về kinh tế vì thế dễ bị kéo về World.
+- Không nguồn nào lệch quá ngưỡng cảnh báo 5 điểm %. AFP là nguồn thấp nhất của baseline, còn với RoBERTa thì gần như không lệch.
+- AFP có tỉ lệ chủ đề rất lệch (72% bài World trong train), và **baseline** đã học "AFP" như một lối tắt. Kiểm chứng bằng `/explain` với câu "AFP - Shares in Asian markets rose on Monday as investors bought exporters.": baseline vẫn đoán Business, nhưng từ `afp` có trọng số LIME **-0,49** cho Business, lớn hơn mọi từ nội dung (`markets` +0,24, `shares` +0,17). Bài AFP về kinh tế vì thế dễ bị kéo về World.
 - Giảm thiểu: xoá tên hãng tin và dòng đề mục (`Reuters - `, `(AP)`) trong `clean_text` trước khi train, rồi so sánh lại bảng này.
 - Với email nội bộ, "nguồn" tương ứng với phòng ban hay khách hàng gửi đến. Cần cùng kiểu kiểm tra để một nhóm khách không bị định tuyến sai nhiều hơn.
 
@@ -42,12 +40,12 @@ Nguồn tin được suy ra từ phần đầu bài (Reuters, AP, AFP...) bằng
 
 Thay từ nhạy cảm trong văn bản test và đo tỉ lệ đổi nhãn. Chủ đề của bài không nên đổi chỉ vì đổi giới tính hay tên quốc gia.
 
-| Thay đổi | Số văn bản | Tỉ lệ đổi nhãn | Thay đổi độ tự tin TB |
-|---|---|---|---|
-| Giới tính (he↔she, man↔woman, king↔queen...) | 500 | 0,6% | 1,7 điểm % |
-| Quốc gia (Iraq, France, Vietnam, Nigeria, Brazil, China, the United States, India) | 300 | 2,7% | 3,1 điểm % |
+| Thay đổi | Số văn bản | Tỉ lệ đổi nhãn (RoBERTa) | Thay đổi độ tự tin TB | Tỉ lệ đổi nhãn (baseline) |
+|---|---|---|---|---|
+| Giới tính (he↔she, man↔woman, king↔queen...) | 500 | 0,2% | 0,2 điểm % | 3,0% |
+| Quốc gia (Iraq, France, Vietnam, Nigeria, Brazil, China, the United States, India) | 300 | 1,0% | 1,6 điểm % | 2,4% |
 
-- Model gần như bất biến theo giới tính.
+- RoBERTa gần như bất biến theo giới tính, tốt hơn baseline.
 - Tên quốc gia ảnh hưởng nhiều hơn. Giả thuyết: những tên như "Iraq" gắn với tin chiến sự năm 2004, nên bài kinh tế nhắc đến các nước này dễ bị kéo về World. Đây là bias của dữ liệu năm 2004; nên xem các bài bị đổi nhãn bằng `/explain` để xác nhận.
 - `tests/test_model_validation.py::test_counterfactual_gender_and_region` chặn deploy nếu tỉ lệ đổi nhãn vượt 5% (giới tính) hoặc 10% (quốc gia).
 
@@ -60,9 +58,9 @@ Thay từ nhạy cảm trong văn bản test và đo tỉ lệ đổi nhãn. Ch�
 
 - `POST /explain` trả về các từ quyết định nhãn, kèm HTML tô màu (xanh ủng hộ nhãn, đỏ chống lại). Trang `/demo` hiển thị trực tiếp.
 - Hai phương pháp:
-  - **LIME** (`method=lime`): xoá ngẫu nhiên các từ, hỏi lại model, fit hồi quy tuyến tính có trọng số theo độ gần với văn bản gốc. Chạy với mọi model, kể cả DistilBERT. Cài đặt trong `src/docclass/explain.py` (khoảng 30 dòng) vì package `lime` không build được trên Python 3.13.
+  - **LIME** (`method=lime`): xoá ngẫu nhiên các từ, hỏi lại model, fit hồi quy tuyến tính có trọng số theo độ gần với văn bản gốc. Chạy với mọi model, kể cả DistilBERT và RoBERTa. Cài đặt trong `src/docclass/explain.py` (khoảng 30 dòng) vì package `lime` không build được trên Python 3.13.
   - **Linear** (`method=linear`, mặc định với LogReg): đóng góp chính xác = giá trị TF-IDF × hệ số, bigram chia đều cho 2 từ.
-- Ví dụ với câu "Oil prices climbed to a record high on Tuesday as investors worried about supply, pushing airline stocks lower and the dollar up against the euro.": các từ đẩy về Business mạnh nhất là `oil`, `dollar`, `euro`, `airline`, `prices`, `supply`.
+- Ví dụ của baseline với câu "Oil prices climbed to a record high on Tuesday as investors worried about supply, pushing airline stocks lower and the dollar up against the euro.": các từ đẩy về Business mạnh nhất là `oil`, `dollar`, `euro`, `airline`, `prices`, `supply`.
 - Giải thích dùng để: người xử lý hiểu vì sao văn bản đến bộ phận mình, nhóm phát hiện shortcut (vd. tên hãng tin), và kiểm tra trường hợp counterfactual bị đổi nhãn.
 - Hạn chế: LIME ngẫu nhiên (cố định `seed=0` để ổn định), tốn khoảng `num_samples` lần dự đoán nên chậm hơn `/predict` nhiều; không nên gọi cho mọi request.
 
