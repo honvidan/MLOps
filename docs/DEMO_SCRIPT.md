@@ -43,7 +43,7 @@ Yêu cầu của đề: trình bày 15–20 phút, cộng 10 phút hỏi đáp; 
 
 ## 2. Phân bổ thời gian
 
-Mỗi người trình bày **một khối liền nhau**: slide của mình rồi demo phần mình ngay sau đó, không chen ngang người khác. 25 slide, khoảng 13 phút 30 giây nói và 6 phút 30 giây demo.
+Mỗi người trình bày **một khối liền nhau**: slide của mình rồi demo phần mình ngay sau đó, không chen ngang người khác. 25 slide chính và slide 26 dự phòng cho hỏi đáp, khoảng 13 phút 30 giây nói và 6 phút 30 giây demo.
 
 | Thời gian | Người trình bày | Slide | Nội dung chính | Demo cuối khối | Phần đề |
 |---|---|---|---|---|---|
@@ -103,7 +103,7 @@ Mọi thành viên phải trả lời được câu hỏi về mọi phần; c�
 | Làm sao biết không có rò rỉ train/test? | Loại 32 bài train trùng test (khớp chính xác sau khi chuẩn hoá); pandera kiểm tra leakage = 0. Có 13% bài test **gần** giống bài train (cùng tin, hãng khác đăng); bỏ chúng thì F1 không giảm (0,951) và RoBERTa vẫn hơn | Lê Dũng Ngọc |
 | Vì sao chọn RoBERTa khi chậm hơn DistilBERT? | Bài toán ưu tiên độ chính xác; F1 0,949 so với 0,943, McNemar p = 0,005 nên không phải do may rủi. p95 39 ms trên máy demo; trên CPU Colab là 290 ms, vượt mục tiêu 250 ms, nên máy yếu thì cần GPU hoặc dùng DistilBERT | Hớn Vĩ Dân |
 | Phần máy tự quyết, DistilBERT đúng hơn (96,2% so với 95,9%), sao vẫn chọn RoBERTa? | Coverage gần như nhau (95,4% và 95,0%), khác ở cách chấm: DistilBERT loại tin có độ tự tin thấp, RoBERTa loại tin xa mọi chủ đề. Cùng chấm bằng độ tự tin ở coverage 95% thì RoBERTa 96,6%, DistilBERT 96,3%. Nhóm đổi 0,3 điểm này lấy khả năng bắt văn bản lạ (50/58 so với 31/58) | Hớn Vĩ Dân |
-| So OOD như vậy có công bằng không? | Bảng chính thì chưa, vì cách chấm khác nhau. Cùng Mahalanobis: RoBERTa bắt 88%, DistilBERT 76%. Cùng độ tự tin: RoBERTa 48%, DistilBERT 53%. Lợi thế chủ yếu đến từ Mahalanobis | Hớn Vĩ Dân |
+| So OOD như vậy có công bằng không? | Mở slide 26. Bảng chính (slide 9) thì chưa, vì cách chấm khác nhau. Cùng Mahalanobis: RoBERTa bắt 88%, DistilBERT 76%. Cùng độ tự tin: RoBERTa 48%, DistilBERT 53%. Lợi thế chủ yếu đến từ Mahalanobis | Hớn Vĩ Dân |
 | Gõ thêm "Tech Tech" vào câu Apple thì nhãn đổi, sao vậy? | Câu này vốn gần ranh giới Business và Sci/Tech (slide 13), thêm từ là bị kéo sang. Đo trên 1.834 tin: 2,3% số lần chèn từ khoá làm lật sang nhãn sai. Hướng cải thiện: chuyển người duyệt khi hai nhãn sát điểm, bắt được khoảng một nửa số tin bị lật | Hớn Vĩ Dân |
 | RoBERTa còn để lọt văn bản ngoài miền nào? | Bắt 50/58 câu; yếu nhất là mã nguồn và log, chỉ bắt 2/6, nên câu SQL trong demo ra `unknown` không có nghĩa là mã nào cũng bắt được | Hớn Vĩ Dân |
 | OOD làm thế nào khi không có dữ liệu OOD lúc train? | RoBERTa đo khoảng cách Mahalanobis tới 4 chủ đề, ngưỡng chọn trên tập val để giữ 95% tin trong miền; cộng luật văn bản rỗng. DistilBERT và baseline dùng độ tự tin | Hớn Vĩ Dân |
