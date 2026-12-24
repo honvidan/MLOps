@@ -287,6 +287,10 @@ def fine_tune(train_texts, train_labels, classes, checkpoint: str = DEFAULT_CHEC
 class DistilBertPyfunc(mlflow.pyfunc.PythonModel):
     """MLflow pyfunc: input DataFrame cột `text` (hoặc list[str]) -> DataFrame xác suất theo lớp."""
 
+    def __getstate__(self) -> dict:
+        """Không pickle model đã nạp: trọng số đã có trong artifact, còn tensor cuda/mps không mở được trên CPU."""
+        return {k: v for k, v in self.__dict__.items() if k != "clf"}
+
     def load_context(self, context):
         self.clf = TransformerClassifier.load(Path(context.artifacts["model_dir"]))
 

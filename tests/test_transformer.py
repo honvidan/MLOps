@@ -125,3 +125,14 @@ def test_retrain_distilbert_from_champion(distil_ws, monkeypatch):
     assert enc["input_ids"].shape == (1, 24)
     decoded = clf.tokenizer.decode(enc["input_ids"][0])
     assert "stocks" in decoded and "market" in decoded
+
+
+def test_pyfunc_pickle_leaves_out_the_loaded_model():
+    """MLflow pickle pyfunc sau khi chạy thử input_example; giữ model đã nạp thì chỉ mở được trên máy cùng GPU."""
+    import pickle
+
+    from docclass.transformer import DistilBertPyfunc
+    pf = DistilBertPyfunc()
+    pf.clf = "model đang nằm trên GPU"
+    assert "clf" not in pickle.loads(pickle.dumps(pf)).__dict__
+    assert pf.clf  # bản đang chạy không bị ảnh hưởng
