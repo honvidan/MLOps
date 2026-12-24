@@ -4,8 +4,10 @@
   python scripts/simulate_traffic.py --n 300 --mode ood      # văn bản ngoài miền -> tăng tỉ lệ unknown
   python scripts/simulate_traffic.py --n 400 --mode drift    # lệch phân phối: chỉ 1 chủ đề, văn bản dài
   python scripts/simulate_traffic.py --n 100 --feedback 0.3  # gửi kèm feedback sửa nhãn cho 30% request đoán sai
+Có ADMIN_TOKEN trong môi trường thì feedback được duyệt luôn (đóng vai người duyệt); không có thì nằm chờ duyệt.
 """
 import argparse
+import os
 import random
 import time
 
@@ -46,6 +48,7 @@ def main() -> None:
     p.add_argument("--feedback", type=float, default=0.0, help="tỉ lệ request gửi feedback nhãn đúng")
     p.add_argument("--sleep", type=float, default=0.02)
     a = p.parse_args()
+    admin = {"X-Admin-Token": os.environ["ADMIN_TOKEN"]} if os.getenv("ADMIN_TOKEN") else {}
     stats = {"ok": 0, "unknown": 0, "wrong": 0, "feedback": 0}
     with httpx.Client(base_url=a.url, timeout=30) as c:
         for text, label in make_texts(a.mode, a.n):
@@ -57,8 +60,9 @@ def main() -> None:
             if label and pred["label"] != label:
                 stats["wrong"] += 1
                 if random.random() < a.feedback:
-                    c.post("/feedback", json={"request_id": pred["request_id"], "correct_label": label,
-                                              "text": text}).raise_for_status()
+                    c.post("/feedback", headers=admin,
+                           json={"request_id": pred["request_id"], "correct_label": label, "text": text,
+                                 "verified": bool(admin)}).raise_for_status()
                     stats["feedback"] += 1
             time.sleep(a.sleep)
     print(stats)

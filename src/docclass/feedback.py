@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS feedback (
     quarantined INTEGER NOT NULL DEFAULT 0,
     reviewer_id TEXT,
     note TEXT,
-    sub_label TEXT
+    sub_label TEXT,
+    evaluated INTEGER NOT NULL DEFAULT 0
 )
 """
 
@@ -56,6 +57,7 @@ _EXTRA_COLUMNS = {
     "reviewer_id": "TEXT",
     "note": "TEXT",
     "sub_label": "TEXT",
+    "evaluated": "INTEGER NOT NULL DEFAULT 0",
 }
 MAX_SUBTOPIC_CHARS = 60
 
@@ -166,6 +168,13 @@ class FeedbackStore:
         with self._lock, closing(self._conn()) as c, c:
             c.executemany("UPDATE feedback SET used_in_training = 1 WHERE id = ?", [(int(i),) for i in ids])
 
+    def mark_evaluated(self, ids: list[int]) -> None:
+        """Đã qua một vòng retrain (dù promote hay bị từ chối): không tự kích hoạt vòng mới, vẫn được học tiếp."""
+        if not ids:
+            return
+        with self._lock, closing(self._conn()) as c, c:
+            c.executemany("UPDATE feedback SET evaluated = 1 WHERE id = ?", [(int(i),) for i in ids])
+
     def verify(self, ids: list[int], reviewer_id: str = "human-reviewer") -> int:
         if not ids:
             return 0
@@ -186,7 +195,7 @@ class FeedbackStore:
     def stats(self) -> dict:
         df = self.to_frame(exclude_quarantined=False)
         if df.empty:
-            return {"total": 0, "unused": 0, "unverified": 0, "quarantined": 0,
+            return {"total": 0, "unused": 0, "new": 0, "unverified": 0, "quarantined": 0,
                     "correction_rate": 0.0, "by_label": {}, "by_sub_label": {}}
         clean = df[df["quarantined"] == 0]
         corrected = clean["predicted_label"].notna() & (clean["predicted_label"] != clean["correct_label"])
@@ -194,6 +203,7 @@ class FeedbackStore:
         return {
             "total": int(len(df)),
             "unused": int(ready_unused.sum()),
+            "new": int((ready_unused & (clean["evaluated"] == 0)).sum()),
             "unverified": int(((clean["used_in_training"] == 0) & (clean["verified"] == 0)).sum()),
             "quarantined": int((df["quarantined"] == 1).sum()),
             "correction_rate": float(corrected.mean()) if len(clean) else 0.0,

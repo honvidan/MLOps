@@ -92,7 +92,7 @@ jobs:
           mkdir -p models data reports
           docker run --rm --user 0:0 \
             -v "$PWD/models:/app/models" -v "$PWD/data:/app/data" -v "$PWD/reports:/app/reports" \
-            -e SKIP_DISTILBERT=1 -e BASELINE_ARGS="--sample 20000" -e FORCE_TRAIN=1 \
+            -e SKIP_DISTILBERT=1 -e BASELINE_ARGS="--sample 20000" \
             agnews-mlops/app:ci sh scripts/run_pipeline.sh
       - name: Start API
         run: |

@@ -5,6 +5,7 @@ import asyncio
 import gc
 import logging
 import os
+import secrets
 import sys
 import threading
 import time
@@ -156,9 +157,15 @@ async def prometheus_middleware(request: Request, call_next):
             REQUESTS.labels(endpoint=path, status=str(status)).inc()
 
 
-def require_admin(x_admin_token: str | None = Header(None)) -> None:
+def _is_admin(x_admin_token: str | None) -> bool:
     token = os.getenv("ADMIN_TOKEN")
-    if token and x_admin_token != token:
+    return bool(token and x_admin_token) and secrets.compare_digest(x_admin_token.encode(), token.encode())
+
+
+def require_admin(x_admin_token: str | None = Header(None)) -> None:
+    if not os.getenv("ADMIN_TOKEN"):
+        raise HTTPException(status_code=403, detail="Endpoint quản trị đang khoá: chưa đặt ADMIN_TOKEN")
+    if not _is_admin(x_admin_token):
         raise HTTPException(status_code=401, detail="Sai hoặc thiếu X-Admin-Token")
 
 
@@ -237,16 +244,18 @@ def explain(req: ExplainRequest):
 
 
 @app.post("/feedback", response_model=FeedbackResponse, tags=["continuous learning"])
-def feedback(req: FeedbackRequest):
-    """Ghi nhận nhãn đúng do người xử lý sửa. Văn bản được che PII trước khi lưu."""
+def feedback(req: FeedbackRequest, x_admin_token: str | None = Header(None)):
+    """Ghi nhận nhãn đúng do người xử lý sửa. Văn bản được che PII trước khi lưu.
+
+    Mặc định chờ duyệt; `verified=true` chỉ có tác dụng khi kèm `X-Admin-Token` đúng."""
     snap = _get_bundle()
     cached = state["cache"].get(req.request_id) if req.request_id else None
     text = req.text or (cached or {}).get("text")
     if not text:
         raise HTTPException(status_code=422, detail="Cần `text` hoặc `request_id` còn hiệu lực")
     predicted = req.predicted_label or (cached or {}).get("predicted_label")
-    default_verified = os.getenv("FEEDBACK_DEFAULT_VERIFIED", "1") == "1"
-    is_verified = default_verified if req.verified is None else bool(req.verified)
+    default_verified = os.getenv("FEEDBACK_DEFAULT_VERIFIED", "0") == "1"
+    is_verified = req.verified is not False and (default_verified or (bool(req.verified) and _is_admin(x_admin_token)))
     store: FeedbackStore = state["feedback"]
     try:
         fid = store.add(text, req.correct_label, predicted_label=predicted,

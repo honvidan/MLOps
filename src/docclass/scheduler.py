@@ -33,7 +33,8 @@ def check(api_url: str, p: dict | None = None, transport: httpx.BaseTransport | 
     with httpx.Client(base_url=api_url, timeout=30, transport=transport) as c:
         drift = c.get("/drift").raise_for_status().json()
         fb = c.get("/feedback/stats").raise_for_status().json()
-    unused = int(fb.get("unused", 0))
+    # Chỉ đếm feedback chưa qua vòng retrain nào, để lần bị từ chối không lặp lại mãi trên cùng dữ liệu
+    unused = int(fb.get("new", fb.get("unused", 0)))
     over = drifted_metrics(drift.get("metrics") or {}, p.get("drift_thresholds", {}))
     if unused >= p.get("min_feedback", 50):
         return {"action": "retrain", "trigger": "feedback", "unused_feedback": unused, "drift": over}

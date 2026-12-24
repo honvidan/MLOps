@@ -15,6 +15,7 @@ Yêu cầu của đề: trình bày 15–20 phút, cộng 10 phút hỏi đáp; 
 2. Dựng stack với RoBERTa, **không bật `scheduler`**: nếu đủ feedback, nó sẽ fine-tune RoBERTa trên CPU ngay giữa buổi demo.
 
    ```bash
+   grep -q ADMIN_TOKEN .env 2>/dev/null || echo "ADMIN_TOKEN=$(openssl rand -hex 16)" >> .env
    MODEL_NAME=roberta docker compose up -d mlflow trainer api prometheus alertmanager grafana
    curl localhost:8000/model/info       # model đang phục vụ = roberta
    ```
@@ -49,7 +50,7 @@ Mỗi người trình bày **một khối liền nhau**: slide của mình rồi
 |---|---|---|---|---|---|
 | 0:00–4:30 | Lê Dũng Ngọc | 1–5 | Giới thiệu; bối cảnh 5.000 tin/ngày, use case, chỉ số 3 cấp; DataOps (loại 400 bài lỗi, pandera chặn pipeline) | Bước 1 | A, C |
 | 4:30–9:30 | Hớn Vĩ Dân | 6–13 | Kiến trúc 4 luồng, công nghệ, trade-off; RoBERTa 0,949 so với DistilBERT 0,943 và baseline 0,919, luật champion; thí nghiệm, so sánh 8 model, ma trận nhầm lẫn, bản đồ câu | Bước 2 | B, C |
-| 9:30–15:00 | Minh Trường | 14–18 | Đường đi của 1 request; semantic search và 98 cụm chủ đề; continuous training; 125 test, CI/CD | Bước 3, 4, 5 | C, D, F |
+| 9:30–15:00 | Minh Trường | 14–18 | Đường đi của 1 request; semantic search và 98 cụm chủ đề; continuous training; 129 test, CI/CD | Bước 3, 4, 5 | C, D, F |
 | 15:00–20:00 | Thắng Lợi | 19–25 | 11 cảnh báo, 4 nhóm metric; fairness, LIME, PII, đạo đức; hạn chế đã đo; kết quả; mời hỏi đáp | Bước 6, 7 | C, E |
 
 **Nếu bị chậm giờ:** slide 3, 7 và 10 mỗi slide chỉ nói 20 giây; bỏ qua slide 23 (ảnh demo dự phòng); bỏ demo bước 5.
@@ -89,7 +90,7 @@ Mỗi người trình bày **một khối liền nhau**: slide của mình rồi
 | Bị hỏi về lần retrain được promote | Nói kết quả lần chạy thử với baseline ở slide 16 (challenger 0,8967 so với 0,8958, promote lên version 3) |
 | Alert chưa bật | Mở panel drift/OOD trên Grafana để chỉ chỉ số đang tăng; Prometheus đánh giá luật theo chu kỳ nên alert bật chậm vài chục giây |
 | RoBERTa chậm trên máy demo | Chạy API với `MODEL_NAME=distilbert` hoặc `MODEL_NAME=baseline`; luật champion có ngưỡng độ trễ chính vì trường hợp này |
-| `/admin/*` báo 401 | Thêm header `X-Admin-Token: $ADMIN_TOKEN` |
+| `/admin/*` báo 401 | Chạy `export $(grep ADMIN_TOKEN .env)`, rồi thêm header `X-Admin-Token: $ADMIN_TOKEN` |
 
 **Sau buổi tập:** kiểm tra lại `GET /model/info` trước buổi thật, model đang phục vụ phải là `roberta`.
 
@@ -110,9 +111,9 @@ Mọi thành viên phải trả lời được câu hỏi về mọi phần; c�
 | RoBERTa còn để lọt văn bản ngoài miền nào? | Bắt 50/58 câu; yếu nhất là mã nguồn và log, chỉ bắt 2/6, nên câu SQL trong demo ra `unknown` không có nghĩa là mã nào cũng bắt được | Hớn Vĩ Dân |
 | OOD làm thế nào khi không có dữ liệu OOD lúc train? | RoBERTa đo khoảng cách Mahalanobis tới 4 chủ đề, ngưỡng chọn trên tập val để giữ 95% tin trong miền; cộng luật văn bản rỗng. DistilBERT và baseline dùng độ tự tin | Hớn Vĩ Dân |
 | Retrain có làm model tệ đi không? | Promote có điều kiện trên tập test cố định, không lớp nào tụt quá 2% F1; bản cũ lưu ở `models/archive/` và MLflow | Minh Trường |
-| Feedback bị đầu độc thì sao? | Lớp chặn chính là gate trước khi promote; thêm gộp spam, đồng thuận ≥ 0,67 khi cùng một bài có nhiều nhãn, cách ly mẫu trùng test. Cổng duyệt `verified` có sẵn nhưng **bản demo đang để mở**, khi chạy thật phải đặt `FEEDBACK_DEFAULT_VERIFIED=0` và chặn người gọi tự đặt `verified` | Minh Trường |
+| Feedback bị đầu độc thì sao? | Feedback mặc định **chờ người duyệt**, chỉ người có `ADMIN_TOKEN` mới duyệt được. Sau đó còn gate trước khi promote, gộp spam, đồng thuận ≥ 0,67 khi cùng một bài có nhiều nhãn, cách ly mẫu trùng test | Minh Trường |
 | Có drift nhưng không có nhãn thì sao? | Chỉ cảnh báo, không retrain, vì retrain không có nhãn mới không sửa được model. Đo bằng PSI và Jensen-Shannon, nên không thấy được concept drift thuần tuý; việc đó dựa vào tỉ lệ người dùng sửa nhãn | Thắng Lợi |
 | Scale thế nào? | API gần như không trạng thái; nhiều replica cần PostgreSQL cho feedback và Redis cho cache, drift | Minh Trường |
-| CI/CD kiểm tra gì? | Lint; DVC pipeline với DistilBERT tí hon + 125 test; build image, train baseline trong container, smoke test; đẩy image lên GHCR | Minh Trường |
+| CI/CD kiểm tra gì? | Lint; DVC pipeline với DistilBERT tí hon + 129 test; build image, train baseline trong container, smoke test; đẩy image lên GHCR | Minh Trường |
 | Công bằng gì với bài toán tin tức? | Chất lượng không đều giữa lớp và nguồn tin; baseline học lối tắt "AFP", RoBERTa gần như không lệch AFP; đổi giới tính trong câu làm 0,2% tin đổi nhãn (baseline 3,0%) | Thắng Lợi |
 | Bảo vệ dữ liệu cá nhân thế nào? | Che email, số điện thoại, URL, số thẻ từ bước prepare; không log nội dung; còn thiếu NER cho tên riêng | Thắng Lợi |

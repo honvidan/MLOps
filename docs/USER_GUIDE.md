@@ -10,6 +10,7 @@
 ### Dựng stack
 
 ```bash
+echo "ADMIN_TOKEN=$(openssl rand -hex 16)" >> .env   # chỉ làm một lần; .env không được commit
 docker compose up -d --build
 docker compose logs -f trainer     # pipeline: download → prepare → validate → train 2 model → select → fairness
 ```
@@ -18,14 +19,15 @@ Thứ tự khởi động: `mlflow` (healthy) → `trainer` (chạy `scripts/run
 
 | Biến môi trường | Mặc định | Ý nghĩa |
 |---|---|---|
-| `FORCE_TRAIN` | `0` | `1` để train lại dù đã có `models/champion.json` |
+| `FORCE_TRAIN` | `0` | `1` để train lại dù đã có model champion |
 | `SKIP_DISTILBERT` | `0` | `1` để chỉ train baseline (demo nhanh) |
 | `DISTILBERT_ARGS` | rỗng | ghi đè params, vd `--train-sample 2000 --max-length 64` |
 | `MODEL_NAME` | rỗng (champion) | `baseline`, `distilbert` hoặc `roberta` để ép API dùng model đó |
 | `MLFLOW_MODEL_URI` | rỗng | vd `models:/agnews-classifier@champion` để API nạp từ registry |
 | `INFERENCE_DEVICE` | tự chọn | `cpu` / `cuda` cho DistilBERT, RoBERTa khi phục vụ |
 | `OOD_THRESHOLD` | lấy từ metadata | ghi đè ngưỡng OOD khi chạy |
-| `ADMIN_TOKEN` | rỗng | bật xác thực header `X-Admin-Token` cho `/admin/reload` (scheduler tự gửi) |
+| `ADMIN_TOKEN` | bắt buộc | mật khẩu cho `/admin/*`, gửi qua header `X-Admin-Token` (scheduler tự gửi). Chạy API ngoài Docker mà không đặt thì `/admin/*` bị khoá |
+| `FEEDBACK_DEFAULT_VERIFIED` | `0` | `0`: feedback chờ duyệt qua `POST /admin/feedback/verify`; `1`: nhận luôn, chỉ dùng khi thử |
 | `DRIFT_WINDOW`, `DRIFT_EVERY` | 500, 50 | kích thước cửa sổ drift và tần suất tính lại |
 | `GRAFANA_PASSWORD` | `admin` | mật khẩu admin Grafana |
 | `SEARCH_INDEX_DIR` | `models/search_index` | chỉ mục cho `/search`; dựng bằng `docker compose run --rm trainer python -m docclass.search build` (hoặc `make search-index` khi chạy local) |
@@ -87,13 +89,13 @@ Kết quả ghi ở `reports/last_retrain.json` và MLflow (run `retrain_<model>
  "drift": {"length_psi": 1.44, "label_psi": 0.90, "confidence_psi": 0.41}, "new_version": "3"}
 ```
 
-`rejected` nghĩa là model cũ được giữ; challenger vẫn có trên MLflow với alias `challenger`.
+`rejected` nghĩa là model cũ được giữ; model bị từ chối vẫn là một version trên MLflow (tag `decision=rejected`) nhưng không nhận alias. Số feedback đó không tự kích hoạt retrain nữa; scheduler chờ đủ feedback mới.
 
 ### Rollback
 
 ```bash
 rm -r models/distilbert && cp -r models/archive/distilbert_v<cũ>_<thời gian> models/distilbert
-curl -X POST localhost:8000/admin/reload
+curl -X POST -H "X-Admin-Token: $ADMIN_TOKEN" localhost:8000/admin/reload
 ```
 
 Hoặc trên MLflow gán lại alias `champion` cho version cũ và chạy API với `MLFLOW_MODEL_URI=models:/agnews-classifier@champion`.
@@ -107,5 +109,5 @@ Hoặc trên MLflow gán lại alias `champion` cho version cũ và chạy API v
 3. Trang http://localhost:8000/demo: dán một tin thể thao → Sports, `sports-desk`; bấm *Explain* để thấy từ quyết định. Dán công thức nấu ăn → `unknown`.
 4. `make simulate` rồi `make simulate-ood`: tỉ lệ unknown trên Grafana tăng, alert `HighOutOfDomainRate` bật sau khoảng 1 phút. Chỉ panel độ trễ request và độ trễ model.
 5. `make simulate-drift`: `curl localhost:8000/drift` báo `drift_detected: true`, alert `DriftDetected`.
-6. `make simulate-feedback`, chờ scheduler (hoặc `python -m docclass.scheduler --once`): xem quyết định trong log, version mới trên `/model/info` và MLflow, panel *Số lần nạp model mới* tăng.
+6. `export $(grep ADMIN_TOKEN .env)` rồi `make simulate-feedback`, chờ scheduler (hoặc `python -m docclass.scheduler --once`): xem quyết định trong log, version mới trên `/model/info` và MLflow, panel *Số lần nạp model mới* tăng.
 7. GitHub Actions: CI chạy `dvc repro` + test + Docker; `retrain.yml` kiểm tra tái lập hằng tuần (baseline đủ dữ liệu), bấm tay để fine-tune DistilBERT thật trên CPU.

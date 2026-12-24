@@ -28,6 +28,13 @@ def test_feedback_trigger():
     assert d["action"] == "retrain" and d["trigger"] == "feedback"
 
 
+def test_already_evaluated_feedback_does_not_retrigger():
+    def handler(req: httpx.Request) -> httpx.Response:
+        body = {"metrics": {"vocab_js": 0.05}} if req.url.path == "/drift" else {"unused": 60, "new": 0}
+        return httpx.Response(200, json=body)
+    assert check("http://api", P, httpx.MockTransport(handler))["action"] == "none"
+
+
 def test_drift_trigger_needs_some_labels():
     d = check("http://api", P, _api({"vocab_js": 0.4}, 12))
     assert d["action"] == "retrain" and d["trigger"] == "drift" and "vocab_js" in d["drift"]

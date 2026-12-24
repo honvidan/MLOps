@@ -85,6 +85,22 @@ def test_retrain_rejects_poisoned_feedback(baseline_ws):
     assert res["status"] == "rejected", json.dumps(res)
     assert (config.MODELS_DIR / "baseline" / "model.joblib").read_bytes() == before
     assert len(store.to_frame(only_unused=True)) == 60
+    # vẫn giữ để học sau này, nhưng không tự kích hoạt thêm vòng retrain nào
+    assert store.stats()["new"] == 0
+
+
+def test_rejected_model_does_not_take_challenger_alias(baseline_ws):
+    import mlflow
+
+    from docclass.retrain import run
+    tmp, val, _ = baseline_ws
+    store = FeedbackStore(tmp / "fb.db")
+    _fill(store, val[val["label"] == "Sports"].sample(60, random_state=2), lambda r: "Business")
+    res = run(min_feedback=20, feedback_weight=100, store=store, register=True, train_sample=3000)
+    assert res["status"] == "rejected", json.dumps(res)
+    client = mlflow.MlflowClient(config.MLFLOW_TRACKING_URI)
+    assert client.get_registered_model(config.REGISTERED_MODEL_NAME).aliases == {}
+    assert client.get_model_version(config.REGISTERED_MODEL_NAME, "1").tags["decision"] == "rejected"
 
 
 def test_retrain_skips_without_enough_feedback(baseline_ws):

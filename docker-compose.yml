@@ -4,7 +4,7 @@ x-app: &app
   image: agnews-mlops/app:latest   # build bởi service trainer
   environment: &app-env
     MLFLOW_TRACKING_URI: http://mlflow:5000
-    ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+    ADMIN_TOKEN: ${ADMIN_TOKEN:?Cần đặt ADMIN_TOKEN trong file .env, xem README mục 4.3}
 
 services:
   mlflow:
@@ -16,7 +16,7 @@ services:
       --artifacts-destination /mlflow/artifacts
       --serve-artifacts
       --allowed-hosts "*"
-    ports: ["5000:5000"]
+    ports: ["127.0.0.1:5000:5000"]
     volumes: [mlflow-data:/mlflow]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
@@ -25,7 +25,7 @@ services:
       retries: 10
 
   # Chạy pipeline (download -> prepare -> validate -> train baseline + DistilBERT -> select -> fairness) 1 lần.
-  # Bỏ qua nếu đã có models/champion.json; FORCE_TRAIN=1 để train lại; SKIP_DISTILBERT=1 để demo nhanh.
+  # Bỏ qua nếu đã có model champion; FORCE_TRAIN=1 để train lại; SKIP_DISTILBERT=1 để demo nhanh.
   trainer:
     <<: *app
     build: .
@@ -55,6 +55,7 @@ services:
       DRIFT_WINDOW: 500
       DRIFT_EVERY: 50
       MODEL_NAME: ${MODEL_NAME:-}          # để trống = champion; "baseline" để ép dùng baseline
+      FEEDBACK_DEFAULT_VERIFIED: ${FEEDBACK_DEFAULT_VERIFIED:-0}   # 1 = bỏ bước duyệt nhãn
       MLFLOW_MODEL_URI: ${MLFLOW_MODEL_URI:-models:/agnews-classifier@champion}
     volumes:
       - ./models:/app/models:ro
@@ -103,7 +104,7 @@ services:
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=7d
-    ports: ["9090:9090"]
+    ports: ["127.0.0.1:9090:9090"]
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
@@ -111,13 +112,13 @@ services:
 
   alertmanager:
     image: prom/alertmanager:v0.28.1
-    ports: ["9093:9093"]
+    ports: ["127.0.0.1:9093:9093"]
     volumes:
       - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
 
   grafana:
     image: grafana/grafana:12.1.0
-    ports: ["3000:3000"]
+    ports: ["127.0.0.1:3000:3000"]
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}

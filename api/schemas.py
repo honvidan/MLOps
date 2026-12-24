@@ -77,7 +77,7 @@ class FeedbackRequest(BaseModel):
                              description="Bắt buộc nếu không có request_id hoặc request_id đã hết hạn")
     predicted_label: str | None = None
     reviewer_id: str | None = Field(None, description="Định danh người duyệt nhãn (human-in-the-loop)")
-    verified: bool | None = Field(None, description="Trạng thái xác thực nhãn; mặc định theo cấu hình hệ thống")
+    verified: bool | None = Field(None, description="Mặc định chờ duyệt; `true` cần header X-Admin-Token")
     sub_label: str | None = Field(None, max_length=60,
                                   description="Chủ đề con tuỳ chọn thuộc `correct_label` (ví dụ Sports → Football). "
                                               "Chỉ được lưu lại, model vẫn học 4 nhãn")

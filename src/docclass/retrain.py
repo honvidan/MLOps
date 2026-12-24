@@ -303,9 +303,10 @@ def run(min_feedback: int | None = None, force: bool = False, trigger: str = "ma
             try:
                 client = mlflow.MlflowClient()
                 mv = mlflow.register_model(uri, config.REGISTERED_MODEL_NAME,
-                                           tags={"model_name": name, "trigger": trigger})
-                client.set_registered_model_alias(config.REGISTERED_MODEL_NAME,
-                                                  "champion" if promote else "challenger", mv.version)
+                                           tags={"model_name": name, "trigger": trigger,
+                                                 "decision": decision["status"]})
+                if promote:   # model bị từ chối chỉ lưu thành version, không chiếm alias của challenger
+                    client.set_registered_model_alias(config.REGISTERED_MODEL_NAME, "champion", mv.version)
                 new_version = str(mv.version)
             except Exception as exc:
                 log.warning("Model registry skipped: %s", exc)
@@ -349,6 +350,7 @@ def run(min_feedback: int | None = None, force: bool = False, trigger: str = "ma
                 decision["api_reloaded"] = reload_api(reload_url)
         else:
             shutil.rmtree(cand_dir, ignore_errors=True)
+        store.mark_evaluated([mid for mids in fb["_member_ids"] for mid in mids])
 
     config.REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     (config.REPORTS_DIR / "last_retrain.json").write_text(json.dumps(decision, indent=2))

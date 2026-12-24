@@ -75,7 +75,7 @@ Hệ thống được thiết kế để nhận cả email, nên dữ liệu cá
 | Cache `request_id` và cửa sổ `DriftMonitor` trong RAM đều chỉ giữ văn bản đã che PII | `api/main.py`, `api/monitoring.py` |
 | Không log nội dung văn bản; log và metrics chỉ có nhãn, độ dài, độ tự tin | `api/main.py`, `api/monitoring.py` |
 | Thống kê drift tham chiếu chỉ gồm top 2.000 từ phổ biến và phân phối, không chứa văn bản | `drift.build_reference` |
-| `/admin/reload` có thể bảo vệ bằng `ADMIN_TOKEN` | `api/main.py` |
+| `/admin/*` bị khoá nếu thiếu `ADMIN_TOKEN` đúng | `api/main.py` |
 | Test tự động kiểm tra PII không lọt vào kho feedback | `tests/test_api.py::test_feedback_flow`, `tests/test_feedback.py` |
 
 Còn thiếu nếu đưa vào sản xuất quy mô lớn:
@@ -88,7 +88,7 @@ Còn thiếu nếu đưa vào sản xuất quy mô lớn:
 
 - **Con người trong vòng lặp:** văn bản không chắc chắn chuyển sang người xử lý thay vì bị định tuyến bừa. Với khoảng 5% văn bản trong miền bị chuyển, tổ chức cần bố trí đủ người; nếu không, hàng đợi `human-review` sẽ thành nơi văn bản bị bỏ quên.
 - **Hậu quả của định tuyến sai:** khiếu nại của khách đến nhầm bộ phận bị chậm xử lý. Văn bản khẩn cấp (sự cố an toàn, pháp lý) không nên phụ thuộc hoàn toàn vào model; nên có luật từ khoá ưu tiên chạy trước.
-- **Chống đầu độc Feedback (Data Poisoning Defense):** hệ thống kết hợp 4 lớp phòng vệ: (1) cổng duyệt `verified` (`POST /admin/feedback/verify`), (2) khử trùng lặp chống spam 1 câu nhiều lần và bỏ phiếu đa số (`min_consensus_ratio = 0,67`) cách ly mẫu mâu thuẫn nhãn, (3) cách ly mẫu trùng tập `test` chuẩn để giữ tập `test` bất biến, và (4) cổng kiểm định non-inferiority theo phương sai mẫu holdout + kiểm tra F1 từng lớp trước khi promote. **Lưu ý:** lớp (1) mặc định mở (`FEEDBACK_DEFAULT_VERIFIED=1`) và người gọi `/feedback` tự đặt được `verified`; khi chạy thật phải đặt biến này bằng 0 và chỉ cho người duyệt đặt `verified`.
+- **Chống đầu độc Feedback (Data Poisoning Defense):** hệ thống kết hợp 4 lớp phòng vệ: (1) cổng duyệt `verified` (`POST /admin/feedback/verify`), (2) khử trùng lặp chống spam 1 câu nhiều lần và bỏ phiếu đa số (`min_consensus_ratio = 0,67`) cách ly mẫu mâu thuẫn nhãn, (3) cách ly mẫu trùng tập `test` chuẩn để giữ tập `test` bất biến, và (4) cổng kiểm định non-inferiority theo phương sai mẫu holdout + kiểm tra F1 từng lớp trước khi promote. **Lưu ý:** feedback mặc định chờ duyệt, chỉ người có `ADMIN_TOKEN` đặt được `verified`; `FEEDBACK_DEFAULT_VERIFIED=1` bỏ lớp (1), chỉ dùng khi thử.
 - **Giám sát nhân viên:** dữ liệu định tuyến và sửa nhãn có thể bị dùng để đánh giá năng suất người xử lý; mục đích sử dụng cần được thông báo rõ.
 - **Minh bạch:** mỗi kết quả trả về `confidence`, `model_version`, và có thể giải thích qua `/explain`; người nhận biết văn bản được định tuyến tự động.
 - **Trách nhiệm giải trình:** mọi model phục vụ đều có trong MLflow registry (run, tham số, metric, dữ liệu train), có thể truy ngược và rollback.

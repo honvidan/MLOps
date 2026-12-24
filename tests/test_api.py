@@ -161,6 +161,21 @@ def test_feedback_human_in_the_loop_verify_and_drift_pii_masking(client, monkeyp
     assert not any("cfo@bank.com" in t for t in buf_texts)
 
 
+def test_admin_locked_without_token(client, monkeypatch):
+    monkeypatch.delenv("ADMIN_TOKEN", raising=False)
+    assert client.post("/admin/reload").status_code == 403
+    assert client.post("/admin/feedback/verify", json={"feedback_ids": [1]}).status_code == 403
+
+
+def test_only_admin_can_mark_feedback_verified(client, monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "s3cret")
+    monkeypatch.delenv("FEEDBACK_DEFAULT_VERIFIED", raising=False)
+    body = {"correct_label": "Sports", "text": "Late goal wins the derby", "verified": True}
+    assert client.post("/feedback", json=body).json()["verified"] is False
+    assert client.post("/feedback", json=body, headers={"X-Admin-Token": "wrong"}).json()["verified"] is False
+    assert client.post("/feedback", json=body, headers={"X-Admin-Token": "s3cret"}).json()["verified"] is True
+
+
 def test_docs_and_demo(client):
     assert client.get("/openapi.json").status_code == 200
     assert "AG News" in client.get("/demo").text

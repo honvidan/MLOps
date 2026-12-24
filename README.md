@@ -84,7 +84,7 @@ Chi tiết thiết kế và trade-off: [ARCHITECTURE.md](ARCHITECTURE.md).
 │   ├── predictor.py, model_io.py   # nạp champion (local hoặc từ registry) và phục vụ
 │   └── fairness.py, feedback.py, text.py, evaluate.py, params.py, config.py
 ├── api/                      # FastAPI: endpoint, Prometheus metrics, trang /demo
-├── tests/                    # 125 test: data quality, model, API, retrain, DistilBERT, RoBERTa, scheduler, search
+├── tests/                    # 129 test: data quality, model, API, retrain, DistilBERT, RoBERTa, scheduler, search
 ├── monitoring/               # prometheus.yml, alert_rules.yml, alertmanager.yml, grafana/
 ├── notebooks/                # train_distilbert_colab.ipynb (GPU)
 ├── scripts/                  # run_pipeline.sh, simulate_traffic.py, build_dashboard.py, make_tiny_distilbert.py
@@ -109,7 +109,7 @@ dvc repro                # download → prepare → validate → train_baseline 
 dvc dag                  # xem DAG
 dvc metrics show         # bảng metric của mọi stage
 make mlflow-ui           # http://localhost:5000
-make test                # 125 test
+make test                # 129 test
 make serve               # http://localhost:8000/docs và /demo
 ```
 
@@ -141,6 +141,7 @@ Trên GPU code tự dùng `cuda` và fp16 (`distilbert.device: auto`, `fp16: tru
 ### 4.3 Docker Compose (chạy cả hệ thống)
 
 ```bash
+echo "ADMIN_TOKEN=$(openssl rand -hex 16)" >> .env   # chỉ làm một lần; .env không được commit
 docker compose up -d --build                     # lần đầu train baseline và DistilBERT (trên CPU khá lâu)
 SKIP_DISTILBERT=1 docker compose up -d --build   # demo nhanh: chỉ baseline
 docker compose logs -f trainer scheduler
@@ -160,11 +161,14 @@ MODEL_NAME=roberta docker compose up -d
 | Alertmanager | http://localhost:9093 | |
 | Grafana | http://localhost:3000 | admin / admin, folder *AG News MLOps* |
 
+`/admin/*` cần header `X-Admin-Token`; thiếu `ADMIN_TOKEN` thì Compose báo lỗi và không khởi động. Trừ API, các cổng chỉ mở cho chính máy chạy Docker.
+
 Service `scheduler` tự kiểm tra drift và feedback mỗi 10 phút (`retrain.check_interval_s`).
 
 ### 4.4 Demo giám sát và retrain tự động
 
 ```bash
+export $(grep ADMIN_TOKEN .env)          # để duyệt feedback và nạp lại model
 export PYTHONPATH=src:.                  # Windows PowerShell: $env:PYTHONPATH="src;."
 make simulate            # traffic bình thường
 make simulate-ood        # văn bản ngoài miền -> alert HighOutOfDomainRate
@@ -247,7 +251,7 @@ Dashboard Grafana có p50/p95/p99 theo endpoint, độ trễ model theo tên mod
 
 ## 9. Kiểm thử và CI/CD
 
-125 test, coverage khoảng 85%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler, thí nghiệm và biểu đồ, semantic search, cụm chủ đề, chủ đề con trong feedback.
+129 test, coverage khoảng 85%: data quality (pandera bắt dữ liệu lỗi, không leakage), unit test model và luật chọn champion, quality gate cho champion (accuracy, F1 từng lớp, OOD, độ trễ, test hướng, test bất biến, counterfactual), integration test API, retrain (promote / từ chối feedback độc / bỏ qua), DistilBERT (fine-tune, đăng ký pyfunc, nạp từ registry, phục vụ, retrain từ champion), scheduler, thí nghiệm và biểu đồ, semantic search, cụm chủ đề, chủ đề con trong feedback.
 
 GitHub Actions:
 - [`ci.yml`](.github/workflows/ci.yml): `lint` (ruff), sau đó chạy song song `test` (cài torch CPU, `dvc repro` với `params.ci.yaml` và DistilBERT tí hon, pytest + coverage, upload báo cáo) và `docker` (build image, train baseline trong container, smoke test `/predict`, `/explain`, OOD, `/metrics`; đẩy image lên GHCR khi push vào `main`).

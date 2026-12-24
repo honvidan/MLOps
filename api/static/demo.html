@@ -111,7 +111,7 @@ async function sendFeedback() {
     body: JSON.stringify({request_id: last.request_id, correct_label: document.getElementById('fix').value,
                           sub_label: sub || null, text: document.getElementById('text').value})});
   const d = await r.json();
-  document.getElementById('fbres').textContent = r.ok ? 'Đã lưu (#' + d.feedback_id + (d.sub_label ? ', chủ đề con: ' + d.sub_label : '') + ', ' + d.total_unused + ' feedback chờ retrain)' : JSON.stringify(d);
+  document.getElementById('fbres').textContent = r.ok ? 'Đã lưu (#' + d.feedback_id + (d.sub_label ? ', chủ đề con: ' + d.sub_label : '') + ', ' + (d.verified ? d.total_unused + ' feedback chờ retrain)' : 'chờ duyệt)') : JSON.stringify(d);
 }
 async function doSearch() {
   const query = document.getElementById('q').value;
