@@ -49,7 +49,7 @@ Xây dựng hệ thống **tự động phân loại tin tức tiếng Anh vào 
 
 | ID | Use case | Tác nhân | Luồng chính | Endpoint / thành phần |
 |---|---|---|---|---|
-| UC1 | Phân loại và định tuyến một tin | Hệ thống nhận tin | Gửi tiêu đề và mô tả, nhận nhãn, độ tự tin, top-3, `route_to` | `POST /predict` |
+| UC1 | Phân loại và định tuyến một tin | Hệ thống nhận tin | Gửi tiêu đề và mô tả, nhận nhãn, độ tự tin, xác suất cả 4 chủ đề, `route_to` | `POST /predict` |
 | UC2 | Phân loại theo lô | Hệ thống nhận tin | Gửi tối đa 256 tin mỗi lần | `POST /predict/batch` |
 | UC3 | Chuyển tin ngoài phạm vi cho người duyệt | Hệ thống, người duyệt | Văn bản rỗng, nhiều từ lạ hoặc quá xa 4 chủ đề thì trả `unknown` và `route_to = human-review` | `OODDetector` |
 | UC4 | Giải thích quyết định | Biên tập viên, người duyệt | Xem các từ ủng hộ hoặc phản đối nhãn | `POST /explain`, trang `/demo` |
@@ -72,7 +72,7 @@ Xây dựng hệ thống **tự động phân loại tin tức tiếng Anh vào 
 
 | ID | Yêu cầu | Use case |
 |---|---|---|
-| FR-01 | Phân loại một văn bản tiếng Anh vào World, Sports, Business, Sci/Tech, trả về nhãn, độ tự tin, top-3 xác suất và bàn nhận tin | UC1 |
+| FR-01 | Phân loại một văn bản tiếng Anh vào World, Sports, Business, Sci/Tech, trả về nhãn, độ tự tin, xác suất cả 4 chủ đề và bàn nhận tin | UC1 |
 | FR-02 | Hỗ trợ phân loại theo lô tối đa 256 văn bản | UC2 |
 | FR-03 | Trả `unknown` và chuyển `human-review` khi văn bản rỗng, có tỉ lệ từ ngoài từ điển > 75% hoặc điểm trong miền dưới ngưỡng (RoBERTa: khoảng cách Mahalanobis; DistilBERT, baseline: độ tự tin) | UC3 |
 | FR-04 | Giải thích dự đoán bằng LIME hoặc trọng số tuyến tính | UC4 |

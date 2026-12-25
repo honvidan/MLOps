@@ -60,7 +60,7 @@ Mỗi người trình bày **một khối liền nhau**: slide của mình rồi
 |---|---|---|---|---|
 | 1 | Lê Dũng Ngọc | `dvc dag`, mở `reports/data_quality.md` | 8 stage; các check pandera PASS; số bài bị loại | 0:45 |
 | 2 | Hớn Vĩ Dân | MLflow (cổng 5002): Models → `agnews-classifier` | RoBERTa `@champion`, DistilBERT `@challenger`, baseline; metric của từng version. Độ trễ ghi ở đây đo trên GPU máy Mac, số CPU ở slide 9 | 1:00 |
-| 3 | Minh Trường | `/demo`: dán câu a → "Xem chủ đề"; dán câu e → "Xem những từ quan trọng"; dán câu b hoặc bấm ví dụ "Không phải tin tức" (câu mẫu ở dưới) | Câu a: Thể thao, chuyển Ban Thể thao. Câu e: `Apple` tô đỏ vì hay gặp ở tin công nghệ, `shares`, `jumped` tô xanh; văn bản lạ ra "Không thuộc chủ đề nào" (`unknown`, xem ở "Chi tiết kỹ thuật") | 1:00 |
+| 3 | Minh Trường | `/demo`: dán câu a → "Find the topic"; dán câu e → "Show the words that mattered"; dán câu b hoặc bấm ví dụ "Not news" (câu mẫu ở dưới) | Câu a: Sports, chuyển Sports desk, thanh % của Sports gần đầy. Câu e: `Apple` tô đỏ vì hay gặp ở tin công nghệ, `shares`, `jumped` tô xanh; văn bản lạ ra "None of the four topics" (`unknown`, xem ở "Technical details") | 1:00 |
 | 4 | Minh Trường | Mở `reports/last_retrain.json`, kết quả retrain đã chạy trước | DistilBERT học thêm 42 feedback, macro-F1 giảm từ 0,9428 xuống 0,9400 nên bị từ chối: quality gate hoạt động đúng | 0:45 |
 | 5 | Minh Trường | GitHub Actions: lần chạy CI gần nhất | 3 job xanh: lint, pipeline + test, Docker smoke test | 0:30 |
 | 6 | Thắng Lợi | `make simulate-ood`, mở Grafana và Prometheus Alerts | Tỉ lệ `unknown` tăng; `HighOutOfDomainRate` bật sau hơn 1 phút | 1:15 |
@@ -76,7 +76,7 @@ Mỗi người trình bày **một khối liền nhau**: slide của mình rồi
 | d. `Oil prices climbed to a record high as investors worried about supply.` | `Business`, 95,7%, `business-desk` |
 | e. `Apple shares jumped 6% after the company reported record iPhone sales in the holiday quarter.` | `Business`, 70,5%, `business-desk` |
 
-Mục "Tìm tin" trên `/demo` chỉ chạy khi có chỉ mục ở `models/search_index/`; chưa có thì báo lỗi, đừng bấm. Lần tìm đầu tiên mất vài giây để nạp model, nên tìm thử một câu trước khi trình bày. Mục "Kho chủ đề" cần thêm cụm từ `make topics`.
+Mục "Search" trên `/demo` chỉ chạy khi có chỉ mục ở `models/search_index/`; chưa có thì báo lỗi, đừng bấm. Lần tìm đầu tiên mất vài giây để nạp model, nên tìm thử một câu trước khi trình bày. Mục "Topics" cần thêm cụm từ `make topics`.
 
 **Lưu ý cho bước 4:** không chạy `make simulate-feedback` hay `docclass.scheduler --once` trong buổi demo, vì sẽ fine-tune RoBERTa trên CPU.
 

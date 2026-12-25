@@ -35,7 +35,7 @@ def test_predict_in_domain(client, clear_examples):
     body = r.json()
     assert body["label"] == "Sports" and body["route_to"] == "sports-desk"
     assert body["doc_id"] == "d1" and len(body["request_id"]) == 32
-    assert not body["is_out_of_domain"] and len(body["top_k"]) == 3
+    assert not body["is_out_of_domain"] and len(body["top_k"]) == 4  # demo vẽ thanh % cho đủ 4 chủ đề
 
 
 def test_predict_out_of_domain(client):
@@ -182,7 +182,7 @@ def test_review_queue_lists_approves_and_rejects(client, monkeypatch):
 
 def test_review_page_has_no_feedback_content(client):
     page = client.get("/review")
-    assert page.status_code == 200 and "Duyệt góp ý" in page.text
+    assert page.status_code == 200 and "Review feedback" in page.text
     assert "Spam spam" not in page.text  # nội dung do người dùng gửi chỉ tải qua API, hiện bằng textContent
 
 

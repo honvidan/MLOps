@@ -21,7 +21,7 @@ Bối cảnh doanh nghiệp, use case, yêu cầu chức năng / phi chức năn
 | **Model chính** | `roberta-base` fine-tune, `max_length=256` kèm Head+Tail truncation & Temperature Scaling, phát hiện ngoài miền bằng khoảng cách Mahalanobis. Học trên toàn bộ tập train (107.640 bài). |
 | **Challenger** | `distilbert-base-uncased` fine-tune (66M tham số), cùng tập train; máy không GPU dùng `PARAMS_FILE=params.cpu.yaml` (8.000 bài). |
 | **Baseline** | TF-IDF (1-2 gram) + Logistic Regression: train khoảng 76 giây, suy luận dưới 1 ms. |
-| **Đầu ra API** | Nhãn, độ tự tin, top-3, bộ phận nhận tin (`route_to`), cờ ngoài miền (`unknown` → `human-review`). |
+| **Đầu ra API** | Nhãn, độ tự tin, xác suất cả 4 chủ đề, bộ phận nhận tin (`route_to`), cờ ngoài miền (`unknown` → `human-review`). |
 
 ### Chỉ số thành công
 

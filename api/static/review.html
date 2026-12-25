@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AG News: duyệt góp ý</title>
+<title>AG News: review feedback</title>
 <style>
   :root { --ink: #14181f; --paper: #f5f3ee; --line: #dedad0; --muted: #5d5a53; --accent: #c8321f; --c: #57534e; --tint: #f1efeb; --serif: Georgia, "Times New Roman", serif; }
   [data-topic] { --c: #57534e; --tint: #f1efeb; }
@@ -51,34 +51,37 @@
 <body>
 <header><div class="wrap">
   <strong>AG News</strong>
-  <nav aria-label="Trang">
-    <a href="/demo">Phân loại tin</a>
-    <a href="/demo#tim-tin">Tìm tin</a>
-    <a href="/demo#kho-chu-de">Kho chủ đề</a>
-    <a href="/review" aria-current="page">Duyệt góp ý <span id="pending" class="count" title="Góp ý đang chờ duyệt" hidden></span></a>
+  <nav aria-label="Pages">
+    <a href="/demo">Classify</a>
+    <a href="/demo#find">Search</a>
+    <a href="/demo#topics">Topics</a>
+    <a href="/review" aria-current="page">Review feedback <span id="pending" class="count" title="Feedback waiting for review" hidden></span></a>
   </nav>
 </div></header>
 <main>
-<h1>Duyệt góp ý</h1>
-<p class="lead">Đây là các tin mà người dùng đã góp ý chủ đề. Bạn đọc tin và quyết định góp ý đó đúng hay sai. Chỉ góp ý đúng mới được dùng để dạy lại hệ thống.</p>
-<p id="msg" role="status">Đang tải…</p>
+<h1>Review feedback</h1>
+<p class="lead">Users suggested a topic for each story below. Read the story and decide whether the suggestion is right. Only approved suggestions are used to retrain the system.</p>
+<p id="msg" role="status">Loading…</p>
 <div id="list"></div>
 <div class="actions bottom">
-  <label for="reviewer">Tên người duyệt</label> <input type="text" id="reviewer" value="admin" maxlength="60">
-  <button id="reload">Tải lại danh sách</button>
+  <label for="reviewer">Reviewer name</label> <input type="text" id="reviewer" value="admin" maxlength="60">
+  <button id="reload">Refresh list</button>
 </div>
 </main>
 <script>
-const TOPICS = {'World': 'Thế giới', 'Sports': 'Thể thao', 'Business': 'Kinh doanh', 'Sci/Tech': 'Khoa học & Công nghệ'};
-const vn = l => TOPICS[l] || 'Chưa xác định';
+const TOPICS = {'World': 'World', 'Sports': 'Sports', 'Business': 'Business', 'Sci/Tech': 'Science & Technology'};
+const topicName = l => TOPICS[l] || 'Unknown';
 const $ = id => document.getElementById(id);
 async function call(path, body) {
   let r;
   try {
     r = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
-  } catch (e) { throw new Error('Không kết nối được máy chủ. Bạn thử lại sau.'); }
+  } catch (e) { throw new Error('Could not reach the server. Please try again later.'); }
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Hệ thống gặp lỗi (mã ' + r.status + ').');
+  if (!r.ok) {  // chi tiết lỗi của API viết cho người vận hành, bằng tiếng Việt: chỉ ghi ra console
+    console.warn(path, r.status, d.detail);
+    throw new Error(r.status === 503 ? 'This feature is not available right now.' : 'Something went wrong (error ' + r.status + ').');
+  }
   return d;
 }
 async function showPending() {  // số góp ý chờ duyệt cạnh link
@@ -98,15 +101,15 @@ function say(text, error) { $('msg').textContent = text; $('msg').className = er
 async function load(done) {
   try {
     const d = await call('/admin/feedback');
-    say((done ? done + ' ' : '') + (d.total ? 'Còn ' + d.total + ' góp ý chờ bạn duyệt' +
-      (d.total > d.items.length ? ' (đang hiện ' + d.items.length + ' góp ý mới nhất).' : '.') : 'Không còn góp ý nào chờ duyệt.'));
+    say((done ? done + ' ' : '') + (d.total ? d.total + (d.total === 1 ? ' suggestion' : ' suggestions') + ' waiting for review' +
+      (d.total > d.items.length ? ' (showing the newest ' + d.items.length + ').' : '.') : 'Nothing is waiting for review.'));
     $('list').replaceChildren(...d.items.map(card));
     showPending();
   } catch (e) { $('list').replaceChildren(); say(e.message, true); }
 }
 function opinion(who, label) {
   const box = el('div', who + ' ');
-  const tag = el('span', vn(label), 'tag');
+  const tag = el('span', topicName(label), 'tag');
   tag.dataset.topic = label || '';
   box.append(tag);
   return box;
@@ -114,9 +117,9 @@ function opinion(who, label) {
 function card(f) {
   const box = el('div', '', 'panel');
   const compare = el('div', '', 'compare');
-  compare.append(opinion('Hệ thống đoán:', f.predicted_label), opinion('Người dùng góp ý:', f.correct_label));
+  compare.append(opinion('System said:', f.predicted_label), opinion('User suggested:', f.correct_label));
   const actions = el('div', '', 'actions');
-  for (const [name, action, done] of [['Góp ý đúng', 'verify', 'Đã nhận góp ý.'], ['Góp ý sai, bỏ qua', 'reject', 'Đã bỏ qua góp ý.']]) {
+  for (const [name, action, done] of [['Approve', 'verify', 'Approved.'], ['Reject', 'reject', 'Rejected.']]) {
     const b = el('button', name, action === 'verify' ? 'primary' : '');
     b.onclick = async () => {
       box.querySelectorAll('button').forEach(x => x.disabled = true);
@@ -130,7 +133,7 @@ function card(f) {
     };
     actions.append(b);
   }
-  box.append(el('div', 'Góp ý số ' + f.id + ', gửi lúc ' + new Date(f.created_at).toLocaleString('vi'), 'muted'), el('p', f.text, 'text'), compare, actions);
+  box.append(el('div', 'Suggestion #' + f.id + ', sent ' + new Date(f.created_at).toLocaleString('en-GB'), 'muted'), el('p', f.text, 'text'), compare, actions);
   return box;
 }
 $('reload').onclick = () => load();

@@ -67,7 +67,7 @@ class Predictor:
         log.info("Loaded model %s v%s", meta.get("model_name"), meta.get("version"))
         return cls(model, meta, reference_stats=ref_stats)
 
-    def predict(self, texts: list[str], top_k: int = 3) -> list[dict]:
+    def predict(self, texts: list[str], top_k: int = len(config.LABELS)) -> list[dict]:
         t0 = time.perf_counter()
         proba, score = predict_with_score(self.model, list(texts))
         self.last_inference_s = time.perf_counter() - t0

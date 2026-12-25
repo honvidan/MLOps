@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AG News: tin này thuộc chủ đề nào?</title>
+<title>AG News: what is this story about?</title>
 <style>
   :root { --ink: #14181f; --paper: #f5f3ee; --line: #dedad0; --muted: #5d5a53; --accent: #c8321f; --c: #57534e; --tint: #f1efeb; --serif: Georgia, "Times New Roman", serif; }
   [data-topic] { --c: #57534e; --tint: #f1efeb; }
@@ -53,6 +53,10 @@
   .facts small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
   .row { display: grid; grid-template-columns: 190px 1fr 50px; gap: .7rem; align-items: center; margin: .4rem 0; font-size: 16px; }
   .row span:last-child { text-align: right; }
+  .bars { margin-top: 1.4rem; }
+  .bars h3 { font-size: 15px; font-weight: 400; color: var(--muted); margin: 0 0 .5rem; }
+  .result .track { background: #fff; }
+  .row:first-of-type { font-weight: 700; }
   .track { background: #eceae4; border-radius: 6px; overflow: hidden; }
   .bar { height: 14px; background: var(--c); }
   .hl { line-height: 2; margin: .6rem 0; }
@@ -77,57 +81,60 @@
 <body>
 <header><div class="wrap">
   <strong>AG News</strong>
-  <nav aria-label="Trang">
-    <a href="/demo" aria-current="page">Phân loại tin</a>
-    <a href="/demo#tim-tin">Tìm tin</a>
-    <a href="/demo#kho-chu-de">Kho chủ đề</a>
-    <a href="/review">Duyệt góp ý <span id="pending" class="count" title="Góp ý đang chờ duyệt" hidden></span></a>
+  <nav aria-label="Pages">
+    <a href="/demo" aria-current="page">Classify</a>
+    <a href="/demo#find">Search</a>
+    <a href="/demo#topics">Topics</a>
+    <a href="/review">Review feedback <span id="pending" class="count" title="Feedback waiting for review" hidden></span></a>
   </nav>
 </div></header>
 <main>
 <section data-tab="">
-  <h1>Tin này thuộc chủ đề nào?</h1>
-  <p class="lead">Dán một tin tiếng Anh vào ô dưới. Hệ thống sẽ cho biết đó là tin Thế giới, Thể thao, Kinh doanh hay Khoa học &amp; Công nghệ.</p>
+  <h1>What is this story about?</h1>
+  <p class="lead">Paste a news story below. The system tells you whether it is World, Sports, Business or Science &amp; Technology news.</p>
   <form class="panel" id="classify">
-    <div class="actions samples"><span class="muted">Chưa có tin? Bấm thử một ví dụ:</span>
-      <button type="button" data-topic="Sports" data-sample="0">Thể thao</button>
-      <button type="button" data-topic="Business" data-sample="1">Kinh doanh</button>
-      <button type="button" data-topic="Sci/Tech" data-sample="2">Khoa học</button>
-      <button type="button" data-topic="" data-sample="3">Không phải tin tức</button>
+    <div class="actions samples"><span class="muted">No story at hand? Try an example:</span>
+      <button type="button" data-topic="Sports" data-sample="0">Sports</button>
+      <button type="button" data-topic="Business" data-sample="1">Business</button>
+      <button type="button" data-topic="Sci/Tech" data-sample="2">Science</button>
+      <button type="button" data-topic="" data-sample="3">Not news</button>
     </div>
-    <textarea id="text" aria-label="Nội dung tin tiếng Anh" placeholder="Dán nội dung tin tiếng Anh vào đây" required></textarea>
-    <button class="primary" id="go">Xem chủ đề</button>
+    <textarea id="text" aria-label="News story text" placeholder="Paste an English news story here" required></textarea>
+    <button class="primary" id="go">Find the topic</button>
   </form>
   <div id="out" aria-live="polite"></div>
 </section>
 
-<section data-tab="tim-tin" hidden>
-  <h1>Tìm tin nói về cùng một chuyện</h1>
-  <p class="lead">Gõ điều bạn muốn tìm bằng tiếng Anh. Hệ thống tìm theo ý nghĩa, nên tin không cần chứa đúng những từ bạn gõ.</p>
+<section data-tab="find" hidden>
+  <h1>Find stories about the same thing</h1>
+  <p class="lead">Describe what you are looking for. The search goes by meaning, so a story does not need to contain your exact words.</p>
   <form class="panel actions" id="search">
-    <input type="text" id="q" aria-label="Điều bạn muốn tìm" value="war bomb Iran kill people" required>
-    <button class="primary">Tìm tin</button>
+    <input type="text" id="q" aria-label="What you are looking for" value="war bomb Iran kill people" required>
+    <button class="primary">Search</button>
   </form>
   <div id="hits" aria-live="polite"></div>
 </section>
 
-<section data-tab="kho-chu-de" hidden>
-  <h1>Kho tin có những chủ đề gì?</h1>
-  <p class="lead">Kho tin được chia thành 4 chủ đề lớn, mỗi chủ đề lớn có nhiều chủ đề con. Tên chủ đề con là 3 từ hay gặp nhất trong nhóm tin đó. Bấm vào một dòng để xem bên trong.</p>
-  <div id="tree" class="muted">Đang tải…</div>
+<section data-tab="topics" hidden>
+  <h1>What topics are in the collection?</h1>
+  <p class="lead">The stories are split into 4 main topics, each with many subtopics. A subtopic is named after 3 words typical of its stories. Click a row to look inside.</p>
+  <div id="tree" class="muted">Loading…</div>
 </section>
 </main>
 <script>
-const TOPICS = {'World': 'Thế giới', 'Sports': 'Thể thao', 'Business': 'Kinh doanh', 'Sci/Tech': 'Khoa học & Công nghệ'};
-const vn = l => TOPICS[l] || 'Chưa xác định';
+const TOPICS = {'World': 'World', 'Sports': 'Sports', 'Business': 'Business', 'Sci/Tech': 'Science & Technology'};
+const topicName = l => TOPICS[l] || 'Unknown';
 const $ = id => document.getElementById(id);
 async function call(path, body) {
   let r;
   try {
     r = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
-  } catch (e) { throw new Error('Không kết nối được máy chủ. Bạn thử lại sau.'); }
+  } catch (e) { throw new Error('Could not reach the server. Please try again later.'); }
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Hệ thống gặp lỗi (mã ' + r.status + ').');
+  if (!r.ok) {  // chi tiết lỗi của API viết cho người vận hành, bằng tiếng Việt: chỉ ghi ra console
+    console.warn(path, r.status, d.detail);
+    throw new Error(r.status === 503 ? 'This feature is not available right now.' : 'Something went wrong (error ' + r.status + ').');
+  }
   return d;
 }
 async function showPending() {  // số góp ý chờ duyệt cạnh link
@@ -143,8 +150,8 @@ const SAMPLES = [
   "NASA said its new space telescope captured images of a distant galaxy using an infrared camera.",
   "Preheat the oven to 180 degrees, whisk two eggs with sugar and fold in the flour gently."
 ];
-const DESKS = {'World': 'Ban Thế giới', 'Sports': 'Ban Thể thao', 'Business': 'Ban Kinh doanh', 'Sci/Tech': 'Ban Khoa học & Công nghệ'};
-const REASONS = {high_oov_ratio: 'Phần lớn từ trong đoạn này hệ thống chưa từng gặp.', far_from_topics: 'Nội dung khác xa các tin hệ thống đã học.'};
+const DESKS = {'World': 'World desk', 'Sports': 'Sports desk', 'Business': 'Business desk', 'Sci/Tech': 'Science & Technology desk'};
+const REASONS = {high_oov_ratio: 'The system has never seen most of the words in this text.', far_from_topics: 'This text is very different from the news the system has learned from.'};
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const pct = x => Math.round(x * 100) + '%';
 const MIN_WEIGHT = 0.02;  // bỏ một từ làm xác suất đổi dưới khoảng 2% thì coi như không đáng kể
@@ -171,7 +178,7 @@ async function classify() {
   const text = $('text').value.trim();
   if (!text) return;
   $('go').disabled = true;
-  $('out').innerHTML = '<p class="muted">Đang đọc tin…</p>';
+  $('out').innerHTML = '<p class="muted">Reading the story…</p>';
   try {
     const p = await call('/predict', {text});
     last = {...p, text};
@@ -182,42 +189,42 @@ async function classify() {
 }
 function render(p) {
   const unknown = p.is_out_of_domain;
-  const sure = p.confidence >= .9 ? 'Rất chắc chắn' : p.confidence >= .7 ? 'Khá chắc chắn' : 'Chưa chắc lắm';
-  const bars = p.top_k.map(t => '<div class="row" data-topic="' + esc(t.label) + '"><span>' + esc(vn(t.label)) + '</span><div class="track"><div class="bar" style="width:' + t.probability * 100 + '%"></div></div><span>' + pct(t.probability) + '</span></div>').join('');
+  const sure = p.confidence >= .9 ? 'Very sure' : p.confidence >= .7 ? 'Fairly sure' : 'Not very sure';
+  const bars = p.top_k.map(t => '<div class="row" data-topic="' + esc(t.label) + '"><span>' + esc(topicName(t.label)) + '</span><div class="track"><div class="bar" style="width:' + t.probability * 100 + '%"></div></div><span>' + (t.probability < .005 ? '&lt;1%' : pct(t.probability)) + '</span></div>').join('');
   const choices = Object.keys(TOPICS).filter(l => unknown || l !== p.label)
-    .map(l => '<button data-topic="' + l + '" data-fix="' + l + '">' + esc(vn(l)) + '</button>').join('');
+    .map(l => '<button data-topic="' + l + '" data-fix="' + l + '">' + esc(topicName(l)) + '</button>').join('');
   $('out').innerHTML = (unknown
-    ? '<div class="panel result" data-topic=""><div>Kết quả</div><div class="answer">Không thuộc chủ đề nào</div><p>' +
-      esc(REASONS[p.ood_reason] || 'Hệ thống không đủ chắc chắn để chọn một chủ đề.') + ' Đoạn này nên để <b>người thật xem lại</b>.</p></div>'
-    : '<div class="panel result" data-topic="' + esc(p.label) + '"><div>Đây là tin</div><div class="answer">' + esc(vn(p.label)) + '</div><dl class="facts">' +
-      '<div><dt>Chủ đề con</dt><dd id="subtopic">Đang tìm…</dd></div>' +
-      '<div><dt>Mức chắc chắn</dt><dd>' + sure + ' (' + pct(p.confidence) + ')</dd></div>' +
-      '<div><dt>Nên chuyển cho</dt><dd>' + esc(DESKS[p.label]) + '</dd></div></dl></div>' +
-      '<div class="panel"><h2>Vì sao hệ thống chọn chủ đề này?</h2><div id="why"><button id="explain">Xem những từ quan trọng</button></div></div>') +
-    '<div class="panel"><h2>' + (unknown ? 'Bạn biết tin này thuộc chủ đề nào?' : 'Kết quả này có đúng không?') + '</h2><div id="fb">' +
-      (unknown ? '' : '<div class="actions" id="ask"><button data-fix="' + esc(p.label) + '">Đúng</button><button id="no">Không đúng</button></div>') +
-      '<div id="choose"' + (unknown ? '' : ' hidden') + '><p class="muted">Bấm vào chủ đề đúng để góp ý:</p><div class="actions choose">' + choices + '</div></div></div></div>' +
-    '<details class="muted"><summary>Chi tiết kỹ thuật</summary><p style="margin-top:.6rem">Nhãn: ' + esc(p.label) + ' · Bộ phận: ' + esc(p.route_to) + ' · Độ tự tin: ' + (p.confidence * 100).toFixed(1) +
-      '% · Model: v' + esc(p.model_version) + (p.ood_reason ? ' · Lý do: ' + esc(p.ood_reason) : '') + '<span id="support"></span></p>' + bars + '</details>';
+    ? '<div class="panel result" data-topic=""><div>Result</div><div class="answer">None of the four topics</div><p>' +
+      esc(REASONS[p.ood_reason] || 'The system is not sure enough to pick a topic.') + ' <b>A person should check it.</b></p></div>'
+    : '<div class="panel result" data-topic="' + esc(p.label) + '"><div>This story is about</div><div class="answer">' + esc(topicName(p.label)) + '</div><dl class="facts">' +
+      '<div><dt>Subtopic</dt><dd id="subtopic">Looking…</dd></div>' +
+      '<div><dt>How sure</dt><dd>' + sure + ' (' + pct(p.confidence) + ')</dd></div>' +
+      '<div><dt>Send it to</dt><dd>' + esc(DESKS[p.label]) + '</dd></div></dl><div class="bars"><h3>How likely is each topic?</h3>' + bars + '</div></div>' +
+      '<div class="panel"><h2>Why this topic?</h2><div id="why"><button id="explain">Show the words that mattered</button></div></div>') +
+    '<div class="panel"><h2>' + (unknown ? 'Do you know the right topic?' : 'Is this result correct?') + '</h2><div id="fb">' +
+      (unknown ? '' : '<div class="actions" id="ask"><button data-fix="' + esc(p.label) + '">Yes</button><button id="no">No</button></div>') +
+      '<div id="choose"' + (unknown ? '' : ' hidden') + '><p class="muted">Click the correct topic:</p><div class="actions choose">' + choices + '</div></div></div></div>' +
+    '<details class="muted"><summary>Technical details</summary><p style="margin-top:.6rem">Label: ' + esc(p.label) + ' · Route: ' + esc(p.route_to) + ' · Confidence: ' + (p.confidence * 100).toFixed(1) +
+      '% · Model: v' + esc(p.model_version) + (p.ood_reason ? ' · Reason: ' + esc(p.ood_reason) : '') + '<span id="support"></span></p>' + (unknown ? bars : '') + '</details>';
   if ($('explain')) $('explain').onclick = explain;
   if ($('no')) $('no').onclick = () => { $('ask').hidden = true; $('choose').hidden = false; };
   document.querySelectorAll('[data-fix]').forEach(b => b.onclick = () => sendFeedback(b.dataset.fix));
 }
 async function showSubtopic(p) {
-  let name = 'Chưa xác định', note = 'Các tin giống bài này không cùng một nhóm.';
+  let name = 'Unclear', note = 'Similar stories do not share one subtopic.';
   try {
     const d = await call('/topics/assign', {text: p.text});
     if (d.topic) {
       name = d.topic.name;
-      note = '3 từ hay gặp nhất trong nhóm tin giống bài này.' + (d.topic.label !== p.label ? ' Nhóm này chủ yếu là tin ' + vn(d.topic.label) + '.' : '');
-      if (last === p) $('support').textContent = ' · Chủ đề con: ' + pct(d.support) + ' trong 15 bài gần nhất';
+      note = '3 words typical of similar stories.' + (d.topic.label !== p.label ? ' Most of those stories are ' + topicName(d.topic.label) + ' news.' : '');
+      if (last === p) $('support').textContent = ' · Subtopic: ' + pct(d.support) + ' of the 15 closest stories';
     }
-  } catch (e) { note = 'Chưa tải được chủ đề con.'; }
+  } catch (e) { note = 'Could not load the subtopic.'; }
   if (last === p) $('subtopic').innerHTML = esc(name) + '<small>' + esc(note) + '</small>';  // bỏ qua nếu đã xem tin khác
 }
 async function explain() {
   const p = last;
-  $('why').innerHTML = '<p class="muted">Đang phân tích từng từ, mất vài giây…</p>';
+  $('why').innerHTML = '<p class="muted">Checking each word, this takes a few seconds…</p>';
   let html;
   try {
     const d = await call('/explain', {text: p.text, method: 'lime', top_k: 10, num_samples: 200});
@@ -226,8 +233,8 @@ async function explain() {
     // Màu do API chia theo từ mạnh nhất, nên khi mọi từ đều yếu thì nhiễu cũng bị tô đậm: bỏ màu các từ dưới ngưỡng
     box.querySelectorAll('mark').forEach(m => { if (Math.abs(parseFloat(m.title)) < MIN_WEIGHT) m.replaceWith(m.textContent); });
     html = box.querySelector('mark')
-      ? '<p class="hl">' + box.innerHTML + '</p><p class="muted"><span class="key" style="background:#4ea24e"></span> Từ khiến hệ thống nghiêng về chủ đề này &nbsp; <span class="key" style="background:#dc5a6b"></span> Từ khiến hệ thống nghi ngờ. Màu càng đậm, ảnh hưởng càng lớn.</p>'
-      : '<p style="margin:0">Không có từ nào quyết định một mình. Hệ thống dựa vào <b>cả câu</b>, bỏ bớt một từ thì kết quả gần như không đổi.</p>';
+      ? '<p class="hl">' + box.innerHTML + '</p><p class="muted"><span class="key" style="background:#4ea24e"></span> Points towards this topic &nbsp; <span class="key" style="background:#dc5a6b"></span> Points away from it. The darker the colour, the bigger the effect.</p>'
+      : '<p style="margin:0">No single word decided this. The system relied on <b>the whole text</b>: removing one word hardly changes the result.</p>';
   } catch (e) { html = '<p class="error">' + esc(e.message) + '</p>'; }
   if (last === p) $('why').innerHTML = html;
 }
@@ -237,18 +244,18 @@ async function sendFeedback(label) {
   let html;
   try {
     await call('/feedback', {request_id: p.request_id, correct_label: label, text: p.text});
-    html = '<p style="margin:0"><b>Cảm ơn bạn!</b> Góp ý “' + esc(vn(label)) + '” đã được ghi lại và đang chờ duyệt. <a href="/review">Đến trang duyệt</a></p>';
+    html = '<p style="margin:0"><b>Thank you!</b> Your answer “' + esc(topicName(label)) + '” was saved and is waiting for review. <a href="/review">Go to the review page</a></p>';
     showPending();
-  } catch (e) { html = '<p class="error">Chưa gửi được: ' + esc(e.message) + '</p>'; }
+  } catch (e) { html = '<p class="error">Could not send: ' + esc(e.message) + '</p>'; }
   if (last === p) $('fb').innerHTML = html;
 }
 async function search() {
-  $('hits').innerHTML = '<p class="muted">Đang tìm… Lần đầu có thể mất vài giây.</p>';
+  $('hits').innerHTML = '<p class="muted">Searching… The first search can take a few seconds.</p>';
   try {
     const d = await call('/search', {query: $('q').value, k: 5});
-    $('hits').innerHTML = '<p class="muted">' + d.results.length + ' tin gần nhất trong kho ' + d.index_size.toLocaleString('vi') + ' tin, gần nhất đứng trước:</p><div class="panel">' +
-      d.results.map(h => '<div class="hit" data-topic="' + esc(h.topic_label || h.label) + '"><span class="tag">' + esc(vn(h.topic_label || h.label)) + '</span> <span class="muted">' +
-        (h.topic ? 'Chủ đề con: ' + esc(h.topic) + ' · ' : '') + 'Độ giống ' + h.score.toFixed(2).replace('.', ',') + '/1</span><p>' + esc(h.text) + '</p></div>').join('') + '</div>';
+    $('hits').innerHTML = '<p class="muted">' + 'The ' + d.results.length + ' closest stories out of ' + d.index_size.toLocaleString('en') + ', best match first:</p><div class="panel">' +
+      d.results.map(h => '<div class="hit" data-topic="' + esc(h.topic_label || h.label) + '"><span class="tag">' + esc(topicName(h.topic_label || h.label)) + '</span> <span class="muted">' +
+        (h.topic ? 'Subtopic: ' + esc(h.topic) + ' · ' : '') + 'Similarity ' + h.score.toFixed(2) + ' out of 1</span><p>' + esc(h.text) + '</p></div>').join('') + '</div>';
   } catch (e) { $('hits').innerHTML = '<p class="error">' + esc(e.message) + '</p>'; }
 }
 async function loadTree() {
@@ -256,9 +263,9 @@ async function loadTree() {
   try {
     const d = await call('/topics/tree');
     box.classList.remove('muted');
-    box.innerHTML = d.groups.map(g => '<details data-topic="' + esc(g.label) + '"><summary><b>' + esc(vn(g.label)) + '</b><span class="muted">' + g.n_topics + ' chủ đề con, ' + g.n_articles.toLocaleString('vi') + ' tin</span></summary>' +
-      g.topics.map(t => '<details class="sub" data-id="' + t.id + '"><summary>' + esc(t.name) + ' <span class="muted">' + t.n_articles.toLocaleString('vi') + ' tin' +
-        (t.mixed ? ', có lẫn tin chủ đề khác' : '') + '</span></summary><div class="examples"></div></details>').join('') + '</details>').join('');
+    box.innerHTML = d.groups.map(g => '<details data-topic="' + esc(g.label) + '"><summary><b>' + esc(topicName(g.label)) + '</b><span class="muted">' + g.n_topics + ' subtopics, ' + g.n_articles.toLocaleString('en') + ' stories</span></summary>' +
+      g.topics.map(t => '<details class="sub" data-id="' + t.id + '"><summary>' + esc(t.name) + ' <span class="muted">' + t.n_articles.toLocaleString('en') + ' stories' +
+        (t.mixed ? ', mixed with other topics' : '') + '</span></summary><div class="examples"></div></details>').join('') + '</details>').join('');
     box.querySelectorAll('details.sub').forEach(el => el.ontoggle = () => loadExamples(el));
   } catch (e) { box.textContent = e.message; }
 }
@@ -266,10 +273,10 @@ async function loadExamples(el) {
   if (!el.open || el.dataset.loaded) return;
   el.dataset.loaded = '1';
   const box = el.querySelector('.examples');
-  box.innerHTML = '<p class="muted">Đang tải…</p>';
+  box.innerHTML = '<p class="muted">Loading…</p>';
   try {
     const d = await call('/topics/' + el.dataset.id + '/examples?k=5');
-    box.innerHTML = '<p class="muted" style="margin:.5rem 0">Vài tin tiêu biểu:</p>' + d.examples.map(a => '<div class="hit" data-topic="' + esc(a.label) + '"><span class="tag">' + esc(vn(a.label)) + '</span> ' + esc(a.text) + '</div>').join('');
+    box.innerHTML = '<p class="muted" style="margin:.5rem 0">Typical stories:</p>' + d.examples.map(a => '<div class="hit" data-topic="' + esc(a.label) + '"><span class="tag">' + esc(topicName(a.label)) + '</span> ' + esc(a.text) + '</div>').join('');
   } catch (e) {
     delete el.dataset.loaded;  // đóng rồi mở lại để thử lần nữa
     box.innerHTML = '<p class="error">' + esc(e.message) + '</p>';
